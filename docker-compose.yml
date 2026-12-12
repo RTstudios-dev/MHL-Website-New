@@ -1,0 +1,20 @@
+# Local PostgreSQL for development.
+#   POSTGRES_PASSWORD=choose-one docker compose up -d
+#   DATABASE_URL=postgres://mhl:choose-one@localhost:5432/mhl node server.js
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mhl
+      POSTGRES_DB: mhl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - mhl-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mhl -d mhl"]
+      interval: 5s
+      retries: 10
+volumes:
+  mhl-db:
