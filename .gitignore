@@ -1,0 +1,11 @@
+# Secrets and local state: never commit
+admin-password.txt
+.admin-password
+.env
+.env.*
+.player-sessions/
+.stats-db/
+data.json.before-stats-restore-*
+
+node_modules/
+uploads/
