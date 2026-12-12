@@ -1771,8 +1771,11 @@ const MHLA = (() => {
       const teamPicks = D.draft.picks.filter(pick => pick.teamId === t.id);
       const assigned = D.signups.filter(signup => signup.team === t.id);
       const pickedIds = new Set(teamPicks.map(pick => pick.signupId));
-      const assignedSpend = assigned
-        .filter(signup => !pickedIds.has(signup.id))
+      const assignedForBudget = assigned.filter(signup => !pickedIds.has(signup.id));
+      const captainSignup = D.signups.find(signup => signup.id === t.captainSignupId);
+      if (captainSignup && !captainSignup.team && !pickedIds.has(captainSignup.id))
+        assignedForBudget.push(captainSignup);
+      const assignedSpend = assignedForBudget
         .reduce((sum, signup) => sum + draftPrice(signup), 0);
       const pendingBuySpend = D.leagueTransferRequests
         .filter(request => request.type === 'buy' && request.fromTeamId === t.id && request.status === 'pending_admin')

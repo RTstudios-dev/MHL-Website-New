@@ -1810,10 +1810,17 @@ const draftBudget = (data, draft, teamId) => Math.max(0,
 const pendingBuySpend = (data, teamId) => (data.leagueTransferRequests || [])
   .filter(request => request.type === 'buy' && request.fromTeamId === teamId && request.status === 'pending_admin')
   .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
+const captainSignupIdForTeam = (data, teamId) =>
+  data.season2Teams.find(team => team.id === teamId)?.captainSignupId || '';
 const teamRosterValue = (data, teamId, signupIds) => {
-  return data.signups
-    .filter(signup => signupIds ? signupIds.has(signup.id) : signup.team === teamId)
-    .reduce((sum, signup) => sum + draftPrice(signup), 0);
+  const teamSignups = data.signups
+    .filter(signup => signupIds ? signupIds.has(signup.id) : signup.team === teamId);
+  const captainSignupId = captainSignupIdForTeam(data, teamId);
+  const captain = data.signups.find(signup => signup.id === captainSignupId);
+  if (captain && !captain.team && !teamSignups.some(signup => signup.id === captain.id))
+    teamSignups.push(captain);
+
+  return teamSignups.reduce((sum, signup) => sum + draftPrice(signup), 0);
 };
 const draftTeamSpend = (data, draft, teamId) => {
   const pickedIds = new Set();
@@ -1821,8 +1828,15 @@ const draftTeamSpend = (data, draft, teamId) => {
     pickedIds.add(pick.signupId);
     return sum + pick.price;
   }, 0);
-  const assignedSpend = data.signups
+  const assignedIds = new Set(data.signups
     .filter(signup => signup.team === teamId && !pickedIds.has(signup.id))
+    .map(signup => signup.id));
+  const captainSignupId = captainSignupIdForTeam(data, teamId);
+  const captain = data.signups.find(signup => signup.id === captainSignupId);
+  if (captain && !captain.team && !pickedIds.has(captain.id))
+    assignedIds.add(captain.id);
+  const assignedSpend = data.signups
+    .filter(signup => assignedIds.has(signup.id))
     .reduce((sum, signup) => sum + draftPrice(signup), 0);
   return pickedSpend + assignedSpend + pendingBuySpend(data, teamId);
 };
