@@ -98,6 +98,7 @@ const BADGE_UPLOAD_RE = /^\/uploads\/[a-f0-9]{16}\.png$/;
 const PLAYER_ANTHEM_FILE_RE = /^[a-f0-9]{16}\.mp4$/;
 const PLAYER_ANTHEM_PREVIEW_FILE_RE = /^[a-f0-9]{16}\.(png|jpg|webp)$/;
 const PLAYER_ANTHEM_ID_RE = /^[a-f0-9]{16}$/;
+const UPLOAD_CLEANUP_GRACE_MS = 60 * 60 * 1000;
 const uploadFile = urlPath => path.join(DATA_DIR, urlPath);
 const sandboxUpload = urlPath => {
   const sandbox = currentSandbox();
@@ -3296,6 +3297,7 @@ function sanitize(d) {
     bannerNotificationState: sanitizeBannerNotificationState(p.bannerNotificationState),
     ...signupValues(p),
     pugOnly: p.pugOnly === true,
+    ...(Number.isSafeInteger(p.registeredAt) && p.registeredAt > 0 ? { registeredAt: p.registeredAt } : {}),
   })).filter(p => p.name && (p.discord || p.pugOnly));
   const signupIds = new Set(signups.map(signup => signup.id));
   const bannedSteamIds = [...new Set((Array.isArray(d.bannedSteamIds) ? d.bannedSteamIds : [])
@@ -7181,6 +7183,8 @@ const handleRequest = async (req, res) => {
         adminAccess: isAdmin(req),
         mhlProAdminAccess: hasMhlProAdminAccess,
         donationsStatEnabled: DONATIONS_STAT_ENABLED,
+        // when this copy was taken; the admin page sends it back on save
+        loadedAt: Date.now(),
       });
     }
     if (p === '/api/me') return send(res, 200, { admin: isAdmin(req) });
@@ -7427,22 +7431,33 @@ const handleRequest = async (req, res) => {
           return send(res, 403, { error: 'Re-authenticate in the MHL Pro tab to edit its settings.' });
       }
       const currentExclusions = new Set(Array.isArray(current.playerListExclusions) ? current.playerListExclusions : []);
-      const rawIncomingSignups = Array.isArray(incoming.signups) ? incoming.signups : current.signups;
+      // The admin page only knows the sign-ups that existed when it loaded its data
+      // (loadedAt). A registration that happened after that is kept exactly as stored,
+      // so saving from an older admin page can't undo a registration it never saw.
+      const adminLoadedAt = Number.isSafeInteger(incoming.loadedAt) ? incoming.loadedAt : 0;
+      const storedSignupsById = new Map(current.signups.map(signup => [signup.id, signup]));
+      const registeredSinceLoad = signup => !!adminLoadedAt && !!signup &&
+        Number.isSafeInteger(signup.registeredAt) && signup.registeredAt > adminLoadedAt;
+      const rawIncomingSignups = (Array.isArray(incoming.signups) ? incoming.signups : current.signups)
+        .map(signup => {
+          const stored = signup && typeof signup === 'object' && storedSignupsById.get(signup.id);
+          return registeredSinceLoad(stored) ? stored : signup;
+        });
       const incomingSignupIds = new Set(rawIncomingSignups
         .filter(signup => signup && typeof signup === 'object')
         .map(signup => signup.id));
-      const removedSignups = current.signups
-        .filter(signup => !incomingSignupIds.has(signup.id))
-        .map(signup => ({ ...signup, pugOnly: true, team: '' }));
-      const removedSignupIds = new Set(removedSignups.map(signup => signup.id));
-      const requestedSignups = [...rawIncomingSignups, ...removedSignups];
+      // The admin page never drops a sign-up (Remove marks it PUG-only instead), so a
+      // sign-up missing from this save was created after the page loaded: keep it unchanged.
+      const unseenSignups = current.signups.filter(signup => !incomingSignupIds.has(signup.id));
+      const unseenSignupIds = new Set(unseenSignups.map(signup => signup.id));
+      const requestedSignups = [...rawIncomingSignups, ...unseenSignups];
       const requestedSignupIds = new Set(requestedSignups
         .filter(signup => signup && typeof signup === 'object')
         .map(signup => signup.id));
       const removedExcludedSignupIds = new Set([...currentExclusions]
         .filter(signupId => !requestedSignupIds.has(signupId)));
       const incomingPlayers = Array.isArray(incoming.players) ? incoming.players : [];
-      const preservedPlayers = current.players.filter(player => removedSignupIds.has(player.signupId));
+      const preservedPlayers = current.players.filter(player => unseenSignupIds.has(player.signupId));
       const preservedPlayerIds = new Set(preservedPlayers.map(player => player.id));
       const clean = sanitize({
         ...incoming,
@@ -7452,7 +7467,7 @@ const handleRequest = async (req, res) => {
           ...incomingPlayers.filter(player =>
             !(player && (removedExcludedSignupIds.has(player.signupId)
               || preservedPlayerIds.has(player.id)
-              || removedSignupIds.has(player.signupId)))),
+              || unseenSignupIds.has(player.signupId)))),
           ...preservedPlayers,
         ],
       });
@@ -7511,8 +7526,7 @@ const handleRequest = async (req, res) => {
         ? current.season2TrackedMatches
         : [];
       clean.season2Teams.forEach(team => {
-        if (removedSignupIds.has(team.captainSignupId) ||
-            clean.signups.some(signup => signup.id === team.captainSignupId && signup.pugOnly))
+        if (clean.signups.some(signup => signup.id === team.captainSignupId && signup.pugOnly))
           team.captainSignupId = '';
       });
       clean.unclassifiedTrackedGames = Array.isArray(current.unclassifiedTrackedGames)
@@ -7689,7 +7703,16 @@ const handleRequest = async (req, res) => {
           clean.mhlPro.playerAnthems.flatMap(anthem => [anthem.file, anthem.previewFile]),
         )
         .map(url => path.basename(url || '')));
-      for (const f of fs.readdirSync(UPLOAD_DIR)) if (!used.has(f)) fs.unlink(path.join(UPLOAD_DIR, f), () => {});
+      // Files uploaded in the last hour are left alone: a player's photo is uploaded a moment
+      // before their sign-up is saved, and an admin save in between must not delete it.
+      // Anything still unused is cleaned up by a later save.
+      for (const f of fs.readdirSync(UPLOAD_DIR)) {
+        if (used.has(f)) continue;
+        const file = path.join(UPLOAD_DIR, f);
+        fs.stat(file, (error, stat) => {
+          if (!error && Date.now() - stat.mtimeMs > UPLOAD_CLEANUP_GRACE_MS) fs.unlink(file, () => {});
+        });
+      }
       const logo = findLogo();
       attachTrackedStats(clean);
       const {
@@ -7702,6 +7725,7 @@ const handleRequest = async (req, res) => {
         logoUrl: logo ? logo.url : '',
         adminAccess: true,
         mhlProAdminAccess: hasMhlProAdminAccess,
+        loadedAt: Date.now(),
       });
     }
     if (p === '/api/sign-up' && req.method === 'POST') {
@@ -7765,6 +7789,7 @@ const handleRequest = async (req, res) => {
         skaterValue: 0,
         goalieValue: 0,
         pugOnly: false,
+        registeredAt: Date.now(),
         bannerConfig: existingPugOnly
           ? existingPugOnly.bannerConfig
           : sanitizeBannerConfig({ poseId: data.bannerDefaults.poseId }),
