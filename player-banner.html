@@ -642,6 +642,7 @@
       }
       if (!response.ok) throw new Error(result.error || 'Could not load your player banner.');
       signup = result.signup;
+      await MHL.useDatabasePlayerStats(signup);
       editorLayout.hidden = false;
       loginPrompt.hidden = true;
       pageStatus.hidden = true;

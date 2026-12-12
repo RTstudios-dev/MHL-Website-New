@@ -165,6 +165,7 @@
   const $ = id => document.getElementById(id);
   let D;
   try { D = await MHL.load(); } catch { return MHL.fail($('next'), 'the league data'); }
+  await MHL.useDatabaseStats(D);
   const seasonTwoActive = D.site.activeSeason === 'season2';
   const activeData = seasonTwoActive ? {
     ...D,

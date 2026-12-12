@@ -13,6 +13,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "ssh2-sftp-client": "10.0.3",
     "stripe": "^23.2.0"
   }

@@ -3645,6 +3645,46 @@ function teamPageHtml(req, team, season = 'season1') {
     .replace('</head>', () => extra + '</head>');
 }
 
+// PostgreSQL storage for stats. Off unless DATABASE_URL is set; see README "Stats database".
+const statsStore = process.env.DATABASE_URL
+  ? require('./stats-db').createStatsStore({
+    connectionString: process.env.DATABASE_URL,
+    queueDir: path.join(DATA_DIR, '.stats-db'),
+  })
+  : null;
+// The database must never break the site: failures here are logged, not thrown.
+const tellStatsStore = work => {
+  if (!statsStore || currentSandbox()) return;
+  try {
+    work(statsStore);
+  } catch (error) {
+    console.error('[stats-db] ' + (error && error.message ? error.message : error));
+  }
+};
+const recordStatsReports = reports => tellStatsStore(store => store.record(reports));
+
+const restoreStatsFromDatabase = async () => {
+  if (!statsStore) return;
+  try {
+    const local = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    const state = await statsStore.restore({
+      localData: local,
+      overwriteFromJson: process.env.STATS_DB_OVERWRITE_FROM_JSON === '1',
+    });
+    if (state) {
+      const backup = `${DATA_FILE}.before-stats-restore-${Date.now()}`;
+      fs.copyFileSync(DATA_FILE, backup);
+      writeFileAtomically(DATA_FILE, JSON.stringify({ ...local, ...state }, null, 2));
+      console.log('[stats-db] Restored stats from the database. Previous file: ' + backup);
+    }
+    statsStore.update(readData());
+    statsStore.flush();
+  } catch (error) {
+    console.error('[stats-db] Starting from data.json, the database is not available: ' + error.message);
+    statsStore.flush(); // keeps retrying
+  }
+};
+
 const cloneSandboxData = data => JSON.parse(JSON.stringify(data));
 const writeData = d => {
   const sandbox = currentSandbox();
@@ -3653,6 +3693,7 @@ const writeData = d => {
     return;
   }
   writeFileAtomically(DATA_FILE, JSON.stringify(d, null, 2));
+  tellStatsStore(store => store.update(d));
 };
 const readData = () => {
   const sandbox = currentSandbox();
@@ -4060,7 +4101,15 @@ const normalizeStatsReports = rawReports => {
             typeof volleyGoal !== 'boolean') {
           return { error: 'A goal event has an invalid Steam ID.' };
         }
-        events.push({ eventId, type, scorerSteamId, assist1SteamId, assist2SteamId, volleyGoal });
+        // Optional: newer mod versions say when the goal happened.
+        const occurredAt = typeof raw.occurredAt === 'string' && raw.occurredAt.length <= 40
+          && Number.isFinite(Date.parse(raw.occurredAt))
+          ? new Date(raw.occurredAt).toISOString()
+          : '';
+        events.push({
+          eventId, type, scorerSteamId, assist1SteamId, assist2SteamId, volleyGoal,
+          ...(occurredAt ? { occurredAt } : {}),
+        });
       } else if (type === 'save' || type === 'stickSave' || type === 'bodySave' ||
           type === 'pass' || type === 'shots') {
         const steamId = str(raw.steamId, 17);
@@ -4708,6 +4757,7 @@ const importStatsReports = (rawReports, logContext = null) => {
     }
     throw new Error(result.error);
   }
+  recordStatsReports(normalized.reports);
   if (logContext) {
     const eventCount = normalized.reports.reduce((count, report) => count + report.events.length, 0);
     appendStatsImportLog(data, {
@@ -5014,6 +5064,71 @@ const handleStatsPush = async (req, res) => {
     console.error('[stats-import] Failed to store stats for ' + serverId + ': ' + message);
     if (!res.headersSent)
       return send(res, 500, { error: 'Stats import failed. Please retry.' });
+  }
+};
+
+// Read-only stats from the database. Totals are public, like the Player Stats page. Match history
+// and Steam IDs are admin-only, as they are everywhere else on the site.
+const handleStatsRead = async (req, res, url, p) => {
+  if (!statsStore || currentSandbox())
+    return send(res, 503, { error: 'The stats database is not configured.' });
+  if (!allowPublic(publicLimitKey('stats-read', req), 120, 60 * 1000))
+    return send(res, 429, { error: 'Too many requests. Try again shortly.' });
+
+  const whole = (name, fallback, max) => {
+    const value = Number(url.searchParams.get(name) ?? fallback);
+    return Number.isSafeInteger(value) && value >= 0 ? Math.min(value, max) : fallback;
+  };
+  const publicPlayers = () => {
+    const data = readData();
+    const hidden = new Set(data.playerListExclusions || []);
+    for (const request of data.leagueTransferRequests || [])
+      if (request.type === 'buy' && request.status === 'pending_admin') hidden.add(request.signupId);
+    return new Map(data.signups.filter(signup => !hidden.has(signup.id))
+      .map(signup => [signup.id, str(signup.name, 80)]));
+  };
+  const publicStats = ({ donations, ...stats }) => stats;
+
+  try {
+    if (p === '/api/stats/leaderboard') {
+      const season = url.searchParams.get('season') === 'season2' ? 'season2' : 'pug';
+      const sort = String(url.searchParams.get('sort') || 'goals');
+      const rows = await statsStore.leaderboard({ season, sort, limit: 5000 });
+      const names = publicPlayers();
+      return send(res, 200, {
+        season,
+        players: rows.filter(row => names.has(row.signup_id))
+          .slice(0, whole('limit', 100, 5000))
+          .map(row => ({ id: row.signup_id, name: names.get(row.signup_id), stats: publicStats(row.stats) })),
+      });
+    }
+    const player = /^\/api\/stats\/players\/([a-zA-Z0-9-]{1,40})$/.exec(p);
+    if (player) {
+      const names = publicPlayers();
+      if (!names.has(player[1])) return send(res, 404, { error: 'That player was not found.' });
+      const seasons = await statsStore.playerSeasons(player[1]);
+      return send(res, 200, {
+        id: player[1],
+        name: names.get(player[1]),
+        seasons: Object.fromEntries(seasons.map(row => [row.season_id, publicStats(row.stats)])),
+      });
+    }
+
+    if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+    if (p === '/api/stats/matches') {
+      return send(res, 200, {
+        matches: await statsStore.matches({ limit: whole('limit', 50, 200), offset: whole('offset', 0, 1e9) }),
+      });
+    }
+    const match = /^\/api\/stats\/matches\/([a-zA-Z0-9._:-]{1,120})$/.exec(p);
+    if (match) {
+      const found = await statsStore.match(match[1]);
+      return found ? send(res, 200, found) : send(res, 404, { error: 'That match was not found.' });
+    }
+    return send(res, 404, { error: 'Not found' });
+  } catch (error) {
+    console.error('[stats-db] Read failed: ' + error.message);
+    return send(res, 503, { error: 'The stats database is unavailable.' });
   }
 };
 
@@ -6925,6 +7040,7 @@ const handleRequest = async (req, res) => {
         ? processLiveTrackedReport(data, report)
         : applyStatsReports(data, normalized.reports);
       if (result.error) return send(res, 409, { error: result.error });
+      recordStatsReports(normalized.reports);
       if (result.changed || result.accepted > 0 ||
           result.achievementProgressChanged || result.profilesChanged) writeData(data);
       const { changed, profilesChanged, ...response } = result;
@@ -6957,6 +7073,7 @@ const handleRequest = async (req, res) => {
       const result = applyStatsReports(data, normalized.reports);
       if (result.error) return send(res, 409, { error: result.error });
 
+      recordStatsReports(normalized.reports);
       const fixture = fillScheduledSeason2Result(data, trackedMatch);
       trackedMatch.status = 'accepted';
       trackedMatch.acceptedAt = new Date().toISOString();
@@ -7023,6 +7140,7 @@ const handleRequest = async (req, res) => {
       const data = readData();
       const result = applyStatsReports(data, normalized.reports);
       if (result.error) return send(res, 409, { error: result.error });
+      recordStatsReports(normalized.reports);
       if (result.accepted > 0 || result.achievementProgressChanged || result.profilesChanged)
         writeData(data);
       const { profilesChanged, ...response } = result;
@@ -7096,6 +7214,8 @@ const handleRequest = async (req, res) => {
       writeData(data);
       return send(res, 200, { ok: true, draftCountdown: data.site.draftCountdown });
     }
+    if (p.startsWith('/api/stats/') && req.method === 'GET')
+      return handleStatsRead(req, res, url, p);
     if (p === '/api/data' && req.method === 'GET') {
       // logoUrl: pages swap the wordmark for the logo when there is one
       const logo = findLogo();
@@ -7934,11 +8054,11 @@ const server = http.createServer((req, res) => {
   sandbox.expiresAt = Date.now() + SANDBOX_SESSION_MS;
   return sandboxContext.run(sandbox, () => handleRequest(req, res));
 });
-server.listen(PORT, () => {
+restoreStatsFromDatabase().finally(() => server.listen(PORT, () => {
   console.log(`MHL site running on http://localhost:${PORT}  (admin: /admin)  data: ${DATA_DIR}`);
   if (!MHL_STATS_PUSH_KEY)
     console.warn('[stats-import] Disabled: MHL_STATS_PUSH_KEY is unset.');
-});
+}));
 
 if (statsSftpConfig) {
   console.log('[MHL stats SFTP] Polling ' + statsSftpConfig.sources.length
@@ -7953,4 +8073,4 @@ if (statsSftpConfig) {
 }
 
 // shut down cleanly on redeploy
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { server.close(() => (statsStore ? statsStore.close() : Promise.resolve()).catch(() => {}).finally(() => process.exit(0))); setTimeout(() => process.exit(0), 3000).unref(); });

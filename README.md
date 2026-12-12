@@ -177,6 +177,52 @@ So content changes go through `/admin` on the live site, and code/design changes
 
 Back up `data.json` and `uploads/` from the disk together. MHL Pro anthem videos and cover art live in `uploads/`, with their metadata in `data.json`.
 
+## Stats database
+
+Optional. Set `DATABASE_URL` and game stats are also kept in PostgreSQL. Without it the site works as before, from `data.json` alone.
+
+The rest of the site (teams, signups, news, uploads) stays in `data.json`.
+
+### Local setup
+
+    npm install
+    POSTGRES_PASSWORD=choose-one docker compose up -d
+    DATABASE_URL=postgres://mhl:choose-one@localhost:5432/mhl node server.js
+
+Tables are created on startup from `migrations/`.
+
+### On the host
+
+1. Add a PostgreSQL service and set `DATABASE_URL` on the website to its private connection string. Never put it in the repository or in the mod.
+2. Deploy. On first start the current season totals are copied to the database.
+3. Once, import the match history that `data.json` already holds: `node scripts/import-stats.js /data/data.json`. It can be run again safely.
+
+Stats files still waiting on a game server are imported as before, in Admin > Players.
+
+### How it behaves
+
+- Reports are written to `DATA_DIR/.stats-db/` first and moved into the database in the background. While the database is down they wait there and are retried. Ones it refuses go to `.stats-db/failed/`.
+- At startup the database copy of the stats replaces the one in `data.json` only if it is newer, or if `data.json` has lost its stats. The previous file is kept as `data.json.before-stats-restore-*`.
+- To restore an old `data.json` backup on purpose, start once with `STATS_DB_OVERWRITE_FROM_JSON=1`.
+- Run one website instance per database.
+
+### Read API
+
+| Path | Access | Returns |
+|---|---|---|
+| `/api/stats/leaderboard?season=pug\|season2&sort=goals\|assists\|saves\|wins\|games_played&limit=100` | public | season totals by player |
+| `/api/stats/players/:id` | public | one player's season totals |
+| `/api/stats/matches?limit=50&offset=0` | admin | recent matches |
+| `/api/stats/matches/:id` | admin | players, per-match stats and goals with times |
+
+The public paths use signup IDs, never Steam IDs. The home, Player Stats, Player Login and Player Banner pages read their tracked stats from this API and fall back to the values in `/api/data` when the database is not available. Totals reach the database a few seconds after they change. Badge progress and stat ranks are still worked out by the server from `data.json`.
+
+### Tests
+
+    TEST_DATABASE_URL=postgres://... npm test
+
+Use a throwaway database: its `public` schema is dropped.
+
 ## Security
 
 Only admins can change league data. Player anthem uploads are limited to eligible members and validated as MP4 files (maximum 20 MB).

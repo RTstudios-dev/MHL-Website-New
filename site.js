@@ -539,6 +539,34 @@
     }
   }
 
+  // Game stats come from the stats database. When it is not configured or not answering, the
+  // copy that arrived with the rest of the data is kept.
+  const fetchStats = path => fetch('/api/stats/' + path, { cache: 'no-store' })
+    .then(response => response.ok ? response.json() : null)
+    .catch(() => null);
+  const mergeStats = (target, key, stats) => {
+    if (stats) target[key] = { ...target[key], ...stats };
+  };
+
+  M.useDatabaseStats = async D => {
+    const seasons = [['pug', 'trackedStats'], ['season2', 'season2TrackedStats']];
+    const boards = await Promise.all(seasons.map(([season]) =>
+      fetchStats(`leaderboard?season=${season}&limit=5000`)));
+    seasons.forEach(([, key], index) => {
+      if (!boards[index]) return;
+      const byId = new Map(boards[index].players.map(player => [player.id, player.stats]));
+      for (const signup of D.signups || []) mergeStats(signup, key, byId.get(signup.id));
+      for (const player of D.players || []) mergeStats(player, key, byId.get(player.signupId));
+    });
+  };
+
+  M.useDatabasePlayerStats = async signup => {
+    const found = await fetchStats('players/' + encodeURIComponent(signup.id));
+    if (!found) return;
+    mergeStats(signup, 'trackedStats', found.seasons.pug);
+    mergeStats(signup, 'season2TrackedStats', found.seasons.season2);
+  };
+
   M.load = async function () {
     const r = await fetch('/api/data', { cache: 'no-store' });
     if (!r.ok) throw new Error('load failed');
