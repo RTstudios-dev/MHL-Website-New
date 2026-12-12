@@ -346,6 +346,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       if (!response.ok) throw new Error(result.error || 'Could not load your signup.');
 
       const signup = result.signup;
+      await MHL.useDatabasePlayerStats(signup);
       showProfile(signup, session);
       if (signup.pugOnly) {
         form.hidden = true;

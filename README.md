@@ -215,7 +215,7 @@ Stats files still waiting on a game server are imported as before, in Admin > Pl
 | `/api/stats/matches?limit=50&offset=0` | admin | recent matches |
 | `/api/stats/matches/:id` | admin | players, per-match stats and goals with times |
 
-The public paths use signup IDs, never Steam IDs. The existing pages do not use this API yet.
+The public paths use signup IDs, never Steam IDs. The home, Player Stats, Player Login and Player Banner pages read their tracked stats from this API and fall back to the values in `/api/data` when the database is not available. Totals reach the database a few seconds after they change. Badge progress and stat ranks are still worked out by the server from `data.json`.
 
 ### Tests
 

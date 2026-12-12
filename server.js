@@ -5098,7 +5098,7 @@ const handleStatsRead = async (req, res, url, p) => {
       return send(res, 200, {
         season,
         players: rows.filter(row => names.has(row.signup_id))
-          .slice(0, whole('limit', 100, 500))
+          .slice(0, whole('limit', 100, 5000))
           .map(row => ({ id: row.signup_id, name: names.get(row.signup_id), stats: publicStats(row.stats) })),
       });
     }
