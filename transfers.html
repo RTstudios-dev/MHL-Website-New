@@ -398,10 +398,60 @@
   const render = () => {
     host.replaceChildren();
     if (!state) return;
+    if (!state.canManageTeam) {
+      const assistantPanel = document.createElement('section');
+      assistantPanel.className = 'transfer-panel';
+      assistantPanel.innerHTML = `<div class="transfer-panel-heading"><h2>Assistant Captain Access</h2></div><p class="help">You are an assistant captain for ${esc(state.team.name)}. You can schedule your team’s games; team transfers and assistant captain assignments are managed by the main captain.</p>`;
+      host.append(assistantPanel);
+      return;
+    }
     const heading = document.createElement('div');
     heading.className = 'transfer-caps';
     heading.innerHTML = `<div><span>Ice Cap</span><strong>${formatEuro(state.iceCap)}</strong></div><div><span>Team Budget</span><strong>${formatEuro(state.teamCap)}</strong></div><div><span>Remaining Team Budget</span><strong>${formatEuro(state.team.remainingBudget)}</strong></div>`;
     host.append(heading);
+    const assistantPanel = document.createElement('section');
+    assistantPanel.className = 'transfer-panel';
+    assistantPanel.innerHTML = '<div class="transfer-panel-heading"><h2>Assistant Captain</h2></div><p class="help">Choose one player from your team roster. They will be able to schedule your team’s games.</p>';
+    const assistantLabel = document.createElement('label');
+    assistantLabel.className = 'transfer-search';
+    assistantLabel.innerHTML = '<span>Assistant captain</span>';
+    const assistantSelect = document.createElement('select');
+    assistantSelect.setAttribute('aria-label', 'Assistant captain');
+    const noAssistant = document.createElement('option');
+    noAssistant.value = '';
+    noAssistant.textContent = 'No assistant captain';
+    assistantSelect.append(noAssistant);
+    state.assistantOptions.forEach(player => {
+      const option = document.createElement('option');
+      option.value = player.id;
+      option.textContent = `${player.name}${player.position ? ` · ${player.position}` : ''}`;
+      assistantSelect.append(option);
+    });
+    assistantSelect.value = state.assistantCaptainSignupId || '';
+    assistantLabel.append(assistantSelect);
+    const saveAssistant = document.createElement('button');
+    saveAssistant.type = 'button';
+    saveAssistant.className = 'btn';
+    saveAssistant.textContent = 'Save assistant captain';
+    saveAssistant.disabled = assistantSelect.value === (state.assistantCaptainSignupId || '');
+    assistantSelect.onchange = () => {
+      saveAssistant.disabled = assistantSelect.value === (state.assistantCaptainSignupId || '');
+    };
+    saveAssistant.onclick = async () => {
+      saveAssistant.disabled = true;
+      try {
+        await api('/api/captain/assistant', {
+          method: 'PUT',
+          body: JSON.stringify({ signupId: assistantSelect.value }),
+        });
+        await load();
+      } catch (error) {
+        alert(error.message);
+        saveAssistant.disabled = false;
+      }
+    };
+    assistantPanel.append(assistantLabel, saveAssistant);
+    host.append(assistantPanel);
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'btn';

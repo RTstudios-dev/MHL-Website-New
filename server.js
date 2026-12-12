@@ -1933,6 +1933,12 @@ const captainTeamForPlayer = (data, player) => {
   const signup = player && signupForPlayer(data, player);
   return signup && data.season2Teams.find(team => team.captainSignupId === signup.id) || null;
 };
+const captainPanelTeamForPlayer = (data, player) => {
+  const signup = player && signupForPlayer(data, player);
+  return signup && data.season2Teams.find(team =>
+    team.captainSignupId === signup.id ||
+    (team.assistantCaptainSignupId === signup.id && signup.team === team.id)) || null;
+};
 const matchSeriesComplete = (match, rounds) => {
   const round = rounds.find(item => item.id === match.round);
   const bestOf = round && round.playoffStage === 'finals' ? 7
@@ -2022,7 +2028,8 @@ const playerBannerPosesFor = (data, signup) => (data.bannerPoses || []).map(pose
 const playerBannerSignupPayload = (data, signup) => {
   const stats = trackedStatsFor(data, signup.id);
   const season2Stats = trackedStatsFor(data, signup.id, true);
-  const team = data.season2Teams.find(item => item.id === signup.team);
+  const team = data.season2Teams.find(item => item.id === signup.team)
+    || data.season2Teams.find(item => item.captainSignupId === signup.id);
   const values = signupValues(signup);
   const bannerConfig = playerBannerConfigFor(data, signup);
   return {
@@ -3137,6 +3144,7 @@ function sanitize(d) {
     logo: okImage(t.logo) ? t.logo : '',
     photo: okImage(t.photo) ? t.photo : '',
     captainSignupId: str(t.captainSignupId, 40),
+    assistantCaptainSignupId: str(t.assistantCaptainSignupId, 40),
     slug: str(t.slug, 40),
   }));
   const teams = normalizeTeams(d.teams);
@@ -3510,6 +3518,16 @@ function sanitize(d) {
   for (const team of season2Teams) {
     if (!signupIds.has(team.captainSignupId) || captains.has(team.captainSignupId)) team.captainSignupId = '';
     else captains.add(team.captainSignupId);
+  }
+  const assistantCaptains = new Set();
+  for (const team of season2Teams) {
+    const assistant = signups.find(signup => signup.id === team.assistantCaptainSignupId);
+    if (!assistant || assistant.team !== team.id || captains.has(assistant.id) ||
+        assistantCaptains.has(assistant.id)) {
+      team.assistantCaptainSignupId = '';
+    } else {
+      assistantCaptains.add(assistant.id);
+    }
   }
   const draft = normalizeDraft(d.draft, season2Teams, signups);
   const signupById = new Map(signups.map(signup => [signup.id, signup]));
@@ -6028,8 +6046,8 @@ const handleRequest = async (req, res) => {
       const player = playerSession(req);
       if (!player) return send(res, 401, { error: 'Sign in with Steam to manage your team schedule.' });
       const data = readData();
-      const team = captainTeamForPlayer(data, player);
-      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain.' });
+      const team = captainPanelTeamForPlayer(data, player);
+      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain or assistant captain.' });
       const teamsById = new Map(data.season2Teams.map(item => [item.id, item]));
       const roundsById = new Map(data.season2Rounds.map(item => [item.id, item]));
       const matches = data.season2Matches
@@ -6050,8 +6068,8 @@ const handleRequest = async (req, res) => {
       const player = playerSession(req);
       if (!player) return send(res, 401, { error: 'Sign in with Steam to manage your team schedule.' });
       const data = readData();
-      const team = captainTeamForPlayer(data, player);
-      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain.' });
+      const team = captainPanelTeamForPlayer(data, player);
+      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain or assistant captain.' });
       let changes;
       try {
         changes = JSON.parse(await readBody(req, 2_000) || '{}');
@@ -6081,12 +6099,46 @@ const handleRequest = async (req, res) => {
       writeData(data);
       return send(res, 200, { ok: true, date });
     }
+    if (p === '/api/captain/assistant' && req.method === 'PUT') {
+      const player = playerSession(req);
+      if (!player) return send(res, 401, { error: 'Sign in with Steam to manage your assistant captain.' });
+      const data = readData();
+      const team = captainTeamForPlayer(data, player);
+      if (!team) return send(res, 403, { error: 'Only the team captain can select an assistant captain.' });
+      let body;
+      try {
+        body = JSON.parse(await readBody(req, 2_000) || '{}');
+      } catch {
+        return send(res, 400, { error: 'Assistant captain changes must be valid JSON.' });
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body) ||
+          typeof body.signupId !== 'string' || body.signupId.length > 40)
+        return send(res, 400, { error: 'Choose a valid assistant captain.' });
+      const signupId = str(body.signupId, 40);
+      if (signupId) {
+        const assistant = data.signups.find(signup => signup.id === signupId);
+        if (!assistant || assistant.team !== team.id || assistant.id === team.captainSignupId)
+          return send(res, 409, { error: 'Choose a player on your team roster who is not the captain.' });
+        if (!assistant.steamId && !steamKey(assistant.steam))
+          return send(res, 409, { error: 'The assistant captain must have a linked Steam account.' });
+        if (data.season2Teams.some(item => item !== team &&
+            (item.captainSignupId === signupId || item.assistantCaptainSignupId === signupId)))
+          return send(res, 409, { error: 'That player already has a captain role on another team.' });
+      }
+      team.assistantCaptainSignupId = signupId;
+      writeData(data);
+      return send(res, 200, { ok: true, assistantCaptainSignupId: signupId });
+    }
     if (p === '/api/captain/transfers' && req.method === 'GET') {
       const player = playerSession(req);
       if (!player) return send(res, 401, { error: 'Sign in with Steam to manage team transfers.' });
       const data = readData();
-      const team = captainTeamForPlayer(data, player);
-      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain.' });
+      const team = captainPanelTeamForPlayer(data, player);
+      if (!team) return send(res, 403, { error: 'This Steam account is not assigned as a team captain or assistant captain.' });
+      const signup = signupForPlayer(data, player);
+      const canManageTeam = !!signup && team.captainSignupId === signup.id;
+      if (!canManageTeam)
+        return send(res, 200, { team: { id: team.id, name: team.name }, canManageTeam: false });
       normalizeTransferRequests(data);
       const publicSignup = signup => ({
         id: signup.id,
@@ -6105,6 +6157,10 @@ const handleRequest = async (req, res) => {
       const roster = data.signups
         .filter(signup => signup.team === team.id && draftPrice(signup) > 0)
         .map(publicRequestSignup);
+      const assistantOptions = data.signups
+        .filter(signup => signup.team === team.id && signup.id !== team.captainSignupId &&
+          (signup.steamId || steamKey(signup.steam)))
+        .map(signup => ({ id: signup.id, name: signup.name, position: signup.position }));
       const teams = data.season2Teams.map(item => ({
         id: item.id,
         name: item.name,
@@ -6143,6 +6199,9 @@ const handleRequest = async (req, res) => {
         });
       return send(res, 200, {
         team: { id: team.id, name: team.name, remainingBudget: transferRemainingBudget(data, team.id) },
+        canManageTeam: true,
+        assistantCaptainSignupId: team.assistantCaptainSignupId || '',
+        assistantOptions,
         roster,
         teams,
         iceCap: num(data.site && data.site.iceCap, Number.MAX_SAFE_INTEGER),
@@ -6368,6 +6427,7 @@ const handleRequest = async (req, res) => {
       const player = playerSession(req);
       const signup = player && signupForPlayer(data, player);
       const captainTeam = signup && data.season2Teams.find(team => team.captainSignupId === signup.id);
+      const captainPanelTeam = captainPanelTeamForPlayer(data, player);
       const turn = currentDraftTurn(data, draft);
       const eligibleOrder = draft.order.filter(teamId =>
         data.season2Teams.some(team => team.id === teamId && team.captainSignupId));
@@ -6414,6 +6474,7 @@ const handleRequest = async (req, res) => {
         canControlDraft: !!player && player.steamId === MHL_PRO_ADMIN_STEAM_ID,
         turnStartedAt: draft.turnStartedAt,
         captainTeamId: captainTeam ? captainTeam.id : '',
+        captainPanelTeamId: captainPanelTeam ? captainPanelTeam.id : '',
         currentTeamId: turn ? turn.team.id : '',
         currentTeamName: nextTeam ? nextTeam.name : '',
         round,
@@ -7031,8 +7092,8 @@ const handleRequest = async (req, res) => {
         data.signups = data.signups
           .filter(signup => !pendingBuySignupIds.has(signup.id))
           .map(({ steam, steamId, bannerNotificationState, ...signup }) => signup);
-        data.teams = data.teams.map(({ captainSignupId, ...team }) => team);
-        data.season2Teams = data.season2Teams.map(({ captainSignupId, ...team }) => team);
+        data.teams = data.teams.map(({ captainSignupId, assistantCaptainSignupId, ...team }) => team);
+        data.season2Teams = data.season2Teams.map(({ captainSignupId, assistantCaptainSignupId, ...team }) => team);
         data.players = data.players.map(({ steam, ...player }) => player);
         for (const collection of Object.values(BANNER_NOTIFICATION_COLLECTIONS)) {
           data[collection] = data[collection].map(({

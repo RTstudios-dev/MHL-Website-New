@@ -149,7 +149,7 @@
     const response = await fetch('/api/draft', { cache: 'no-store' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not check team captain status.');
-    if (!result.captainTeamId) return;
+    if (!result.captainPanelTeamId && !result.captainTeamId) return;
     const nav = document.querySelector('.top-nav');
     for (const [href, text] of [['/transfers', 'Captain Panel']]) {
       if (nav.querySelector(`a[href="${href}"]`)) continue;

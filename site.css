@@ -48,7 +48,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .transfer-player-row>div,.transfer-request-row>div{display:grid;gap:2px}
 .transfer-player-row span,.transfer-request-row span{color:var(--muted);font-size:13px}
 .transfer-search{display:grid;gap:6px}
-.transfer-search input,.transfer-message textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
+.transfer-search input,.transfer-search select,.transfer-message textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
 .transfer-message textarea{min-height:90px;resize:vertical}
 .transfer-search-wrap{position:relative;z-index:4}
 .transfer-search-wrap:focus-within{z-index:100}
