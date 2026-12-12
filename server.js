@@ -1810,25 +1810,19 @@ const draftBudget = (data, draft, teamId) => Math.max(0,
 const pendingBuySpend = (data, teamId) => (data.leagueTransferRequests || [])
   .filter(request => request.type === 'buy' && request.fromTeamId === teamId && request.status === 'pending_admin')
   .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
-const captainSignupIdForTeam = (data, teamId) =>
-  data.season2Teams.find(team => team.id === teamId)?.captainSignupId || '';
 const teamRosterValue = (data, teamId, signupIds) => {
-  const captainSignupId = captainSignupIdForTeam(data, teamId);
   return data.signups
     .filter(signup => signupIds ? signupIds.has(signup.id) : signup.team === teamId)
-    .reduce((sum, signup) => sum + (signup.id === captainSignupId ? 0 : draftPrice(signup)), 0);
+    .reduce((sum, signup) => sum + draftPrice(signup), 0);
 };
 const draftTeamSpend = (data, draft, teamId) => {
-  const captainSignupId = captainSignupIdForTeam(data, teamId);
   const pickedIds = new Set();
   const pickedSpend = draft.picks.filter(pick => pick.teamId === teamId).reduce((sum, pick) => {
     pickedIds.add(pick.signupId);
-    return sum + (pick.signupId === captainSignupId ? 0 : pick.price);
+    return sum + pick.price;
   }, 0);
   const assignedSpend = data.signups
-    .filter(signup => signup.team === teamId
-      && signup.id !== captainSignupId
-      && !pickedIds.has(signup.id))
+    .filter(signup => signup.team === teamId && !pickedIds.has(signup.id))
     .reduce((sum, signup) => sum + draftPrice(signup), 0);
   return pickedSpend + assignedSpend + pendingBuySpend(data, teamId);
 };

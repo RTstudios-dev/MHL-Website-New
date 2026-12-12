@@ -1772,14 +1772,12 @@ const MHLA = (() => {
       const assigned = D.signups.filter(signup => signup.team === t.id);
       const pickedIds = new Set(teamPicks.map(pick => pick.signupId));
       const assignedSpend = assigned
-        .filter(signup => signup.id !== t.captainSignupId && !pickedIds.has(signup.id))
+        .filter(signup => !pickedIds.has(signup.id))
         .reduce((sum, signup) => sum + draftPrice(signup), 0);
       const pendingBuySpend = D.leagueTransferRequests
         .filter(request => request.type === 'buy' && request.fromTeamId === t.id && request.status === 'pending_admin')
         .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
-      const spent = teamPicks
-        .filter(pick => pick.signupId !== t.captainSignupId)
-        .reduce((sum, pick) => sum + (Number(pick.price) || 0), 0)
+      const spent = teamPicks.reduce((sum, pick) => sum + (Number(pick.price) || 0), 0)
         + assignedSpend + pendingBuySpend;
       const captain = h('select', {
         'aria-label': `Season 2 captain for ${t.name}`,
