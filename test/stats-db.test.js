@@ -113,7 +113,8 @@ test('history import keeps event-based rows and is repeatable', options, async (
     trackedStatGames: [{ id: 'h2', playerStats: { s1: { goals: 2, wins: 1, hits: 5 } }, playerNames: { s1: 'Alice' } }],
   };
   await importData(pool, data);
-  await importData(pool, data);
+  await importData(pool, { data, assets: [] }); // the admin backup's shape
+  await assert.rejects(importData(pool, { assets: [] }), /no signups list/);
   assert.equal((await rowFor('h1', ALICE)).goals, 1);
   assert.equal((await rowFor('h2', ALICE)).goals, 2);
   assert.equal((await rowFor('h2', ALICE)).result, 'win');

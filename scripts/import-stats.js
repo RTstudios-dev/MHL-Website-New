@@ -2,6 +2,7 @@
 // One-time import of the match history in an existing data.json into PostgreSQL.
 //
 //   DATABASE_URL=postgres://... node scripts/import-stats.js /path/to/data.json
+//   (the backup downloaded from the admin page works too)
 //
 // Current season totals need no import: the site copies them to the database when it first
 // starts with DATABASE_URL set. Safe to run more than once. It does not change the JSON file.
@@ -12,7 +13,11 @@ const { connect, migrate, recordReport, inTransaction } = require('../stats-db')
 const STEAM_ID = /^\d{17}$/;
 const profileId = signup => (/\/profiles\/(\d{17})/.exec(signup.steam || '') || [])[1] || signup.steamId;
 
-const importData = async (pool, data) => {
+const importData = async (pool, file) => {
+  // Accepts data.json itself or the admin page's backup, which keeps it under "data".
+  const data = file && file.data && !file.signups ? file.data : file;
+  if (!data || !Array.isArray(data.signups))
+    throw new Error('This is not a data.json or a site backup: it has no signups list.');
   await migrate(pool);
   const counts = { reports: 0, summaries: 0, skipped: 0 };
 
