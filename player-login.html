@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Season 2 Player | MHL</title>
+<meta name="description" content="Sign in with Steam to edit your MHL player signup.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.player-login{max-width:680px}
+.profile-summary{max-width:none;padding:clamp(18px,3vw,32px);margin-bottom:28px}
+body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow:none}
+.profile-summary[hidden],.player-edit[hidden],.player-login[hidden]{display:none}
+.profile-avatar-button img[hidden],.profile-avatar-fallback[hidden]{display:none}
+#steamStatus{max-width:680px;margin-bottom:16px;color:var(--muted)}
+.profile-identity-editor{display:flex;align-items:center;flex-wrap:wrap;gap:18px;min-width:0}
+.profile-avatar-button{position:relative;width:88px;height:88px;flex:none;overflow:hidden;padding:0;border:1px solid var(--rule);border-radius:50%;background:var(--paper);cursor:pointer}
+.profile-avatar-button:disabled{cursor:default}
+.profile-avatar-button img,.profile-avatar-fallback{width:100%;height:100%;object-fit:cover}
+.profile-avatar-button img{display:block}
+.profile-avatar-fallback{display:grid;place-items:center;color:var(--gold);font-family:var(--disp);font-size:40px}
+.profile-avatar-button::after{position:absolute;right:0;bottom:0;left:0;padding:4px 0;background:#111013cc;color:#fff;text-align:center;font-size:10px;content:"Change";opacity:0;transition:opacity .15s}
+.profile-avatar-button:hover:not(:disabled)::after,.profile-avatar-button:focus-visible:not(:disabled)::after{opacity:1}
+.profile-identity-fields{display:grid;flex:1;min-width:0;gap:8px}
+.profile-identity-fields label{display:grid;gap:4px;color:var(--muted);font-size:12px}
+.profile-identity-fields .profile-name-label{font-size:0}
+.profile-identity-fields input:not([type=checkbox]):not([type=radio]){width:100%;min-width:0;padding:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:transparent;color:var(--ink)}
+.profile-identity-fields input:not([type=checkbox]):not([type=radio]):hover{border-bottom-color:var(--rule)}
+.profile-identity-fields input:not([type=checkbox]):not([type=radio]):focus-visible{outline:0;border-bottom-color:var(--gold);background:transparent}
+.profile-identity-fields .profile-name-label input{font-family:var(--disp);font-size:clamp(24px,3vw,36px);font-weight:800;line-height:1.15}
+.profile-identity-fields label:not(.profile-name-label) input{font:inherit;font-size:14px}
+.profile-summary .profile{display:inline-block;color:var(--gold);font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.profile-photo-input[hidden]{display:none}
+.player-login .ed,.player-edit .ed{background:var(--card);border-top:1px solid var(--rule);padding:24px;display:grid;gap:18px}
+.player-login p,.player-edit p,.profile-summary p{color:var(--muted)}
+.signup-link{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+.player-profile-main{max-width:none}
+.profile-page-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:28px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.profile-header-actions{display:flex;align-items:center;gap:12px}
+.profile-banner-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.profile-banner-title{font-family:var(--disp);font-size:22px;font-weight:700;margin:0}
+.banner-edit-button{display:inline-flex;align-items:center;justify-content:center;min-width:72px;height:38px;flex:none;margin:0}
+.player-profile-banner-frame{position:relative;width:min(100%,360px);aspect-ratio:849/1200;margin:0;overflow:visible;background:#151418}
+.profile-banner-empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:var(--muted);text-align:center}
+.profile-banner-empty[hidden]{display:none}
+.player-banner-canvas{position:absolute;left:0;top:0;width:849px;height:1200px;overflow:hidden;transform:scale(.694935);transform-origin:top left;background:#151418;color:#ece6da}
+.player-banner-image{position:absolute;display:block;max-width:none;object-fit:contain;pointer-events:none}
+.player-banner-text{position:absolute;transform-origin:top left;white-space:nowrap;pointer-events:none}
+.player-banner-name{color:#f2eee5;font:500 34px var(--disp);text-shadow:0 2px 3px #000}
+.player-banner-value{color:#c9a35c;font:500 28px var(--disp);text-shadow:0 2px 3px #000}
+.player-banner-stat-label{color:var(--primary);font:500 15px var(--disp)}
+.player-banner-stat-value{color:#c9a35c;font:500 64px var(--disp)}
+.player-edit{max-width:none}
+.player-edit label{display:grid;gap:6px;color:var(--ink);font-weight:500}
+.player-edit input,.player-edit select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:10px 12px;min-height:46px}
+.player-edit input:focus-visible,.player-edit select:focus-visible{outline:1px solid var(--gold);border-color:var(--gold)}
+.player-edit small{font-size:13px;font-weight:400;color:var(--muted)}
+.profile-signup-section{display:grid;gap:16px;margin-top:24px;padding:20px;border:1px solid var(--line);border-top:2px solid var(--rule);border-radius:7px;background:var(--card)}
+.profile-signup-section h3{font-family:var(--disp);font-size:20px;font-weight:700}
+.profile-signup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.player-status{min-height:1.6em}
+.player-status.success{color:var(--gold)}
+.player-status.error{color:#e08474}
+@media(max-width:560px){
+  .profile-page-header{align-items:flex-start}
+  .profile-header-actions{flex-wrap:wrap;justify-content:flex-end}
+  .profile-identity-editor{align-items:flex-start;gap:10px}
+  .profile-avatar-button{width:64px;height:64px}
+  .profile-signup-fields{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main player-profile-main" id="main">
+<div class="ph">
+  <h1>Player Profile</h1>
+</div>
+<p id="steamStatus" role="status" aria-live="polite">Sign in with Steam to view your player profile.</p>
+<section class="profile-summary" id="profileSummary" aria-label="Player profile" hidden>
+  <header class="profile-page-header">
+    <div class="profile-identity-editor">
+      <button class="profile-avatar-button" id="changeProfilePhoto" type="button" aria-label="Change profile picture" disabled>
+        <img id="profileAvatar" alt="" hidden>
+        <span class="profile-avatar-fallback" id="profileAvatarFallback" aria-hidden="true">S</span>
+      </button>
+      <div class="profile-identity-fields">
+        <label class="profile-name-label">In-game name
+          <input id="profileNameInput" name="name" form="edit" type="text" maxlength="40" required title="Click to edit your name">
+        </label>
+        <label class="profile-discord-label">Discord username
+          <input id="profileDiscordInput" name="discord" form="edit" type="text" maxlength="80" required title="Click to edit your Discord username">
+        </label>
+        <a class="profile" id="steamProfile" href="#" target="_blank" rel="noopener">View Steam profile</a>
+      </div>
+      <input class="profile-photo-input" id="photo" form="edit" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Choose profile picture" hidden>
+    </div>
+    <div class="profile-header-actions">
+      <button class="btn line" id="steamLogout" type="button">Sign out</button>
+    </div>
+  </header>
+  <div class="player-profile-layout">
+    <div class="player-profile-left">
+      <section class="player-profile-banner-section" aria-labelledby="profileBannerHeading">
+        <div class="profile-banner-heading">
+          <h2 class="profile-banner-title" id="profileBannerHeading">Player Banner</h2>
+          <a class="btn banner-edit-button" id="openBannerEditor" href="/player-banner" hidden>Edit</a>
+        </div>
+        <div class="player-profile-banner-frame" id="playerBannerView" aria-label="Player banner">
+          <div class="player-banner-canvas" id="playerBannerCanvas"></div>
+          <div class="profile-banner-empty" id="profileBannerEmpty" hidden>No player banner yet</div>
+        </div>
+      </section>
+      <a class="signup-link" id="signupLink" href="/sign-up" hidden>Sign up for Season 2</a>
+      <form class="player-edit" id="pugLinkForm" hidden>
+        <section class="profile-signup-section">
+          <h3>PUG stat tracking</h3>
+          <p>Link your Steam account with your in-game name and position. This does not sign you up for Season 2.</p>
+          <div class="profile-signup-fields">
+            <label>In-game name
+              <input name="name" type="text" maxlength="40" required>
+            </label>
+            <label>Position
+              <select name="position" required>
+                <option value="Goalie">Goalie</option>
+                <option value="Attacker">Attacker</option>
+                <option value="Defender">Defender</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn" type="submit">Link Steam for PUG stats</button>
+          <p class="player-status" id="pugLinkStatus" role="status" aria-live="polite"></p>
+        </section>
+      </form>
+      <form class="player-edit" id="edit" hidden>
+        <section class="profile-signup-section">
+          <h3>Other Details</h3>
+          <p>These are used in your league information.</p>
+          <div class="profile-signup-fields">
+            <label>How many hours on puck do you have?
+              <input name="hours" type="number" min="0" max="100000" step="1" inputmode="numeric" required>
+            </label>
+            <label>What position do you play?
+              <select name="position" required>
+                <option value="Goalie">Goalie</option>
+                <option value="Attacker">Attacker</option>
+                <option value="Defender">Defender</option>
+                <option value="Flexible">Flexible</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn" id="save" type="submit">Save signup changes</button>
+          <p class="player-status" id="editStatus" role="status" aria-live="polite"></p>
+        </section>
+      </form>
+    </div>
+    <section class="player-profile-right" id="profileStats" aria-label="Player statistics" hidden>
+      <div class="player-stats-season-switch" role="group" aria-label="Player stats season" id="profileStatSeasons">
+        <button type="button" data-season="pug" aria-pressed="true">Pug Stats</button>
+        <button type="button" data-season="season2" aria-pressed="false">Season 2 Stats</button>
+      </div>
+      <div id="profileTrackedStats"></div>
+    </section>
+  </div>
+</section>
+<section class="player-login" id="loginPanel" aria-label="Steam account">
+  <div class="ed">
+    <a class="btn" id="steamLogin" href="/auth/steam">Sign in with Steam</a>
+  </div>
+</section>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/player-banner.js"></script>
+<script>
+(() => {
+  const form = document.getElementById('edit');
+  const pugLinkForm = document.getElementById('pugLinkForm');
+  const pugLinkStatus = document.getElementById('pugLinkStatus');
+  const steamStatus = document.getElementById('steamStatus');
+  const loginPanel = document.getElementById('loginPanel');
+  const login = document.getElementById('steamLogin');
+  const logout = document.getElementById('steamLogout');
+  const pageHeading = document.querySelector('.ph');
+  const profileSummary = document.getElementById('profileSummary');
+  const playerBannerView = document.getElementById('playerBannerView');
+  const playerBannerCanvas = document.getElementById('playerBannerCanvas');
+  const profileAvatar = document.getElementById('profileAvatar');
+  const profileAvatarFallback = document.getElementById('profileAvatarFallback');
+  const changeProfilePhoto = document.getElementById('changeProfilePhoto');
+  const profileNameInput = document.getElementById('profileNameInput');
+  const profileDiscordInput = document.getElementById('profileDiscordInput');
+  const profileLink = document.getElementById('steamProfile');
+  const profileStats = document.getElementById('profileStats');
+  const profileTrackedStats = document.getElementById('profileTrackedStats');
+  const statsSeasonSwitch = document.getElementById('profileStatSeasons');
+  const profileBannerEmpty = document.getElementById('profileBannerEmpty');
+  const openBannerEditor = document.getElementById('openBannerEditor');
+  const signupLink = document.getElementById('signupLink');
+  const editStatus = document.getElementById('editStatus');
+  const photoInput = document.getElementById('photo');
+  const saveButton = document.getElementById('save');
+  let currentPhoto = '';
+  let currentSession = null;
+  let currentSignup = null;
+  let selectedStatsSeason = 'pug';
+  if ('ResizeObserver' in window)
+    new ResizeObserver(fitPlayerBanner).observe(playerBannerView);
+  window.addEventListener('resize', fitPlayerBanner);
+
+  function renderPlayerBanner(signup) {
+    window.MHLPlayerBanner.render(playerBannerView, playerBannerCanvas, signup);
+  }
+
+  function fitPlayerBanner() {
+    window.MHLPlayerBanner.fit(playerBannerView, playerBannerCanvas);
+  }
+
+  function renderPlayerCard(signup) {
+    renderPlayerBanner(signup);
+  }
+
+  function showProfile(signup, session) {
+    currentSignup = signup;
+    currentSession = session;
+    const name = signup && signup.name || 'Steam Player';
+    profileNameInput.value = name;
+    profileDiscordInput.value = signup && signup.discord || '';
+    profileNameInput.disabled = !signup;
+    profileDiscordInput.disabled = !signup;
+    photoInput.disabled = !signup;
+    changeProfilePhoto.disabled = !signup;
+    profileLink.href = session.profileUrl;
+    if (signup && signup.photo) {
+      profileAvatar.src = signup.photo;
+      profileAvatar.alt = '';
+      profileAvatar.hidden = false;
+      profileAvatarFallback.hidden = true;
+    } else {
+      profileAvatar.removeAttribute('src');
+      profileAvatar.hidden = true;
+      profileAvatarFallback.textContent = name.trim().charAt(0).toUpperCase() || 'S';
+      profileAvatarFallback.hidden = false;
+    }
+    renderPlayerCard(signup);
+    profileBannerEmpty.hidden = Boolean(signup);
+    openBannerEditor.hidden = !signup || signup.pugOnly;
+    pageHeading.hidden = true;
+    profileSummary.hidden = false;
+    fitPlayerBanner();
+    requestAnimationFrame(fitPlayerBanner);
+  }
+
+  function renderStats() {
+    if (!currentSignup) return;
+    const seasonTwo = selectedStatsSeason === 'season2';
+    const stats = seasonTwo ? currentSignup.season2TrackedStats || {} : currentSignup.trackedStats || {};
+    const points = seasonTwo
+      ? currentSignup.season2Points
+      : currentSignup.points;
+    profileTrackedStats.innerHTML = MHL.playerStatCategories(stats, Number(points) || 0, {
+      skaterValue: currentSignup.skaterValue
+        ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(currentSignup.skaterValue)
+        : '',
+      goalieValue: currentSignup.goalieValue
+        ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(currentSignup.goalieValue)
+        : '',
+    });
+  }
+
+  function selectStatsSeason(season) {
+    selectedStatsSeason = season;
+    statsSeasonSwitch.querySelectorAll('button[data-season]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.season === season));
+    });
+    renderStats();
+  }
+
+  async function loadSignup() {
+    try {
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
+      const session = await sessionResponse.json();
+      if (!session.authenticated) {
+        form.hidden = true;
+        pugLinkForm.hidden = true;
+        pageHeading.hidden = false;
+        profileSummary.hidden = true;
+        loginPanel.hidden = false;
+        login.hidden = false;
+        signupLink.hidden = true;
+        steamStatus.textContent = new URLSearchParams(location.search).get('steam') === 'failed'
+          ? 'Steam sign-in could not be completed. Please try again.'
+          : 'Sign in with Steam to view your player profile.';
+        return;
+      }
+
+      loginPanel.hidden = true;
+      login.hidden = true;
+      showProfile(null, session);
+      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const result = await response.json();
+      if (response.status === 404) {
+        form.hidden = true;
+        pugLinkForm.hidden = false;
+        signupLink.hidden = false;
+        profileStats.hidden = true;
+        pugLinkForm.elements.namedItem('name').value = '';
+        pugLinkForm.elements.namedItem('position').value = 'Attacker';
+        steamStatus.textContent = 'Your Steam account is signed in. Add your in-game name and position to appear in PUG player stats.';
+        steamStatus.hidden = false;
+        return;
+      }
+      if (!response.ok) throw new Error(result.error || 'Could not load your signup.');
+
+      const signup = result.signup;
+      showProfile(signup, session);
+      if (signup.pugOnly) {
+        form.hidden = true;
+        pugLinkForm.hidden = false;
+        pugLinkForm.elements.namedItem('name').value = signup.name || '';
+        pugLinkForm.elements.namedItem('position').value = signup.position || 'Attacker';
+        signupLink.hidden = false;
+        profileStats.hidden = false;
+        statsSeasonSwitch.querySelector('[data-season="season2"]').hidden = true;
+        steamStatus.textContent = 'Your Steam account is linked for PUG stat tracking. Use the separate signup form to join Season 2.';
+        steamStatus.hidden = false;
+        selectStatsSeason('pug');
+        return;
+      }
+
+      pugLinkForm.hidden = true;
+      statsSeasonSwitch.querySelector('[data-season="season2"]').hidden = false;
+      form.elements.namedItem('hours').value = signup.hours;
+      form.elements.namedItem('position').value = signup.position;
+      currentPhoto = signup.photo || '';
+      signupLink.hidden = true;
+      loginPanel.hidden = true;
+      form.hidden = false;
+      profileStats.hidden = false;
+      steamStatus.hidden = true;
+      selectStatsSeason('pug');
+    } catch (error) {
+      form.hidden = true;
+      pugLinkForm.hidden = true;
+      signupLink.hidden = true;
+      profileStats.hidden = true;
+      if (currentSession) showProfile(null, currentSession);
+      steamStatus.textContent = error.message || 'Could not load your signup. Please reload and try again.';
+      steamStatus.hidden = false;
+    }
+  }
+
+  photoInput.addEventListener('change', () => {
+    const file = photoInput.files[0];
+    if (!file) return;
+    if (file.size > 5000000) {
+      photoInput.value = '';
+      editStatus.textContent = 'That image is too large. Choose an image under 5 MB.';
+      editStatus.className = 'player-status error';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      profileAvatar.src = reader.result;
+      profileAvatar.hidden = false;
+      profileAvatarFallback.hidden = true;
+    };
+    reader.onerror = () => {
+      editStatus.textContent = 'Could not preview that image. Try choosing it again.';
+      editStatus.className = 'player-status error';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  changeProfilePhoto.addEventListener('click', () => photoInput.click());
+
+  logout.addEventListener('click', async () => {
+    logout.disabled = true;
+    try {
+      const response = await fetch('/api/player/logout', { method: 'POST' });
+      if (!response.ok) throw new Error('Sign out failed. Please try again.');
+      location.href = window.MHLSandboxUrl ? window.MHLSandboxUrl('/player-login') : '/player-login';
+    } catch (error) {
+      steamStatus.textContent = error.message || 'Sign out failed. Please try again.';
+      logout.disabled = false;
+    }
+  });
+
+  pugLinkForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = pugLinkForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    pugLinkStatus.textContent = 'Saving...';
+    pugLinkStatus.className = 'player-status';
+    try {
+      const response = await fetch('/api/player/pug-profile', {
+        method: currentSignup && currentSignup.pugOnly ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: pugLinkForm.elements.namedItem('name').value,
+          position: pugLinkForm.elements.namedItem('position').value,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not link your Steam account for PUG stats.');
+      await loadSignup();
+      pugLinkStatus.textContent = 'Your Steam account is linked for PUG stat tracking.';
+      pugLinkStatus.className = 'player-status success';
+    } catch (error) {
+      pugLinkStatus.textContent = error.message || 'Could not save your player details.';
+      pugLinkStatus.className = 'player-status error';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    saveButton.disabled = true;
+    editStatus.textContent = 'Saving...';
+    editStatus.className = 'player-status';
+    try {
+      let photo = currentPhoto;
+      const file = photoInput.files[0];
+      if (file) {
+        const upload = await fetch('/api/sign-up-upload', { method: 'POST', body: file });
+        const uploaded = await upload.json();
+        if (!upload.ok) throw new Error(uploaded.error || 'Could not upload the profile picture.');
+        photo = uploaded.url;
+      }
+      const response = await fetch('/api/player/signup', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          discord: form.elements.namedItem('discord').value,
+          name: form.elements.namedItem('name').value,
+          hours: Number(form.elements.namedItem('hours').value),
+          position: form.elements.namedItem('position').value,
+          captain: currentSignup.captain,
+          photo,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save your signup.');
+      currentPhoto = photo;
+      currentSignup = {
+        ...currentSignup,
+        discord: form.elements.namedItem('discord').value,
+        name: form.elements.namedItem('name').value,
+        hours: Number(form.elements.namedItem('hours').value),
+        position: form.elements.namedItem('position').value,
+        photo,
+      };
+      showProfile(currentSignup, currentSession);
+      selectStatsSeason(selectedStatsSeason);
+      if (MHL.refreshPlayerButton) {
+        try { await MHL.refreshPlayerButton(); }
+        catch (error) { console.error('Could not refresh the Steam profile button:', error); }
+      }
+      editStatus.textContent = 'Your signup has been updated.';
+      editStatus.className = 'player-status success';
+    } catch (error) {
+      editStatus.textContent = error.message || 'Could not save your signup. Please try again.';
+      editStatus.className = 'player-status error';
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  statsSeasonSwitch.addEventListener('click', event => {
+    const button = event.target.closest('button[data-season]');
+    if (button) selectStatsSeason(button.dataset.season);
+  });
+
+  loadSignup();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Captain Panel | MHL</title>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="app">
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+  <div class="ph">
+    <h1>Captain Panel</h1>
+    <p>Manage team requests, player sales, trades, and match scheduling.</p>
+    <a class="btn" href="/schedule">Schedule Games</a>
+  </div>
+  <div id="transfersHost" aria-live="polite"><div class="sk"></div></div>
+</main>
+</div>
+<script src="/site.js"></script>
+<script src="/player-banner.js"></script>
+<script>
+(() => {
+  const host = document.getElementById('transfersHost');
+  const formatEuro = value => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(value) || 0);
+  const formatRosterValue = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'EUR',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
+  let state = null;
+  let tradeOpen = false;
+  let targetTeamId = '';
+  let targetIds = new Set();
+  let offeredIds = new Set();
+  let targetSearch = '';
+  let offeredSearch = '';
+  let targetSearchOpen = false;
+  let offeredSearchOpen = false;
+  let tradeMessage = '';
+
+  const esc = MHL.esc;
+  const api = async (url, options = {}) => {
+    const response = await fetch(url, { ...options, cache: 'no-store', headers: options.body ? { 'Content-Type': 'application/json', ...(options.headers || {}) } : options.headers });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
+    return result;
+  };
+  const load = async () => {
+    try {
+      state = await api('/api/captain/transfers');
+      render();
+    } catch (error) {
+      host.innerHTML = MHL.empty(error.status === 403 ? 'Captain access required' : 'Transfers unavailable', error.message);
+    }
+  };
+  const playerPrice = player => Math.max(Number(player.skaterValue) || 0, Number(player.goalieValue) || 0);
+  const playerCanTransfer = player => playerPrice(player) > 0;
+  const teamIdentity = (team, className = 'transfer-team-identity') => team
+    ? `<span class="${className}">${MHL.badge(team)}<strong>${esc(team.name || 'Unknown team')}</strong></span>`
+    : '';
+  const playerBannerCard = (player, className = 'transfer-request-player') => {
+    const card = document.createElement('figure');
+    card.className = className;
+    const name = player.name || 'Unknown player';
+    card.innerHTML = `<div class="transfer-request-player-banner-frame" role="img" aria-label="${esc(name)} player banner">
+      <div class="transfer-request-player-banner-canvas"></div>
+    </div>`;
+    const frame = card.querySelector('.transfer-request-player-banner-frame');
+    const canvas = card.querySelector('.transfer-request-player-banner-canvas');
+    if (player.banner) window.MHLPlayerBanner.render(frame, canvas, player.banner);
+    else {
+      const missing = document.createElement('span');
+      missing.className = 'transfer-request-banner-missing';
+      missing.textContent = 'Banner unavailable';
+      frame.append(missing);
+    }
+    return card;
+  };
+  const fitPlayerBanners = () => {
+    host.querySelectorAll('.transfer-request-player-banner-frame').forEach(frame => {
+      const canvas = frame.querySelector('.transfer-request-player-banner-canvas');
+      if (canvas) window.MHLPlayerBanner.fit(frame, canvas);
+    });
+  };
+  window.addEventListener('resize', fitPlayerBanners);
+  const requestTeam = (team, fallbackName, players, className = '') => {
+    const section = document.createElement('section');
+    section.className = `transfer-request-team${className ? ` ${className}` : ''}`;
+    const heading = document.createElement('div');
+    heading.className = 'transfer-request-team-heading';
+    heading.innerHTML = team
+      ? teamIdentity(team)
+      : `<strong>${esc(fallbackName || 'Unknown team')}</strong>`;
+    const playerList = document.createElement('div');
+    playerList.className = 'transfer-request-players';
+    if (players.length) players.forEach(player => playerList.append(playerBannerCard(player)));
+    else {
+      const empty = document.createElement('p');
+      empty.className = 'help';
+      empty.textContent = 'No player details are available.';
+      playerList.append(empty);
+    }
+    section.append(heading, playerList);
+    return section;
+  };
+  const playerResultButton = player => {
+    const name = player.name || 'Unnamed player';
+    const playerTeam = (state.teams || []).find(team => team.id === player.teamId);
+    const otherTeam = playerTeam && playerTeam.id !== state.team.id ? playerTeam : null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'transfer-player-result';
+    button.setAttribute('role', 'listitem');
+    button.innerHTML = `<span class="home-player-result-avatar" aria-hidden="true">
+      ${player.photo
+        ? `<img src="${esc(player.photo)}" alt="" loading="lazy"><span class="home-player-result-initial" hidden>${esc(name.slice(0, 1).toUpperCase())}</span>`
+        : `<span class="home-player-result-initial">${esc(name.slice(0, 1).toUpperCase())}</span>`}
+    </span>
+    <span class="home-player-result-text">
+      <strong>${esc(name)}</strong>
+      ${otherTeam ? teamIdentity(otherTeam) : ''}
+      <small>Discord: ${esc(player.discord || 'username unavailable')}</small>
+      <small>Skater ${formatEuro(player.skaterValue)} · Goalie ${formatEuro(player.goalieValue)}</small>
+    </span>`;
+    const image = button.querySelector('.home-player-result-avatar img');
+    if (image) image.addEventListener('error', () => {
+      image.hidden = true;
+      image.nextElementSibling.hidden = false;
+    }, { once: true });
+    return button;
+  };
+  const appendSelectedPlayers = (container, title, players, onRemove) => {
+    const section = document.createElement('section');
+    section.className = 'transfer-selected-group';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    section.append(heading);
+    if (!players.length) {
+      const empty = document.createElement('p');
+      empty.className = 'help';
+      empty.textContent = 'No players selected.';
+      section.append(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'transfer-selected-players';
+      players.forEach(player => {
+        const row = document.createElement('div');
+        row.className = 'transfer-selected-player';
+        const button = playerResultButton(player);
+        button.disabled = true;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn line sm';
+        remove.textContent = 'Remove';
+        remove.setAttribute('aria-label', `Remove ${player.name} from ${title}`);
+        remove.onclick = () => onRemove(player.id);
+        row.append(button, remove);
+        list.append(row);
+      });
+      section.append(list);
+    }
+    container.append(section);
+  };
+  const renderPlayerDropdown = (results, players, query, onSelect) => {
+    results.replaceChildren();
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const matches = players.filter(player => !normalizedQuery
+      || [player.name, player.discord, player.position, player.teamName]
+        .some(value => String(value || '').toLocaleLowerCase().includes(normalizedQuery)));
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'home-player-search-empty';
+      empty.textContent = players.length ? 'No players match your search.' : 'No players are available.';
+      results.append(empty);
+      return;
+    }
+    matches.forEach(player => {
+      const button = playerResultButton(player);
+      button.onclick = () => onSelect(player);
+      results.append(button);
+    });
+  };
+  const calculateTradeValidity = () => {
+    if (!targetTeamId || !targetIds.size || !offeredIds.size) return { valid: false, text: 'Select requested players and offered players.' };
+    const targetTeam = state.teams.find(team => team.id === targetTeamId);
+    if (!targetTeam) return { valid: false, text: 'Choose a valid team.' };
+    const targets = targetTeam.players.filter(player => targetIds.has(player.id));
+    const offered = state.roster.filter(player => offeredIds.has(player.id));
+    if (targets.length !== targetIds.size || offered.length !== offeredIds.size
+        || [...targets, ...offered].some(player => !playerCanTransfer(player)))
+      return { valid: false, text: 'Players must have a value above 0 to be traded.' };
+    const fromAfter = state.roster.filter(player => !offeredIds.has(player.id));
+    fromAfter.push(...targets);
+    const toAfter = targetTeam.players.filter(player => !targetIds.has(player.id)).concat(offered);
+    const fromValue = fromAfter.reduce((sum, player) => sum + playerPrice(player), 0);
+    const toValue = toAfter.reduce((sum, player) => sum + playerPrice(player), 0);
+    const teamCap = Number(state.teamCap) || 0;
+    if (fromValue > teamCap || toValue > teamCap)
+      return { valid: false, text: `This trade exceeds a team budget (new budgets: ${formatEuro(fromValue)} / ${formatEuro(toValue)}).` };
+    return { valid: true, text: `New team budgets: ${formatEuro(fromValue)} / ${formatEuro(toValue)}` };
+  };
+  const renderTrade = () => {
+    const targetTeam = state.teams.find(team => team.id === targetTeamId);
+    const targetPlayers = targetTeam
+      ? targetTeam.players.filter(playerCanTransfer).map(player => ({ ...player, teamName: targetTeam.name }))
+      : state.teams.flatMap(team => team.id === state.team.id ? [] : team.players
+        .filter(playerCanTransfer).map(player => ({ ...player, teamName: team.name })));
+    const validity = calculateTradeValidity();
+    const section = document.createElement('section');
+    section.className = 'transfer-panel transfer-builder';
+    section.innerHTML = `<div class="transfer-panel-heading"><h2>Add trade request</h2><button type="button" class="btn line sm" data-close-trade>Close</button></div>`;
+    section.querySelector('[data-close-trade]').onclick = () => {
+      tradeOpen = false;
+      targetTeamId = '';
+      targetIds.clear();
+      offeredIds.clear();
+      targetSearch = '';
+      offeredSearch = '';
+      targetSearchOpen = false;
+      offeredSearchOpen = false;
+      render();
+    };
+    const search = document.createElement('label');
+    search.className = 'transfer-search';
+    search.innerHTML = targetTeam
+      ? `<span>Requested players from <strong>${esc(targetTeam.name)}</strong></span>`
+      : '<span>Search for players to request</span>';
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = targetTeam ? 'Search this team...' : 'Search all players...';
+    input.value = targetSearch;
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', targetTeam
+      ? `Search ${targetTeam.name} players to request`
+      : 'Search players to request');
+    input.setAttribute('aria-controls', 'transferRequestedPlayersResults');
+    input.setAttribute('aria-expanded', String(targetSearchOpen));
+    search.append(input);
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'transfer-search-wrap';
+    searchWrap.append(search);
+    const searchResults = document.createElement('div');
+    searchResults.className = 'home-player-search-results transfer-player-dropdown';
+    searchResults.id = 'transferRequestedPlayersResults';
+    searchResults.setAttribute('role', 'list');
+    searchResults.hidden = !targetSearchOpen;
+    searchWrap.append(searchResults);
+    const updateTargetResults = () => renderPlayerDropdown(
+      searchResults,
+      targetPlayers.filter(player => !targetIds.has(player.id)),
+      targetSearch,
+      player => {
+        if (!targetTeam) targetTeamId = player.teamId;
+        targetIds.add(player.id);
+        targetSearch = '';
+        targetSearchOpen = false;
+        render();
+      },
+    );
+    input.onfocus = () => {
+      targetSearchOpen = true;
+      input.setAttribute('aria-expanded', 'true');
+      searchResults.hidden = false;
+      updateTargetResults();
+    };
+    input.oninput = event => {
+      targetSearch = event.target.value;
+      targetSearchOpen = true;
+      input.setAttribute('aria-expanded', 'true');
+      searchResults.hidden = false;
+      updateTargetResults();
+    };
+    input.onblur = () => window.setTimeout(() => {
+      targetSearchOpen = false;
+      input.setAttribute('aria-expanded', 'false');
+      searchResults.hidden = true;
+    }, 120);
+    input.onkeydown = event => {
+      if (event.key === 'Escape') {
+        targetSearchOpen = false;
+        input.setAttribute('aria-expanded', 'false');
+        searchResults.hidden = true;
+      }
+    };
+    searchResults.onmousedown = event => {
+      if (event.target.closest('button')) event.preventDefault();
+    };
+    updateTargetResults();
+    section.append(searchWrap);
+    const requestedPlayers = targetTeam
+      ? targetTeam.players.filter(player => playerCanTransfer(player) && targetIds.has(player.id))
+      : [];
+    appendSelectedPlayers(section, 'Requested Players', requestedPlayers, id => {
+      targetIds.delete(id);
+      if (!targetIds.size) targetTeamId = '';
+      render();
+    });
+
+    const offeredSearchLabel = document.createElement('label');
+    offeredSearchLabel.className = 'transfer-search';
+    offeredSearchLabel.innerHTML = '<span>Search your players to offer</span>';
+    const offeredInput = document.createElement('input');
+    offeredInput.type = 'search';
+    offeredInput.placeholder = 'Search your team...';
+    offeredInput.value = offeredSearch;
+    offeredInput.autocomplete = 'off';
+    offeredInput.setAttribute('aria-label', 'Search your players to offer');
+    offeredInput.setAttribute('aria-controls', 'transferOfferedPlayersResults');
+    offeredInput.setAttribute('aria-expanded', String(offeredSearchOpen));
+    offeredSearchLabel.append(offeredInput);
+    const offeredSearchWrap = document.createElement('div');
+    offeredSearchWrap.className = 'transfer-search-wrap';
+    offeredSearchWrap.append(offeredSearchLabel);
+    const offeredResults = document.createElement('div');
+    offeredResults.className = 'home-player-search-results transfer-player-dropdown';
+    offeredResults.id = 'transferOfferedPlayersResults';
+    offeredResults.setAttribute('role', 'list');
+    offeredResults.hidden = !offeredSearchOpen;
+    offeredSearchWrap.append(offeredResults);
+    const updateOfferedResults = () => renderPlayerDropdown(
+      offeredResults,
+      state.roster.filter(player => playerCanTransfer(player) && !offeredIds.has(player.id)),
+      offeredSearch,
+      player => {
+        offeredIds.add(player.id);
+        offeredSearch = '';
+        offeredSearchOpen = false;
+        render();
+      },
+    );
+    offeredInput.onfocus = () => {
+      offeredSearchOpen = true;
+      offeredInput.setAttribute('aria-expanded', 'true');
+      offeredResults.hidden = false;
+      updateOfferedResults();
+    };
+    offeredInput.oninput = event => {
+      offeredSearch = event.target.value;
+      offeredSearchOpen = true;
+      offeredInput.setAttribute('aria-expanded', 'true');
+      offeredResults.hidden = false;
+      updateOfferedResults();
+    };
+    offeredInput.onblur = () => window.setTimeout(() => {
+      offeredSearchOpen = false;
+      offeredInput.setAttribute('aria-expanded', 'false');
+      offeredResults.hidden = true;
+    }, 120);
+    offeredInput.onkeydown = event => {
+      if (event.key === 'Escape') {
+        offeredSearchOpen = false;
+        offeredInput.setAttribute('aria-expanded', 'false');
+        offeredResults.hidden = true;
+      }
+    };
+    offeredResults.onmousedown = event => {
+      if (event.target.closest('button')) event.preventDefault();
+    };
+    updateOfferedResults();
+    section.append(offeredSearchWrap);
+    appendSelectedPlayers(section, 'Offered Players',
+      state.roster.filter(player => playerCanTransfer(player) && offeredIds.has(player.id)),
+      id => { offeredIds.delete(id); render(); });
+
+    const message = document.createElement('label');
+    message.className = 'transfer-message';
+    message.innerHTML = '<span>Message to the captain (optional)</span>';
+    const textarea = document.createElement('textarea');
+    textarea.value = tradeMessage;
+    textarea.maxLength = 500;
+    textarea.oninput = event => { tradeMessage = event.target.value; };
+    message.append(textarea);
+    section.append(message);
+    const validityRow = document.createElement('div');
+    validityRow.className = `transfer-budget-check ${validity.valid ? 'valid' : ''}`;
+    validityRow.textContent = validity.text;
+    section.append(validityRow);
+    const send = document.createElement('button');
+    send.type = 'button';
+    send.className = 'btn';
+    send.textContent = 'Send request';
+    send.disabled = !validity.valid;
+    send.onclick = async () => {
+      send.disabled = true;
+      send.textContent = 'Pending';
+      try {
+        await api('/api/captain/transfers/trade', { method: 'POST', body: JSON.stringify({ targetPlayerIds: [...targetIds], offeredPlayerIds: [...offeredIds], message: tradeMessage }) });
+        tradeOpen = false; targetTeamId = ''; targetIds.clear(); offeredIds.clear(); targetSearch = ''; offeredSearch = '';
+        targetSearchOpen = false; offeredSearchOpen = false; tradeMessage = ''; await load();
+      } catch (error) { alert(error.message); send.disabled = false; send.textContent = 'Send request'; }
+    };
+    section.append(send);
+    host.append(section);
+  };
+  const render = () => {
+    host.replaceChildren();
+    if (!state) return;
+    const heading = document.createElement('div');
+    heading.className = 'transfer-caps';
+    heading.innerHTML = `<div><span>Ice Cap</span><strong>${formatEuro(state.iceCap)}</strong></div><div><span>Team Budget</span><strong>${formatEuro(state.teamCap)}</strong></div><div><span>Remaining Team Budget</span><strong>${formatEuro(state.team.remainingBudget)}</strong></div>`;
+    host.append(heading);
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'btn';
+    add.textContent = 'Add trade request';
+    add.onclick = () => { tradeOpen = true; render(); };
+    host.append(add);
+    const rosterPanel = document.createElement('section');
+    rosterPanel.className = 'transfer-panel';
+    const rosterTeam = state.teams.find(team => team.id === state.team.id) || state.team;
+    rosterPanel.innerHTML = `<div class="transfer-panel-heading"><h2 class="transfer-roster-heading">${teamIdentity(rosterTeam)}<span>Roster</span></h2></div>`;
+    const rosterGrid = document.createElement('div');
+    rosterGrid.className = 'transfer-roster-grid';
+    const pendingSaleIds = new Set(state.requests
+      .filter(request => request.type === 'sell' && request.status === 'pending_admin')
+      .map(request => request.playerId));
+    state.roster.forEach(player => {
+      if (!playerCanTransfer(player)) return;
+      const card = document.createElement('article');
+      card.className = 'transfer-roster-player';
+      const values = document.createElement('div');
+      values.className = 'transfer-roster-player-values';
+      values.innerHTML = `<span>G/${formatRosterValue.format(Number(player.goalieValue) || 0)}</span><span>S/${formatRosterValue.format(Number(player.skaterValue) || 0)}</span>`;
+      card.append(values, playerBannerCard(player, 'transfer-roster-player-banner'));
+      if (!pendingSaleIds.has(player.id)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn line sm';
+        button.textContent = 'Request to sell';
+        button.onclick = async () => {
+          button.disabled = true;
+          button.textContent = 'Pending';
+          try { await api('/api/captain/transfers/sell', { method: 'POST', body: JSON.stringify({ playerId: player.id }) }); await load(); }
+          catch (error) { alert(error.message); button.disabled = false; button.textContent = 'Request to sell'; }
+        };
+        card.append(button);
+      }
+      rosterGrid.append(card);
+    });
+    rosterPanel.append(rosterGrid);
+    host.append(rosterPanel);
+    const activeRequests = state.requests.filter(request =>
+      request.status === 'pending_admin' || request.status === 'pending_recipient');
+    const requestPanel = document.createElement('section');
+    requestPanel.className = 'transfer-panel';
+    requestPanel.innerHTML = '<div class="transfer-panel-heading"><h2>Requests</h2></div>';
+    if (!activeRequests.length) requestPanel.insertAdjacentHTML('beforeend', '<p class="help">No active requests.</p>');
+    activeRequests.forEach(request => {
+      const row = document.createElement('div');
+      row.className = 'transfer-request-row';
+      const details = document.createElement('div');
+      details.className = 'transfer-request-content';
+      const summary = document.createElement('div');
+      summary.className = 'transfer-request-summary';
+      details.append(summary);
+      row.append(details);
+      if (request.type === 'buy') {
+        summary.innerHTML = `<strong>Buy request: ${esc(request.signupName || 'player')}</strong><span>Awaiting league admin · ${formatEuro(request.price)}</span>`;
+        const team = state.teams.find(item => item.id === request.fromTeamId) || rosterTeam;
+        details.append(requestTeam(team, request.fromTeamName, request.player ? [request.player] : []));
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'btn del sm'; cancel.textContent = 'Cancel';
+        cancel.onclick = async () => { try { await api('/api/captain/transfers/cancel', { method: 'POST', body: JSON.stringify({ requestId: request.id }) }); await load(); } catch (error) { alert(error.message); } };
+        row.append(cancel);
+      } else if (request.type === 'sell') {
+        summary.innerHTML = `<strong>${esc(request.playerName || request.player && request.player.name || 'Player')} is listed for sale</strong><span>Awaiting league admin</span>`;
+        const team = state.teams.find(item => item.id === request.fromTeamId) || rosterTeam;
+        details.append(requestTeam(team, request.fromTeamName, request.player ? [request.player] : []));
+        const cancel = document.createElement('button');
+        cancel.type = 'button'; cancel.className = 'btn del sm'; cancel.textContent = 'Cancel';
+        cancel.onclick = async () => { try { await api('/api/captain/transfers/cancel', { method: 'POST', body: JSON.stringify({ requestId: request.id }) }); await load(); } catch (error) { alert(error.message); } };
+        row.append(cancel);
+      } else {
+        row.classList.add('transfer-request-row-trade');
+        const fromTeam = state.teams.find(team => team.id === request.fromTeamId);
+        const toTeam = state.teams.find(team => team.id === request.toTeamId);
+        summary.innerHTML = `<strong>Trade proposal</strong>${request.message ? `<span>${esc(request.message)}</span>` : ''}<span>${request.status === 'pending_recipient' ? `Pending your response in ${esc(state.team.name)}` : 'Awaiting league admin'}</span>`;
+        const tradeGroups = document.createElement('div');
+        tradeGroups.className = 'transfer-request-trade-groups';
+        const offersFor = document.createElement('span');
+        offersFor.className = 'transfer-request-trade-label';
+        offersFor.textContent = 'offers for';
+        tradeGroups.append(
+          requestTeam(fromTeam, request.fromTeamName, request.offeredPlayers, 'transfer-request-trade-side'),
+          offersFor,
+          requestTeam(toTeam, request.toTeamName, request.targetPlayers, 'transfer-request-trade-side'),
+        );
+        details.append(tradeGroups);
+        if (request.status === 'pending_recipient' && request.toTeamId === state.team.id) {
+          for (const [action, label, cls] of [['accept', 'Accept', 'btn sm'], ['decline', 'Decline', 'btn del sm']]) {
+            const button = document.createElement('button'); button.type = 'button'; button.className = cls; button.textContent = label;
+            button.onclick = async () => { try { await api('/api/captain/transfers/respond', { method: 'POST', body: JSON.stringify({ requestId: request.id, action }) }); await load(); } catch (error) { alert(error.message); } };
+            row.append(button);
+          }
+        } else {
+          const cancel = document.createElement('button');
+          cancel.type = 'button'; cancel.className = 'btn del sm'; cancel.textContent = 'Cancel';
+          cancel.onclick = async () => { try { await api('/api/captain/transfers/cancel', { method: 'POST', body: JSON.stringify({ requestId: request.id }) }); await load(); } catch (error) { alert(error.message); } };
+          row.append(cancel);
+        }
+      }
+      requestPanel.append(row);
+    });
+    host.append(requestPanel);
+    if (tradeOpen) renderTrade();
+    fitPlayerBanners();
+  };
+  load();
+})();
+</script>
+</body>
+</html>

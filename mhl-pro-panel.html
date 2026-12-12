@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MHL Pro Panel</title>
+<link rel="stylesheet" href="/site.css">
+<style>
+body.mhl-pro-panel-page{min-height:100vh;background:#07111d;color:#edf2f6}
+body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba(197,157,83,.2),transparent 42%),linear-gradient(180deg,rgba(4,11,20,.62),rgba(4,11,20,.94)),url(/bg.webp) center 28%/cover no-repeat;opacity:1}
+.pro-panel-shell{width:min(1080px,100% - 36px);margin:0 auto;padding:24px 0 80px}
+.pro-panel-hero{position:relative;overflow:hidden;margin:34px 0;padding:clamp(28px,6vw,64px);border:1px solid rgba(201,163,92,.32);background:linear-gradient(135deg,rgba(16,34,52,.96),rgba(7,17,29,.92));box-shadow:0 24px 70px rgba(0,0,0,.32)}
+.pro-panel-hero::after{position:absolute;top:-130px;right:-90px;width:340px;height:340px;border:1px solid rgba(201,163,92,.2);border-radius:50%;box-shadow:0 0 0 25px rgba(201,163,92,.035),0 0 0 60px rgba(201,163,92,.025);content:"";pointer-events:none}
+.pro-panel-eyebrow{color:#d8b15d;font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase}
+.pro-panel-hero h1{position:relative;margin:12px 0 16px;color:#f5f2eb;font-size:clamp(42px,8vw,82px);font-weight:900;letter-spacing:-.06em;line-height:.98}
+.pro-panel-hero h1 span{color:#d8b15d}
+.pro-panel-hero p:last-child{position:relative;max-width:62ch;color:#b8c5d0;font-size:16px}
+.pro-panel-content{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start;gap:18px}
+.pro-panel-card{position:relative;overflow:hidden;padding:clamp(20px,3vw,30px);border:1px solid rgba(201,163,92,.32);background:linear-gradient(155deg,rgba(18,36,54,.96),rgba(7,17,29,.96));box-shadow:0 14px 36px rgba(0,0,0,.22)}
+.pro-panel-card::before{position:absolute;top:0;right:0;left:0;height:2px;background:linear-gradient(90deg,transparent,rgba(216,177,93,.78),transparent);content:""}
+#anthemCard{grid-column:1/-1}
+.pro-panel-card h2{margin:0 0 10px;color:#f3efe6;font:700 22px var(--disp);letter-spacing:-.02em}
+.pro-panel-card p{color:#aab8c5;font-size:13px}
+.pro-panel-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:12px;margin-top:0;flex:1;min-height:0;align-content:start;box-sizing:border-box}
+.anthem-editor-name{grid-column:1/-1;grid-row:1;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.pro-panel-form label{display:block;margin-bottom:7px;color:#c5d0d8;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pro-panel-form input,.pro-panel-form select{box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(150,178,204,.3);border-radius:0;background:#07111d;color:#edf2f6;font:inherit}
+.pro-panel-form input[type=file]{padding:6px}
+.pro-panel-form input[type=file]::file-selector-button{margin-right:10px;padding:9px 12px;border:0;border-radius:0;background:linear-gradient(135deg,#d8b15d,#b38a43);color:#171717;font:700 11px var(--body);letter-spacing:.06em;text-transform:uppercase}
+.pro-panel-form .btn{min-height:48px;border:1px solid rgba(216,177,93,.7);border-radius:0;background:linear-gradient(135deg,#d8b15d,#b38a43);color:#171717;font-weight:800;letter-spacing:.05em}
+.pro-panel-form .btn:hover,.anthem-card-actions button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.pro-panel-form .btn.line,.anthem-card-actions button.line{border-color:rgba(216,177,93,.58);background:transparent;color:#e3c27a}
+.anthem-editor-art .anthem-artwork{margin-bottom:0}
+.anthem-card-layout{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:start;gap:clamp(20px,4vw,48px)}
+.anthem-card-layout.anthem-published-only{grid-template-columns:1fr}
+.anthem-card-intro,.anthem-editor,.anthem-editor-main,.anthem-editor-art{min-width:0}
+.anthem-card-intro{display:flex;flex-direction:column}
+.anthem-library-stack{display:grid;grid-template-columns:1fr;gap:10px;min-width:0;margin-top:24px}
+.anthem-editor{display:flex;box-sizing:border-box;width:min(100%,380px);padding:16px;border:1px solid rgba(216,177,93,.38);border-radius:0;background:linear-gradient(145deg,#172b31,#0b171d 58%,#07111d);box-shadow:0 18px 40px rgba(0,0,0,.28);justify-self:end;margin:0}
+.anthem-editor-main{display:flex;width:100%;min-height:0}
+.anthem-editor-art{grid-column:1/-1;grid-row:2;display:grid;place-items:center;width:100%;margin:0}
+.anthem-editor-media{grid-column:1/-1;grid-row:3;display:flex;width:min(100%,320px);min-width:0;flex-direction:column;justify-content:center;justify-self:center}
+.anthem-file-picker{grid-column:1/-1;grid-row:4;min-width:0}
+.anthem-publish-controls{grid-column:1/-1;grid-row:5;grid-template-columns:minmax(0,1fr) minmax(120px,.8fr);align-items:center;min-width:0}
+.pro-panel-form .anthem-artwork{position:relative;display:grid;place-items:center;aspect-ratio:1/1;width:min(100%,270px);overflow:hidden;border:1px solid rgba(216,177,93,.5);border-radius:0;background:linear-gradient(145deg,#23352f,#0b171d 72%);box-shadow:none;color:#e3c47c;text-align:center;cursor:pointer}
+.anthem-artwork img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.anthem-artwork img[hidden]{display:none}
+.anthem-artwork::after{position:absolute;right:8px;bottom:8px;left:8px;padding:6px;border-radius:0;background:rgba(4,11,16,.78);color:#f3efe6;content:"Change cover";font-size:10px;font-weight:700;letter-spacing:.04em;opacity:0;text-align:center;transition:opacity .16s ease}
+.anthem-artwork:hover::after,.anthem-artwork:focus-within::after{opacity:1}
+.anthem-artwork-button{position:relative;z-index:1;display:grid;box-sizing:border-box;width:100%;height:100%;max-width:100%;place-items:center;padding:8px;border:0;background:transparent;color:#e3c47c;font-size:12px;font-weight:700;letter-spacing:.06em;line-height:1.3;text-align:center;text-transform:uppercase}
+.anthem-artwork input{position:absolute;width:1px;height:1px;opacity:0}
+.anthem-file-picker{display:flex!important;align-items:center;gap:9px;margin:0!important;padding:9px;border:1px solid rgba(150,178,204,.24);border-radius:0;background:rgba(4,12,21,.58);cursor:pointer}
+.anthem-file-picker:focus-visible{outline:2px solid #d8b15d;outline-offset:2px}
+.anthem-file-picker input{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.anthem-file-icon{width:20px;height:20px;flex:none;color:#d8b15d}
+.anthem-file-copy{display:grid;min-width:0;gap:3px}
+.anthem-file-copy strong{color:#e6edf3;font-size:10px}
+.anthem-file-name{overflow:hidden;color:#9eafbf;font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+.anthem-public-access{display:flex!important;align-items:center;gap:10px;margin:0!important;color:#c5d0d8!important;font-size:12px!important;font-weight:600!important;letter-spacing:normal!important;text-transform:none!important;cursor:pointer}
+.anthem-public-access input[type=checkbox]{width:18px;min-height:18px;flex:none;margin:0;padding:0;accent-color:#d8b15d}
+.anthem-publish-controls{display:grid;align-content:center;gap:8px}
+.anthem-transport{display:flex;align-items:center;justify-content:center;width:100%;margin:8px 0 0}
+.anthem-transport .anthem-play{flex:0 0 36px;width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:0;background:transparent;color:#d8b15d;cursor:pointer}
+.anthem-transport button:focus-visible{outline:2px solid #d8b15d;outline-offset:3px}
+.anthem-play{display:grid;width:44px;min-width:44px;height:44px;min-height:44px;place-items:center;border:1px solid rgba(216,177,93,.7);border-radius:50%;background:linear-gradient(135deg,#d8b15d,#b38a43);color:#171717}
+.anthem-play svg{width:20px;height:20px;fill:currentColor}
+.anthem-transport .anthem-play svg{width:32px;height:32px}
+.anthem-media-row{display:flex;flex-direction:column;align-items:stretch;gap:0;width:100%;margin:0 auto}
+.anthem-timeline{width:100%;min-width:0}
+.anthem-trim-track{position:relative;height:24px;overflow:hidden;border:1px solid rgba(216,177,93,.4);border-right:5px solid #d8b15d;border-radius:0;background:linear-gradient(180deg,#263a3a,#172626)}
+.anthem-waveform{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.anthem-waveform path{fill:none;stroke:#e6c46f;stroke-width:1.4;stroke-linecap:round;opacity:.56}
+.anthem-trim-window{position:absolute;top:0;bottom:0;left:0;z-index:1;width:0;border:1px solid #e6c46f;box-sizing:border-box;background:linear-gradient(180deg,rgba(216,177,93,.3),rgba(216,177,93,.14));cursor:grab;touch-action:none}
+.anthem-trim-window:active{cursor:grabbing}
+.anthem-playhead{position:absolute;top:0;bottom:0;left:0;z-index:4;width:2px;transform:translateX(-50%);background:#fff;box-shadow:0 0 8px rgba(255,255,255,.9);pointer-events:none}
+.anthem-playhead[hidden]{display:none}
+.anthem-trim-handle{position:absolute;top:-2px;bottom:-2px;z-index:2;width:7px;min-height:0;margin:0;padding:0;transform:translateX(-50%);border:0;border-radius:0;background:#e6c46f;color:transparent;cursor:ew-resize;touch-action:none}
+.anthem-trim-handle-end{z-index:3}
+.anthem-trim-handle:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.anthem-trim-label{position:relative;height:14px;margin-top:6px;color:#9eafbf;font-size:10px}
+.anthem-trim-label span{position:absolute;top:0;line-height:14px;white-space:nowrap}
+.pro-panel-card .anthem-trim-help{margin:4px 0 0;color:#9eafbf;font-size:9px;line-height:1.25;text-align:center}
+.anthem-library-play{margin:6px auto 0;cursor:pointer}
+.anthem-library{min-width:0}
+.anthem-library-row{display:flex;justify-content:flex-start;gap:8px;overflow-x:auto;padding:4px 1px 8px;scroll-snap-type:x mandatory}
+.anthem-library-card{flex:0 0 min(100%,100px);max-width:100px;overflow:hidden;border:1px solid rgba(150,178,204,.2);background:rgba(4,12,21,.66);scroll-snap-align:start}
+.anthem-add-card{display:grid;box-sizing:border-box;width:100%;height:187px;min-height:187px;place-items:center;padding:8px;border:1px solid rgba(216,177,93,.5);color:#e3c47c;font-size:11px;font-weight:800;letter-spacing:.04em;text-align:center;cursor:pointer}
+.anthem-add-card:hover,.anthem-add-card:focus-visible{border-color:#e3c47c;background:rgba(216,177,93,.12)}
+.anthem-library-card.is-active{background:#d8b15d}
+.anthem-library-card.is-active .anthem-library-copy{background:#d8b15d}
+.anthem-library-card.is-active .anthem-library-copy h3{color:#07111d}
+.anthem-library-card.is-active .anthem-library-copy p{color:#29333b}
+.anthem-library-card.is-active .anthem-library-play{border-color:#07111d;background:#07111d;color:#d8b15d;opacity:1}
+.anthem-library-art{display:grid;place-items:center;aspect-ratio:1/1;background:radial-gradient(circle,rgba(216,177,93,.14),transparent 62%),#07111d;color:#d8b15d}
+.anthem-library-art-demo{border:1px solid rgba(216,177,93,.5);border-radius:0;background:linear-gradient(145deg,#23352f,#0b171d 72%);color:#e3c47c}
+.anthem-library-art-demo::after{content:"MHL PRO";font-size:12px;font-weight:700;letter-spacing:.06em}
+.anthem-library-cover{box-sizing:border-box;width:100%;padding:0;border:1px solid transparent;color:inherit;cursor:pointer}
+.anthem-library-cover[aria-pressed="true"]{border:2px solid #d8b15d}
+.anthem-library-cover:focus-visible{outline:2px solid #d8b15d;outline-offset:-3px}
+.anthem-library-cover:disabled{opacity:1;cursor:default}
+.anthem-library h2{min-height:2.3em;margin:0 0 6px;font-size:13px;line-height:1.15}
+.anthem-library-art img{width:100%;height:100%;object-fit:cover}
+.anthem-library-play{width:28px;min-width:28px;height:28px;min-height:28px;margin:4px auto 0;cursor:pointer}
+.anthem-library-play svg{width:14px;height:14px}
+.anthem-library-play[disabled]{opacity:.5;cursor:default}
+.anthem-library-copy{padding:6px}
+.anthem-library-copy h3{overflow:hidden;margin:0 0 4px;color:#f3efe6;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.anthem-library-copy p{overflow:hidden;margin:0 0 6px;color:#9eafbf;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.anthem-editor-flash{animation:anthem-editor-flash .3s ease-in-out 3}
+@keyframes anthem-editor-flash{0%,100%{border-color:rgba(216,177,93,.38);outline:0 solid transparent}50%{border-color:#f0d07a;outline:2px solid #d8b15d}}
+.anthem-library-copy audio{width:100%;height:32px}
+.anthem-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.anthem-card-actions button{flex:1;min-height:32px;padding:5px;border:1px solid rgba(216,177,93,.55);border-radius:0;background:linear-gradient(135deg,#d8b15d,#b38a43);color:#171717;font-size:10px;font-weight:800;cursor:pointer}
+.anthem-card-actions button[disabled]{opacity:.5;cursor:default}
+.pro-panel-note{margin-top:8px;font-size:13px!important}
+.pro-panel-status{min-height:1.5em;margin:0 0 14px;color:#d8b15d;font-size:13px}
+.pro-panel-status.error{color:#ffaaa0}
+.pro-panel-preview-note{margin:0 0 18px;padding:14px 18px;border:1px solid rgba(201,163,92,.42);background:linear-gradient(110deg,rgba(201,163,92,.14),rgba(7,17,29,.82));color:#e3c47c;font-size:13px}
+.pro-panel-status[hidden],[hidden]{display:none!important}
+@media(max-width:600px){.pro-panel-shell{width:calc(100% - 24px);padding-top:14px}}
+@media(max-width:760px){.anthem-card-layout{grid-template-columns:1fr;align-items:start}.anthem-card-intro{display:block}.anthem-library-stack{margin-top:24px}.anthem-card-intro p{max-width:65ch}.anthem-transport{margin:16px 0 20px}}
+@media(max-width:600px){.anthem-editor{width:min(100%,380px);justify-self:center}.pro-panel-form{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}.anthem-editor-name,.anthem-editor-art,.anthem-editor-media,.anthem-file-picker,.anthem-publish-controls{grid-column:1;grid-row:auto}.anthem-editor-name{order:1}.anthem-editor-art{order:2}.anthem-editor-art .anthem-artwork{width:min(100%,280px)}.anthem-editor-media{order:3}.anthem-file-picker{order:4}.anthem-publish-controls{order:5}.anthem-trim-track{height:26px}}
+</style>
+</head>
+<body class="mhl-pro-panel-page">
+<header class="mtop" id="mtop"></header>
+<div class="pro-panel-shell">
+  <main>
+    <section class="pro-panel-hero">
+      <p class="pro-panel-eyebrow">The official supporters programme</p>
+      <h1>MHL <span>PRO</span> PANEL</h1>
+      <p>Manage your MHL Pro benefits</p>
+    </section>
+    <p class="pro-panel-preview-note" id="sandboxPreviewNote" hidden>Sandbox feature preview: Explore anthem controls here; use Sandbox controls to test MHL Pro group management. Sandbox changes never affect live players.</p>
+    <p class="pro-panel-status" id="panelStatus" role="status" aria-live="polite"></p>
+    <section class="pro-panel-content" id="panelContent" hidden>
+      <section class="pro-panel-card" id="anthemCard" hidden aria-labelledby="anthemHeading">
+        <div class="anthem-card-layout" id="anthemCardLayout">
+          <div class="anthem-card-intro">
+            <h2 id="anthemHeading">Player anthem</h2>
+            <p>Click a published anthem to equip it. MHL Pro members can use published anthems; Deluxe members can add one personal anthem, Elite members can add up to 10, and players with at least €15 in linked lifetime donations can add one.</p>
+            <div class="anthem-library-stack">
+              <section class="anthem-library" id="publishedCard" hidden>
+                <h2>MHL Pro Published Anthems</h2>
+                <div class="anthem-library-row" id="publishedAnthems"></div>
+              </section>
+              <section class="anthem-library" id="myAnthemsCard" hidden>
+                <h2>My Player Anthems</h2>
+                <div class="anthem-library-row" id="myAnthems"></div>
+              </section>
+            </div>
+          </div>
+          <div class="anthem-editor" id="anthemEditor">
+            <div class="anthem-editor-main">
+              <div class="pro-panel-form">
+                <div class="anthem-editor-name">
+                  <label for="anthemName">Anthem display name</label>
+                  <input id="anthemName" type="text" maxlength="80" placeholder="Name this anthem">
+                </div>
+                <div class="anthem-editor-art">
+                  <label class="anthem-artwork" for="anthemArtwork" aria-label="Upload or replace anthem cover">
+                    <img id="anthemArtworkPreview" alt="" hidden>
+                    <span class="anthem-artwork-button" id="anthemArtworkPrompt">Add anthem cover</span>
+                    <input id="anthemArtwork" type="file" accept="image/png,image/jpeg,image/webp">
+                  </label>
+                </div>
+                <div class="anthem-editor-media" role="group" aria-label="Choose the section of audio used for your anthem, up to 15 seconds">
+                  <div class="anthem-media-row">
+                    <video id="anthemVideo" playsinline preload="auto" hidden></video>
+                    <div class="anthem-timeline">
+                      <div class="anthem-trim-track" id="anthemTrimTrack">
+                        <svg class="anthem-waveform" viewBox="0 0 512 44" preserveAspectRatio="none" aria-hidden="true"><path id="anthemWaveformPath"></path></svg>
+                        <div class="anthem-trim-window" id="anthemTrimWindow"></div>
+                          <div class="anthem-playhead" id="anthemPlayhead" aria-hidden="true" hidden></div>
+                        <button class="anthem-trim-handle anthem-trim-handle-start" id="anthemTrimStart" type="button" role="slider" tabindex="0" aria-label="Clip segment start" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00" disabled></button>
+                        <button class="anthem-trim-handle anthem-trim-handle-end" id="anthemTrimEnd" type="button" role="slider" tabindex="0" aria-label="Clip segment end" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00" disabled></button>
+                      </div>
+                      <div class="anthem-trim-label" id="anthemTrimLabels" aria-label="Clip start and selected length" hidden><span id="anthemTrimFrom">0:00</span><span id="anthemTrimTo">+15s</span></div>
+                      <p class="anthem-trim-help">Only the highlighted section is used for your anthem.</p>
+                    </div>
+                    <div class="anthem-transport">
+                      <button id="anthemPlay" class="anthem-play" type="button" aria-label="Play anthem preview"></button>
+                    </div>
+                  </div>
+                </div>
+                <label class="anthem-file-picker" for="anthemFile" tabindex="0" role="button">
+                  <svg class="anthem-file-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.75h7l5 5v11.5a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2v-13a2.5 2.5 0 0 1 2-2.5Z" stroke="currentColor" stroke-width="1.6"/><path d="M14 4v5h5M8 14h8M8 17h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  <span class="anthem-file-copy"><strong>Choose an MP4 file</strong><span class="anthem-file-name" id="anthemFileName">No video selected</span></span>
+                  <input id="anthemFile" type="file" accept="video/mp4,.mp4">
+                </label>
+                <div class="anthem-publish-controls">
+                  <label class="anthem-public-access" for="anthemPublicAccess">
+                    <input id="anthemPublicAccess" type="checkbox" checked>
+                    <span>Let Other MHL Pro Members Use This Anthem</span>
+                  </label>
+                  <button class="btn" id="publishAnthem" type="button">Publish</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section class="pro-panel-card" id="accessCard" hidden>
+      <h2>Panel access</h2>
+      <p id="accessMessage"></p>
+      <a class="btn" href="/auth/steam?return=%2Fmhl-pro-panel">Sign in with Steam</a>
+      <a class="btn line" href="/mhl-pro">View MHL Pro</a>
+    </section>
+  </main>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/site.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const status = $('panelStatus');
+  const video = $('anthemVideo');
+  const trimStartHandle = $('anthemTrimStart');
+  const trimEndHandle = $('anthemTrimEnd');
+  const playhead = $('anthemPlayhead');
+  const waveformPath = $('anthemWaveformPath');
+  let objectUrl = '';
+  let waveformRequest = 0;
+  let artworkPreviewRequest = 0;
+  let playheadFrame = 0;
+  let duration = 0;
+  let trimStart = 0;
+  let trimEnd = 0;
+  let playingLibraryAudio = null;
+  const maxClip = 15;
+  const minClip = 0.01;
+  const playIconMarkup = playing => playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h5v16H6zM13 4h5v16h-5z"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+  const setPreviewPlayState = playing => {
+    $('anthemPlay').innerHTML = playIconMarkup(playing);
+    $('anthemPlay').setAttribute('aria-label', playing ? 'Pause anthem preview' : 'Play anthem preview');
+  };
+  const formatTime = seconds => {
+    const centiseconds = Math.round(Math.max(0, Number(seconds) || 0) * 100);
+    const whole = Math.floor(centiseconds / 100);
+    const fraction = centiseconds % 100;
+    const time = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+    return fraction ? `${time}.${String(fraction).padStart(2, '0')}` : time;
+  };
+  const showStatus = (message, error = false) => {
+    status.textContent = message;
+    status.classList.toggle('error', error);
+  };
+  const updatePlayhead = () => {
+    if (!duration) {
+      playhead.hidden = true;
+      playhead.style.left = '0%';
+      return;
+    }
+    const currentTime = Number.isFinite(video.currentTime) ? video.currentTime : trimStart;
+    const boundedTime = Math.max(trimStart, Math.min(currentTime, trimEnd));
+    playhead.style.left = `${boundedTime / duration * 100}%`;
+    playhead.hidden = false;
+  };
+  const positionTrimLabel = (element, percentage) => {
+    const row = $('anthemTrimLabels');
+    const rowWidth = row.clientWidth;
+    if (!rowWidth) return;
+    const labelWidth = element.offsetWidth;
+    const left = percentage / 100 * rowWidth - labelWidth / 2;
+    element.style.left = `${Math.max(0, Math.min(rowWidth - labelWidth, left))}px`;
+  };
+  const request = async (url, options = {}) => {
+    const response = await fetch(url, { cache: 'no-store', ...options });
+    const result = response.headers.get('content-type')?.includes('application/json')
+      ? await response.json() : {};
+    if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
+    return result;
+  };
+  const render = data => {
+    $('sandboxPreviewNote').hidden = !data.sandboxPreview;
+    $('panelContent').hidden = !data.canAccess;
+    $('accessCard').hidden = data.canAccess;
+    if (!data.canAccess) {
+      $('accessMessage').textContent = 'Sign in with a linked eligible player account to use this panel.';
+      return;
+    }
+    if (playingLibraryAudio) {
+      playingLibraryAudio.pause();
+      playingLibraryAudio = null;
+    }
+    $('anthemCard').hidden = !data.anthemEligible;
+    $('publishedCard').hidden = !data.canAccess;
+    const myAnthems = data.myAnthems || [];
+    const canUploadAnthems = data.canUploadAnthems === true;
+    $('myAnthemsCard').hidden = !data.canAccess || (!canUploadAnthems && !myAnthems.length);
+    $('anthemEditor').hidden = !canUploadAnthems;
+    $('anthemCardLayout').classList.toggle('anthem-published-only', !canUploadAnthems);
+    $('publishAnthem').textContent = data.canReplaceAnthem ? 'Replace Anthem' : 'Publish';
+    renderLibrary('publishedAnthems', data.publishedAnthems || [], false, data.anthemEligible);
+    renderLibrary('myAnthems', myAnthems, true, data.anthemEligible, canUploadAnthems, data.canReplaceAnthem);
+    if (data.player && data.anthemEligible && data.player.donationTotal >= 1500 &&
+        !data.player.groups.includes('MHL Pro Deluxe') && !data.player.groups.includes('MHL Pro Elite'))
+      showStatus(`Linked lifetime donations: €${(data.player.donationTotal / 100).toFixed(2)}.`);
+  };
+  const renderLibrary = (id, items, owner, canEquip, canUpload = false, canReplace = false) => {
+    const row = $(id);
+    row.replaceChildren();
+    if (!items.length) {
+      if (owner) {
+        if (canUpload) renderAddAnthemCard(row, canReplace);
+      } else {
+        renderDemoAnthem(row);
+      }
+      return;
+    }
+    for (const anthem of items) {
+      const card = document.createElement('article');
+      card.className = `anthem-library-card${anthem.active ? ' is-active' : ''}`;
+      const art = document.createElement(canEquip ? 'button' : 'div');
+      art.className = canEquip ? 'anthem-library-art anthem-library-cover' : 'anthem-library-art';
+      if (canEquip) {
+        art.type = 'button';
+        art.setAttribute('aria-label', anthem.active
+          ? `${anthem.displayName} is the equipped anthem`
+          : `Equip ${anthem.displayName}`);
+        art.setAttribute('aria-pressed', String(anthem.active));
+        art.disabled = anthem.active;
+        art.addEventListener('click', () => anthemAction(anthem.id, '/active', 'POST'));
+      }
+      if (anthem.previewUrl) {
+        const image = document.createElement('img');
+        image.src = anthem.previewUrl;
+        image.alt = '';
+        art.append(image);
+      } else {
+        art.textContent = 'MHL PRO';
+      }
+      const audio = document.createElement('audio');
+      audio.preload = 'metadata';
+      audio.src = anthem.mediaUrl;
+      audio.hidden = true;
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'anthem-library-play anthem-play';
+      play.innerHTML = playIconMarkup(false);
+      play.setAttribute('aria-label', 'Play anthem');
+      play.setAttribute('aria-pressed', 'false');
+      play.addEventListener('click', async () => {
+        if (!audio.paused) {
+          audio.pause();
+          return;
+        }
+        if (playingLibraryAudio && playingLibraryAudio !== audio)
+          playingLibraryAudio.pause();
+        if (audio.currentTime < anthem.trimStart || audio.currentTime >= anthem.trimEnd)
+          audio.currentTime = anthem.trimStart;
+        try {
+          await audio.play();
+          playingLibraryAudio = audio;
+        } catch (error) {
+          showStatus(`Could not play this anthem: ${error.message}`, true);
+        }
+      });
+      audio.addEventListener('play', () => {
+        play.innerHTML = playIconMarkup(true);
+        play.setAttribute('aria-label', 'Pause anthem');
+        play.setAttribute('aria-pressed', 'true');
+      });
+      audio.addEventListener('pause', () => {
+        play.innerHTML = playIconMarkup(false);
+        play.setAttribute('aria-label', 'Play anthem');
+        play.setAttribute('aria-pressed', 'false');
+        if (playingLibraryAudio === audio) playingLibraryAudio = null;
+      });
+      audio.addEventListener('timeupdate', () => {
+        if (audio.currentTime >= anthem.trimEnd) {
+          audio.pause();
+          audio.currentTime = anthem.trimStart;
+        }
+      });
+      const copy = document.createElement('div');
+      copy.className = 'anthem-library-copy';
+      const title = document.createElement('h3');
+      title.textContent = anthem.displayName;
+      const author = document.createElement('p');
+      author.textContent = `By ${anthem.author}${owner ? ` · ${anthem.visibility}` : ''}`;
+      copy.append(title, author);
+      if (owner) {
+        const actions = document.createElement('div');
+        actions.className = 'anthem-card-actions';
+        const visibility = document.createElement('button');
+        visibility.type = 'button';
+        visibility.className = 'line';
+        visibility.textContent = anthem.visibility === 'public' ? 'Make private' : 'Publish';
+        visibility.addEventListener('click', () => changeVisibility(anthem));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'line';
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', () => deleteAnthem(anthem));
+        actions.append(visibility, remove);
+        copy.append(actions);
+      }
+      card.append(art, play, audio, copy);
+      row.append(card);
+    }
+    if (owner && canUpload) renderAddAnthemCard(row, canReplace);
+  };
+  const renderAddAnthemCard = (row, canReplace) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'anthem-library-card anthem-add-card';
+    card.textContent = canReplace ? 'Replace Player Anthem' : 'Add Player Anthem';
+    card.setAttribute('aria-label', `${canReplace ? 'Replace' : 'Add'} player anthem and open the editor`);
+    card.addEventListener('click', () => {
+      const editor = $('anthemEditor');
+      editor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      editor.classList.remove('anthem-editor-flash');
+      window.requestAnimationFrame(() => {
+        editor.addEventListener('animationend', () => {
+          editor.classList.remove('anthem-editor-flash');
+        }, { once: true });
+        editor.classList.add('anthem-editor-flash');
+      });
+      $('anthemName').focus({ preventScroll: true });
+    });
+    row.append(card);
+  };
+  const renderDemoAnthem = row => {
+    const card = document.createElement('article');
+    card.className = 'anthem-library-card anthem-demo-card';
+    const art = document.createElement('div');
+    art.className = 'anthem-library-art anthem-library-art-demo';
+    art.setAttribute('aria-hidden', 'true');
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'anthem-library-play anthem-play';
+    play.disabled = true;
+    play.innerHTML = playIconMarkup(false);
+    play.setAttribute('aria-label', 'No audio available for sample anthem');
+    const copy = document.createElement('div');
+    copy.className = 'anthem-library-copy';
+    const title = document.createElement('h3');
+    title.textContent = 'Sample Public Anthem';
+    const author = document.createElement('p');
+    author.textContent = 'By Example Player';
+    copy.append(title, author);
+    card.append(art, play, copy);
+    row.append(card);
+  };
+  const load = async () => {
+    const data = await request('/api/mhl-pro/panel');
+    render(data);
+  };
+  const updateTrimDisplay = () => {
+    const clipDuration = Math.max(0, duration);
+    const minimumSegment = Math.min(minClip, clipDuration);
+    const startMin = Math.max(0, trimEnd - maxClip);
+    const startMax = Math.max(startMin, trimEnd - minimumSegment);
+    const endMin = Math.min(clipDuration, trimStart + minimumSegment);
+    const endMax = Math.min(clipDuration, trimStart + maxClip);
+    trimStartHandle.setAttribute('aria-valuemin', startMin.toFixed(2));
+    trimStartHandle.setAttribute('aria-valuemax', startMax.toFixed(2));
+    trimStartHandle.setAttribute('aria-valuenow', trimStart.toFixed(2));
+    trimStartHandle.setAttribute('aria-valuetext', formatTime(trimStart));
+    trimEndHandle.setAttribute('aria-valuemin', endMin.toFixed(2));
+    trimEndHandle.setAttribute('aria-valuemax', endMax.toFixed(2));
+    trimEndHandle.setAttribute('aria-valuenow', trimEnd.toFixed(2));
+    trimEndHandle.setAttribute('aria-valuetext', formatTime(trimEnd));
+    trimStartHandle.disabled = clipDuration === 0;
+    trimEndHandle.disabled = clipDuration === 0;
+    const left = clipDuration > 0 ? trimStart / clipDuration * 100 : 0;
+    const right = clipDuration > 0 ? trimEnd / clipDuration * 100 : 0;
+    $('anthemTrimWindow').style.left = `${left}%`;
+    $('anthemTrimWindow').style.width = `${Math.max(0, right - left)}%`;
+    trimStartHandle.style.left = `${left}%`;
+    trimEndHandle.style.left = `${right}%`;
+    $('anthemTrimFrom').textContent = formatTime(trimStart);
+    const selectedLength = Math.round(Math.max(0, trimEnd - trimStart) * 100) / 100;
+    $('anthemTrimTo').textContent = `+${selectedLength}s`;
+    $('anthemTrimLabels').hidden = clipDuration === 0;
+    positionTrimLabel($('anthemTrimFrom'), left);
+    positionTrimLabel($('anthemTrimTo'), right);
+    updatePlayhead();
+  };
+  const createWaveformPath = audioBuffer => {
+    const bins = 512;
+    const channelData = Array.from({ length: audioBuffer.numberOfChannels }, (_, index) =>
+      audioBuffer.getChannelData(index));
+    const commands = [];
+    for (let bin = 0; bin < bins; bin += 1) {
+      const start = Math.floor(bin * audioBuffer.length / bins);
+      const end = Math.max(start + 1, Math.floor((bin + 1) * audioBuffer.length / bins));
+      let peak = 0;
+      for (let sample = start; sample < end; sample += 1) {
+        for (const channel of channelData) peak = Math.max(peak, Math.abs(channel[sample] || 0));
+      }
+      const height = Math.max(1, peak * 20);
+      commands.push(`M${bin + 0.5} ${22 - height}V${22 + height}`);
+    }
+    return commands.join('');
+  };
+  const loadWaveform = async file => {
+    const requestId = ++waveformRequest;
+    waveformPath.setAttribute('d', '');
+    let audioContext;
+    try {
+      if (!window.AudioContext) throw new Error('Audio waveform previews are not supported in this browser.');
+      audioContext = new AudioContext();
+      const audioBuffer = await audioContext.decodeAudioData(await file.arrayBuffer());
+      if (requestId === waveformRequest) waveformPath.setAttribute('d', createWaveformPath(audioBuffer));
+    } catch (error) {
+      if (requestId === waveformRequest)
+        showStatus(`Could not create the audio waveform: ${error.message}`, true);
+    } finally {
+      if (audioContext && audioContext.state !== 'closed') await audioContext.close();
+    }
+  };
+  const setTrimHandle = (handle, value) => {
+    if (!duration) return;
+    const minimumSegment = Math.min(minClip, duration);
+    if (handle === 'start') {
+      const minimum = Math.max(0, trimEnd - maxClip);
+      const maximum = Math.max(minimum, trimEnd - minimumSegment);
+      trimStart = Math.max(minimum, Math.min(value, maximum));
+    } else {
+      const minimum = Math.min(duration, trimStart + minimumSegment);
+      const maximum = Math.min(duration, trimStart + maxClip);
+      trimEnd = Math.max(minimum, Math.min(value, maximum));
+    }
+    updateTrimDisplay();
+    if (!video.paused && (video.currentTime < trimStart || video.currentTime >= trimEnd)) {
+      video.pause();
+      video.currentTime = trimStart;
+      updatePlayhead();
+    }
+  };
+  const bindTrimHandle = (element, handle) => {
+    element.addEventListener('pointerdown', event => {
+      if (!duration) return;
+      element.setPointerCapture(event.pointerId);
+      const moveHandle = pointerEvent => {
+        const rect = $('anthemTrimTrack').getBoundingClientRect();
+        if (!rect.width) return;
+        const position = Math.max(0, Math.min(1, (pointerEvent.clientX - rect.left) / rect.width));
+        setTrimHandle(handle, Math.round(position * duration * 100) / 100);
+      };
+      const stopDragging = pointerEvent => {
+        element.removeEventListener('pointermove', moveHandle);
+        element.removeEventListener('pointerup', stopDragging);
+        element.removeEventListener('pointercancel', stopDragging);
+        if (element.hasPointerCapture(pointerEvent.pointerId))
+          element.releasePointerCapture(pointerEvent.pointerId);
+      };
+      moveHandle(event);
+      element.addEventListener('pointermove', moveHandle);
+      element.addEventListener('pointerup', stopDragging);
+      element.addEventListener('pointercancel', stopDragging);
+    });
+    element.addEventListener('keydown', event => {
+      if (!duration) return;
+      const current = handle === 'start' ? trimStart : trimEnd;
+      const step = event.shiftKey ? 1 : 0.1;
+      let next;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = current - step;
+      else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = current + step;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = duration;
+      else return;
+      event.preventDefault();
+      setTrimHandle(handle, next);
+    });
+  };
+  $('anthemTrimWindow').addEventListener('pointerdown', event => {
+    if (!duration) return;
+    event.preventDefault();
+    const windowElement = $('anthemTrimWindow');
+    const track = $('anthemTrimTrack');
+    const startingX = event.clientX;
+    const startingStart = trimStart;
+    const segmentLength = trimEnd - trimStart;
+    windowElement.setPointerCapture(event.pointerId);
+    const moveWindow = pointerEvent => {
+      const rect = track.getBoundingClientRect();
+      if (!rect.width) return;
+      const change = (pointerEvent.clientX - startingX) / rect.width * duration;
+      trimStart = Math.max(0, Math.min(startingStart + change, duration - segmentLength));
+      trimEnd = trimStart + segmentLength;
+      updateTrimDisplay();
+      if (!video.paused && (video.currentTime < trimStart || video.currentTime >= trimEnd)) {
+        video.pause();
+        video.currentTime = trimStart;
+        updatePlayhead();
+      }
+    };
+    const stopMoving = pointerEvent => {
+      windowElement.removeEventListener('pointermove', moveWindow);
+      windowElement.removeEventListener('pointerup', stopMoving);
+      windowElement.removeEventListener('pointercancel', stopMoving);
+      if (windowElement.hasPointerCapture(pointerEvent.pointerId))
+        windowElement.releasePointerCapture(pointerEvent.pointerId);
+    };
+    windowElement.addEventListener('pointermove', moveWindow);
+    windowElement.addEventListener('pointerup', stopMoving);
+    windowElement.addEventListener('pointercancel', stopMoving);
+  });
+  const playSegment = async () => {
+    if (!video.src || !duration) return showStatus('Choose an MP4 file to preview it.', true);
+    if (!video.paused) {
+      video.pause();
+      return;
+    }
+    video.currentTime = trimStart;
+    updatePlayhead();
+    try {
+      await video.play();
+    } catch (error) {
+      showStatus(`Could not play this MP4 preview: ${error.message}`, true);
+    }
+  };
+  video.addEventListener('loadedmetadata', () => {
+    duration = Number.isFinite(video.duration) ? video.duration : 0;
+    trimStart = 0;
+    trimEnd = Math.min(maxClip, duration);
+    updateTrimDisplay();
+  });
+  video.addEventListener('timeupdate', () => {
+    updatePlayhead();
+    if (video.currentTime >= trimEnd) {
+      video.pause();
+      video.currentTime = trimStart;
+      updatePlayhead();
+    }
+  });
+  const animatePlayhead = () => {
+    updatePlayhead();
+    if (!video.paused) playheadFrame = window.requestAnimationFrame(animatePlayhead);
+  };
+  video.addEventListener('play', () => {
+    setPreviewPlayState(true);
+    if (!playheadFrame) playheadFrame = window.requestAnimationFrame(animatePlayhead);
+  });
+  video.addEventListener('pause', () => {
+    setPreviewPlayState(false);
+    if (playheadFrame) window.cancelAnimationFrame(playheadFrame);
+    playheadFrame = 0;
+    updatePlayhead();
+  });
+  setPreviewPlayState(false);
+  bindTrimHandle(trimStartHandle, 'start');
+  bindTrimHandle(trimEndHandle, 'end');
+  $('anthemFile').addEventListener('change', () => {
+    const file = $('anthemFile').files[0];
+    $('anthemFileName').textContent = file ? file.name : 'No video selected';
+    duration = 0;
+    trimStart = 0;
+    trimEnd = 0;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = file ? URL.createObjectURL(file) : '';
+    video.pause();
+    video.hidden = true;
+    video.src = objectUrl;
+    video.load();
+    updateTrimDisplay();
+    if (file) void loadWaveform(file);
+    else {
+      waveformRequest += 1;
+      waveformPath.setAttribute('d', '');
+    }
+  });
+  $('anthemArtwork').addEventListener('change', () => {
+    const file = $('anthemArtwork').files[0];
+    const image = $('anthemArtworkPreview');
+    const requestId = ++artworkPreviewRequest;
+    if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+    image.onload = null;
+    image.onerror = null;
+    image.hidden = true;
+    $('anthemArtworkPrompt').hidden = false;
+    if (!file) {
+      image.dataset.objectUrl = '';
+      image.removeAttribute('src');
+      return;
+    }
+    try {
+      image.dataset.objectUrl = URL.createObjectURL(file);
+      image.onload = () => {
+        if (requestId === artworkPreviewRequest) image.hidden = false;
+      };
+      image.onerror = () => {
+        if (requestId !== artworkPreviewRequest) return;
+        image.hidden = true;
+        $('anthemArtworkPrompt').hidden = false;
+        URL.revokeObjectURL(image.dataset.objectUrl);
+        image.dataset.objectUrl = '';
+        image.removeAttribute('src');
+        showStatus('The selected preview image could not be displayed. Choose a valid image file.', true);
+      };
+      image.src = image.dataset.objectUrl;
+      $('anthemArtworkPrompt').hidden = true;
+    } catch (error) {
+      image.dataset.objectUrl = '';
+      image.removeAttribute('src');
+      showStatus(`Could not preview the selected image: ${error.message}`, true);
+    }
+  });
+  $('anthemFile').parentElement.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    $('anthemFile').click();
+  });
+  $('anthemPlay').addEventListener('click', playSegment);
+  const saveAnthem = async visibility => {
+    const file = $('anthemFile').files[0];
+    if (!file) return showStatus('Choose an MP4 video first.', true);
+    if (!file.name.toLowerCase().endsWith('.mp4') || (file.type && file.type !== 'video/mp4'))
+      return showStatus('Choose an MP4 video file.', true);
+    if (!$('anthemName').value.trim()) return showStatus('Enter a display name for your anthem.', true);
+    if (!duration || trimEnd <= trimStart)
+      return showStatus('Choose a clip segment longer than zero seconds.', true);
+    if (trimEnd - trimStart > maxClip)
+      return showStatus('Choose a clip segment no longer than 15 seconds.', true);
+    const form = new FormData();
+    form.set('video', file);
+    form.set('displayName', $('anthemName').value.trim());
+    form.set('visibility', visibility);
+    form.set('trimStart', String(trimStart));
+    form.set('trimEnd', String(trimEnd));
+    const preview = $('anthemArtwork').files[0];
+    if (preview) form.set('preview', preview);
+    try {
+      await request('/api/mhl-pro/panel/anthems', {
+        method: 'POST',
+        body: form,
+      });
+      $('anthemFile').value = '';
+      $('anthemArtwork').value = '';
+      $('anthemName').value = '';
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = '';
+      video.removeAttribute('src');
+      video.load();
+      duration = 0;
+      trimStart = 0;
+      trimEnd = 0;
+      $('anthemFileName').textContent = 'No video selected';
+      video.hidden = true;
+      waveformRequest += 1;
+      waveformPath.setAttribute('d', '');
+      artworkPreviewRequest += 1;
+      const artworkImage = $('anthemArtworkPreview');
+      artworkImage.onload = null;
+      artworkImage.onerror = null;
+      const artworkObjectUrl = artworkImage.dataset.objectUrl;
+      if (artworkObjectUrl) URL.revokeObjectURL(artworkObjectUrl);
+      artworkImage.dataset.objectUrl = '';
+      artworkImage.removeAttribute('src');
+      artworkImage.hidden = true;
+      $('anthemArtworkPrompt').hidden = false;
+      updateTrimDisplay();
+      await load();
+      showStatus(visibility === 'public'
+        ? 'Anthem published to the MHL Pro library.'
+        : 'Anthem saved privately to your library.');
+    } catch (error) {
+      showStatus(error.message, true);
+    }
+  };
+  $('publishAnthem').addEventListener('click', () =>
+    saveAnthem($('anthemPublicAccess').checked ? 'public' : 'private'));
+  const anthemAction = async (id, suffix, method, body) => {
+    try {
+      await request(`/api/mhl-pro/panel/anthems/${id}${suffix}`, {
+        method,
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+      });
+      await load();
+      showStatus('Player anthem updated.');
+    } catch (error) {
+      showStatus(error.message, true);
+    }
+  };
+  const changeVisibility = anthem => anthemAction(
+    anthem.id, '/visibility', 'POST',
+    { visibility: anthem.visibility === 'public' ? 'private' : 'public' },
+  );
+  const deleteAnthem = async anthem => {
+    if (!confirm(`Remove "${anthem.displayName}" from your player anthems?`)) return;
+    await anthemAction(anthem.id, '', 'DELETE');
+  };
+  load().catch(error => {
+    showStatus(error.message, true);
+    $('accessCard').hidden = false;
+    $('accessMessage').textContent = 'Sign in with an eligible Steam account, or ask the MHL Pro administrator to grant access.';
+  });
+  window.addEventListener('beforeunload', () => {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const artworkImage = $('anthemArtworkPreview');
+    const artworkUrl = artworkImage.dataset.objectUrl;
+    if (artworkUrl) URL.revokeObjectURL(artworkUrl);
+  });
+})();
+</script>
+</body>
+</html>

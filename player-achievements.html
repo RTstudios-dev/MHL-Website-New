@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Achievements | MHL</title>
+<meta name="description" content="Track your MHL achievements, XP, and level progress.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.achievement-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.achievement-heading h1{font-family:var(--disp);font-size:clamp(36px,4.4vw,58px);font-weight:500;line-height:1.02}
+.achievement-level-summary{display:flex;align-items:center;gap:18px;margin:0 0 20px;padding:20px;border:1px solid var(--line);background:var(--card)}
+.achievement-level-circle{position:relative;display:grid;width:68px;height:68px;flex:none;place-items:center;border:4px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);color:#fff;font-size:23px;font-weight:800;text-shadow:0 2px 4px #000}
+.achievement-level-circle img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.achievement-level-circle span{position:relative;z-index:1}
+.achievement-level-circle.level-tier-gold{border-color:#e2bf66;background:#c89526}
+.achievement-level-circle.level-tier-red{border-color:#d5484b;background:#aa2431}
+.achievement-level-circle.level-tier-white{border-color:#f5f2e9;background:#d9dce1;color:#272a31;text-shadow:none}
+.achievement-level-circle.level-tier-purple{border-color:#b66ce0;background:#7135a4}
+.achievement-level-copy{flex:1;min-width:0}
+.achievement-level-copy strong{display:block;color:var(--gold);font:500 26px var(--disp)}
+.achievement-level-copy small{color:var(--muted)}
+.achievement-xp-track,.achievement-progress-track{height:8px;overflow:hidden;border-radius:8px;background:#28252a}
+.achievement-xp-track{margin-top:9px}
+.achievement-xp-track span,.achievement-progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4c9bd6,#d5b45f);transition:width .25s ease}
+.achievement-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 16px}
+.achievement-tabs button{min-height:42px;padding:6px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase}
+.achievement-tabs button[aria-selected=true]{border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
+.achievement-list{display:grid;gap:10px}
+.achievement-list.grouped{gap:24px}
+.achievement-group{display:grid;gap:10px}
+.achievement-group-heading{padding-bottom:8px;border-bottom:1px solid var(--line)}
+.achievement-group-heading h2{margin:0;color:var(--gold);font:500 25px var(--disp)}
+.achievement-group-heading p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.achievement-group-list{display:grid;gap:10px}
+.achievement-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding:16px;border:1px solid var(--line);background:var(--card)}
+.achievement-card.completed{border-color:#c9a35c88}
+.achievement-copy{min-width:0}
+.achievement-copy strong{display:block;margin-bottom:3px;color:var(--ink);font:500 21px var(--disp)}
+.achievement-copy p{margin:0 0 8px;color:var(--muted);font-size:12px}
+.achievement-tags{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 9px}
+.achievement-tag{padding:3px 7px;border:1px solid var(--line);color:var(--muted);font-size:10px}
+.achievement-reward{min-width:72px;color:var(--gold);font:700 13px var(--body);text-align:right}
+.achievement-reward small{display:block;margin-top:3px;color:var(--muted);font-size:9px;text-transform:uppercase}
+.achievement-status.error{color:#e08474}
+.achievement-toast-stack{position:fixed;z-index:5000;top:18px;right:18px;display:grid;width:min(360px,calc(100vw - 36px));gap:9px;pointer-events:none}
+.achievement-toast{padding:14px 16px;border:1px solid var(--gold);background:#151418;color:var(--ink);box-shadow:0 8px 26px #000b;transform:translateX(calc(100% + 24px));opacity:0;transition:transform .32s ease,opacity .32s ease}
+.achievement-toast.visible{transform:translateX(0);opacity:1}
+.achievement-toast strong{display:block;color:var(--gold);font:500 20px var(--disp)}
+.achievement-toast p{margin:3px 0 8px;color:var(--muted);font-size:12px}
+.achievement-toast .achievement-progress-track{height:5px}
+@media(max-width:700px){
+  .achievement-card{gap:10px;padding:12px}
+  .achievement-reward{grid-column:2;text-align:left}
+  .achievement-level-summary{padding:14px}
+}
+@media(max-width:560px){
+  .achievement-heading{align-items:flex-start}
+  .achievement-heading .btn{min-height:38px;padding:0 10px;font-size:10px}
+  .achievement-tabs button{padding:4px 2px;font-size:9px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+  <div class="achievement-heading">
+    <h1>Achievements</h1>
+    <a class="btn line" href="/player-login">Profile</a>
+  </div>
+  <p id="achievementStatus" class="achievement-status" role="status" aria-live="polite">Loading your achievements…</p>
+  <div id="achievementContent" hidden>
+    <div class="achievement-level-summary" id="achievementLevelSummary"></div>
+    <div class="achievement-tabs" role="tablist" aria-label="Achievement category">
+      <button type="button" data-achievement-filter="all" aria-selected="true">All</button>
+      <button type="button" data-achievement-filter="daily" aria-selected="false">Daily</button>
+      <button type="button" data-achievement-filter="weekly" aria-selected="false">Weekly</button>
+      <button type="button" data-achievement-filter="base" aria-selected="false">Base</button>
+    </div>
+    <div class="achievement-list" id="achievementList"></div>
+  </div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<div class="achievement-toast-stack" id="achievementToastStack" aria-live="polite"></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/player-achievements.js"></script>
+</body>
+</html>

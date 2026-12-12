@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League | Miniature Hockey League</title>
+<meta name="description" content="Explore MHL matches, standings, and teams.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="mtop" id="mtop"></header>
+<main class="season-landing">
+  <section class="league-cards" aria-label="League pages">
+    <a class="showcase-card league-card league-card-matches" href="/matches">
+      <img class="league-card-logo" src="/mtaches-logo.png" alt="">
+      <h2>Matches</h2>
+      <p>View fixtures, scores, and playoff rounds.</p>
+    </a>
+    <a class="showcase-card league-card league-card-standings" href="/standings">
+      <img class="league-card-logo" src="/standings-logo.png" alt="">
+      <h2>Standings</h2>
+      <p>Explore league tables and team results.</p>
+    </a>
+    <a class="showcase-card league-card league-card-teams" href="/teams">
+      <img class="league-card-logo" src="/teams-logo.png" alt="">
+      <h2>Teams</h2>
+      <p>Meet the teams and view their player rosters.</p>
+    </a>
+  </section>
+</main>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script>try { MHL.load(); } catch (error) { console.error(error); }</script>
+</body>
+</html>

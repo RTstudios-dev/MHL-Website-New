@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Season 2 Player Sign Ups | MHL</title>
+<meta name="description" content="Season 2 player sign ups for the Miniature Hockey League.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.sortbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.sortbar label{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px}
+.sortbar select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:9px 12px;min-height:44px}
+.sortbar .signup-search{display:grid;flex:1;max-width:320px;gap:4px}
+.sortbar input{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);padding:9px 12px;min-height:44px;width:100%}
+.signup-person{display:flex;align-items:center;gap:12px;min-width:0}
+.signup-person img,.avatar{width:42px;height:42px;flex:none;object-fit:cover;border:1px solid var(--line);border-radius:50%;background:var(--paper)}
+.avatar{display:grid;place-items:center;color:var(--gold);font-family:var(--disp);font-size:22px}
+.signup-wrap{width:100%;overflow-x:auto}
+.signup-table{width:100%;min-width:0;table-layout:fixed}
+.signup-table.has-action{width:100%;min-width:100%;table-layout:fixed}
+.signup-table th,.signup-table td{padding-right:7px;padding-left:7px;overflow-wrap:anywhere}
+.signup-table th{white-space:normal}
+.signup-table th:nth-child(1),.signup-table td:nth-child(1){width:18%}
+.signup-table th:nth-child(2),.signup-table td:nth-child(2){width:20%}
+.signup-table th:nth-child(3),.signup-table td:nth-child(3){width:19%}
+.signup-table th:nth-child(4),.signup-table td:nth-child(4){width:13%}
+.signup-table th:nth-child(5),.signup-table td:nth-child(5){width:15%}
+.signup-table th:nth-child(6),.signup-table td:nth-child(6){width:15%}
+.signup-table.has-action th:nth-child(1),.signup-table.has-action td:nth-child(1){width:16%}
+.signup-table.has-action th:nth-child(2),.signup-table.has-action td:nth-child(2){width:18%}
+.signup-table.has-action th:nth-child(3),.signup-table.has-action td:nth-child(3){width:16%}
+.signup-table.has-action th:nth-child(4),.signup-table.has-action td:nth-child(4){width:12%}
+.signup-table.has-action th:nth-child(5),.signup-table.has-action td:nth-child(5){width:12.5%}
+.signup-table.has-action th:nth-child(6),.signup-table.has-action td:nth-child(6){width:12.5%}
+.signup-table.has-action th:last-child,.signup-table.has-action td:last-child{width:13%}
+.signup-table th:nth-child(1),.signup-table th:nth-child(2){text-align:left}
+.signup-table th:nth-child(3),.signup-table th:nth-child(4){text-align:center}
+.signup-table td:nth-child(3),.signup-table td:nth-child(4){text-align:center}
+.signup-table .name-cell{min-width:0}
+.signup-table .signup-person b{min-width:0;overflow-wrap:break-word}
+.signup-table .edit-cell{width:1%;white-space:nowrap;text-align:right}
+.signup-actions{display:flex;width:100%;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.signup-table .value-cell{font-family:var(--disp);font-size:24px;color:var(--gold)}
+.signup-table .pick-btn{min-height:34px;padding:0 10px;font-size:11px;letter-spacing:.04em}
+.pick-btn[disabled]{opacity:.45;cursor:default}
+.captain-unavailable{color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.draft-team-overlay{position:fixed;top:50%;left:0;z-index:1000;box-sizing:border-box;transform:translateY(-50%);width:min(210px,calc(100vw - 4px));max-height:min(82vh,720px);overflow-x:hidden;overflow-y:auto;padding:6px 38px 6px 6px;border:1px solid var(--line);border-radius:0 8px 8px 0;background:var(--paper);box-shadow:0 8px 28px #0009;color:var(--ink);transition:transform .25s ease}
+.draft-team-overlay::before{position:absolute;top:0;right:0;left:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);content:""}
+.draft-team-overlay[hidden]{display:none}
+.draft-team-overlay.is-collapsed{transform:translateX(calc(-100% + 36px)) translateY(-50%)}
+.draft-team-toggle{position:absolute;top:0;right:0;bottom:0;box-sizing:border-box;display:flex;width:36px;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:12px 0;border:0;border-left:1px solid var(--line);border-radius:0 7px 7px 0;background:transparent;color:var(--gold);font:700 18px/1 var(--body);cursor:pointer}
+.draft-team-toggle:hover{background:rgba(216,177,93,.08)}
+.draft-team-toggle:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+.draft-team-toggle-arrow{font-size:18px}
+.draft-team-toggle-title{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.draft-team-card{padding:4px 2px}
+.draft-team-card .season2-team-logo{height:30px}
+.draft-team-card .season2-team-logo img{width:30px;height:30px}
+.draft-team-card h3{margin:3px 0 8px}
+.draft-team-card .season2-team-budget{font-size:24px}
+.draft-team-card .season2-team-roster{gap:5px}
+.draft-team-overlay .season2-team-player-hours{white-space:normal}
+.season2-team-player-hours{color:var(--muted);font-size:9px;white-space:nowrap}
+.own-signup{margin-bottom:40px}
+.cap-banner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 30px}
+.cap-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--paper);border:1px solid var(--line);padding:14px 18px}
+.cap-item span{color:var(--muted);font-size:14px}
+.cap-item strong{font-family:var(--disp);font-weight:500;font-size:26px;color:var(--gold)}
+.sign-in-entry{width:100%;min-height:84px;font-size:14px}
+.season2-teams-board{margin:0 0 30px;padding:18px;border:1px solid var(--line);background:var(--paper);overflow-x:auto}
+.season2-teams-board[hidden]{display:none}
+.season2-teams-board h2{margin:0 0 14px;font-family:var(--disp);font-size:clamp(22px,3vw,34px);font-weight:500}
+.season2-team-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;min-width:900px}
+.season2-team-grid.has-fourteen-teams{grid-template-columns:repeat(7,minmax(0,1fr));min-width:1050px}
+.season2-team-card{min-width:0;padding:12px;border:1px solid transparent;background:transparent}
+.season2-team-card.is-picking{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:0 0 16px rgba(216,177,93,.22)}
+.season2-team-divider{grid-column:1/-1;height:0;border-top:2px solid var(--gold)}
+.season2-team-logo{height:36px;margin-bottom:3px;display:grid;place-items:center}
+.season2-team-logo img{width:34px;height:34px;object-fit:contain}
+.season2-team-logo-fallback{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;color:var(--gold);font-family:var(--disp);font-weight:600}
+.season2-team-logo-fallback[hidden]{display:none}
+.season2-team-budget{text-align:center;color:#d8b15d;font-family:var(--disp);font-size:28px;line-height:1.15}
+.season2-team-card h3{margin:4px 0 12px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.season2-teams-board h2 strong{font-weight:800}
+.season2-team-roster{list-style:none;padding:0;margin:0;display:grid;gap:7px}
+.season2-team-player{display:grid;grid-template-columns:22px 30px minmax(0,1fr);align-items:center;gap:6px;min-width:0;padding-top:7px;border-top:1px solid var(--line)}
+.season2-team-player-number{color:var(--muted);font-family:var(--disp);font-size:17px;text-align:center}
+.season2-team-player-captain{display:grid;place-items:center;color:#d8b15d}
+.season2-team-player-captain svg{width:18px;height:18px;fill:currentColor}
+.season2-team-avatar,.season2-team-avatar img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.season2-team-avatar{display:grid;place-items:center;background:var(--paper);color:var(--gold);font-family:var(--disp)}
+.season2-team-player-info{display:grid;min-width:0;gap:1px}
+.season2-team-player-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.season2-team-player-value{display:flex;flex-wrap:wrap;gap:0 4px;color:#d8b15d;font-size:10px}
+.season2-team-empty{margin:4px 0 0;color:var(--muted);font-size:12px}
+.unvalued-players{margin-top:28px}
+.unvalued-players>h2{margin:0 0 12px;font-family:var(--disp);font-size:clamp(22px,3vw,30px);font-weight:500}
+.draft-admin-controls{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0 24px}
+.draft-admin-controls[hidden]{display:none}
+@media(min-width:701px) and (max-width:1000px){.signup-table .signup-actions{align-items:flex-end;flex-direction:column;gap:4px}}
+@media(max-width:700px){
+  .tbl.signup-table,.tbl.signup-table tbody{display:block;width:100%;min-width:0}
+  .tbl.signup-table thead{display:none}
+  .tbl.signup-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0 12px;border-bottom:1px solid var(--line)}
+  .tbl.signup-table tbody tr>td{display:flex;flex-direction:column;align-items:flex-start;min-width:0;width:auto;padding:10px 4px;text-align:left;border:0;overflow-wrap:break-word;word-break:normal}
+  .tbl.signup-table tbody td:nth-child(2){grid-column:auto}
+  .tbl.signup-table tbody td::before{content:attr(data-label);margin-bottom:4px;color:var(--muted);font-family:var(--body);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+  .tbl.signup-table .name-cell{grid-column:1/-1}
+  .tbl.signup-table.has-action{min-width:0}
+  .tbl.signup-table .edit-cell{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:8px;width:auto;padding-top:12px;border-top:1px solid var(--line)}
+  .tbl.signup-table .edit-cell::before{margin:0 auto 0 0}
+  .tbl.signup-table .signup-actions{width:auto;margin-left:auto}
+  .tbl.signup-table .signup-person{gap:8px}
+  .tbl.signup-table .signup-person img,.tbl.signup-table .avatar{width:34px;height:34px}
+  .tbl.signup-table .value-cell{font-size:20px}
+}
+@media(max-width:560px){.draft-team-overlay{max-height:78vh;padding:5px 36px 5px 5px}.draft-team-overlay.is-collapsed{transform:translateX(calc(-100% + 34px)) translateY(-50%)}.draft-team-toggle{width:34px}.draft-team-card .season2-team-avatar,.draft-team-card .season2-team-avatar img{width:28px;height:28px}.draft-team-card .season2-team-player-value{font-size:9px}.draft-team-card .season2-team-player-hours{font-size:8px}.sortbar{align-items:flex-start;flex-direction:column}.sortbar label{width:100%;align-items:flex-start;flex-direction:column}.sortbar select{width:100%}.cap-banner{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="season2-theme">
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+<div class="ph">
+  <h1>Season 2 Player Sign Ups</h1>
+  <p>Player signups and their Season 2 details.</p>
+</div>
+<section id="season2TeamsBoard" class="season2-teams-board" aria-labelledby="season2TeamsTitle" hidden></section>
+<section class="own-signup" aria-labelledby="ownSignupTitle">
+  <div class="bh"><h2 id="ownSignupTitle">Your Season 2 Entry</h2></div>
+  <div id="yourEntry"><div class="sk"></div></div>
+</section>
+<section class="cap-banner" aria-label="Season 2 caps">
+  <div class="cap-item"><span>Ice Cap €</span><strong id="iceCapValue">€0</strong></div>
+  <div class="cap-item"><span>Team Cap €</span><strong id="teamCapValue">€0</strong></div>
+</section>
+<div class="player-stats-controls">
+  <div class="player-stats-filter-row">
+    <div class="player-filter" role="group" aria-label="Player filter" id="signupFilters">
+      <button type="button" data-filter="all" aria-pressed="true">All Players</button>
+      <button type="button" data-filter="goalie" aria-pressed="false">Goalies</button>
+      <button type="button" data-filter="skater" aria-pressed="false">Skaters</button>
+    </div>
+  </div>
+</div>
+<div class="sortbar">
+  <p id="count" class="note" style="margin:0"></p>
+  <label for="sort">Sort signups
+    <select id="sort">
+      <option value="hours-desc">Highest Hours</option>
+      <option value="hours-asc">Lowest Hours</option>
+      <option value="value-desc" selected>Highest Value</option>
+      <option value="value-asc">Lowest Value</option>
+    </select>
+  </label>
+  <label class="signup-search" for="playerSearch">Search Season 2 players
+    <input id="playerSearch" type="search" autocomplete="off">
+  </label>
+</div>
+<div id="players"><div class="sk"></div></div>
+<p id="draftNotice" class="note" role="status" hidden></p>
+<div id="draftAdminControls" class="draft-admin-controls" role="group" aria-label="Draft navigation" hidden>
+  <button id="previousPick" class="btn line" type="button">Previous Pick</button>
+  <button id="nextPick" class="btn" type="button">Next pick</button>
+</div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<aside id="draftTeamOverlay" class="draft-team-overlay" aria-label="Draft Panel" role="status" aria-live="polite" hidden>
+  <button id="draftTeamToggle" class="draft-team-toggle" type="button" aria-controls="draftTeamPanelContent" aria-expanded="true" aria-label="Collapse Draft Panel">
+    <span class="draft-team-toggle-arrow" aria-hidden="true">←</span>
+    <span class="draft-team-toggle-title">Draft Panel</span>
+  </button>
+  <div id="draftTeamPanelContent"></div>
+</aside>
+<dialog id="yourPickPopup" class="prompt-dialog" aria-labelledby="yourPickTitle">
+  <h2 id="yourPickTitle">It’s your pick!</h2>
+  <p>Choose a player from the list below.</p>
+  <div class="actions">
+    <button id="goToSeasonPlayers" class="btn" type="button">Go To Season 2 players</button>
+    <button id="dismissYourPick" class="btn line" type="button">Dismiss</button>
+  </div>
+</dialog>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script>
+(async () => {
+  const host = document.getElementById('players');
+  const ownHost = document.getElementById('yourEntry');
+  const teamsBoard = document.getElementById('season2TeamsBoard');
+  const draftNotice = document.getElementById('draftNotice');
+  const draftAdminControls = document.getElementById('draftAdminControls');
+  const draftTeamOverlay = document.getElementById('draftTeamOverlay');
+  const draftTeamPanelContent = document.getElementById('draftTeamPanelContent');
+  const draftTeamToggle = document.getElementById('draftTeamToggle');
+  const yourPickPopup = document.getElementById('yourPickPopup');
+  const select = document.getElementById('sort');
+  const searchInput = document.getElementById('playerSearch');
+  const signups = () => window.seasonSignups || [];
+  let draftState = { active: false, showTeams: false, enableBuying: false, captainTeamId: '', captainSignupIds: [], currentTeamId: '', pickedSignupIds: [], pendingBuySignupIds: [], teamBudgets: {}, teams: [], picks: [] };
+  let pollingDraft = false, pickingPlayer = false, signupRefreshPending = false, signupSearch = '', signupFilter = 'all';
+  let draftTeamPanelCollapsed = false;
+  let wasYourTurn = false, observedTurnKey = '';
+  const capFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const averageValueFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const formatCap = raw => {
+    const value = Number(raw);
+    return capFormat.format(Number.isSafeInteger(value) && value >= 0 ? value : 0);
+  };
+  const syncDraftPanelToggle = () => {
+    draftTeamOverlay.classList.toggle('is-collapsed', draftTeamPanelCollapsed);
+    draftTeamToggle.querySelector('.draft-team-toggle-arrow').textContent = draftTeamPanelCollapsed ? '→' : '←';
+    draftTeamToggle.setAttribute('aria-label', `${draftTeamPanelCollapsed ? 'Expand' : 'Collapse'} Draft Panel`);
+    draftTeamToggle.setAttribute('aria-expanded', String(!draftTeamPanelCollapsed));
+  };
+  const updateDraftTeamOverlay = () => {
+    draftTeamOverlay.hidden = true;
+    draftTeamPanelContent.textContent = '';
+    draftTeamPanelCollapsed = false;
+    syncDraftPanelToggle();
+  };
+  const updateDraftAdminControls = () => {
+    draftAdminControls.hidden = !draftState.active || !!draftState.complete || !draftState.canControlDraft;
+  };
+  const drawCaps = site => {
+    document.getElementById('iceCapValue').textContent = formatCap(site.iceCap);
+    document.getElementById('teamCapValue').textContent = formatCap(site.teamCap);
+  };
+  const valueFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const compactValueFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 });
+  const formatValue = raw => {
+    const value = Number(raw) || 0;
+    if (!value) return '—';
+    return value >= 1_000_000
+      ? compactValueFormat.format(value).replace(/([KMBT])$/, (_, suffix) => suffix.toLowerCase())
+      : valueFormat.format(value);
+  };
+  let teams = [];
+  let ownSignupId = '';
+  const draftPrice = player => {
+    const skater = Number(player.skaterValue ?? player.value) || 0;
+    const goalie = Number(player.goalieValue ?? player.value) || 0;
+    return Math.max(skater, goalie);
+  };
+  const showPickControls = () => draftState.active && !!draftState.captainTeamId;
+  const pickButton = player => {
+    if (player.team || draftPrice(player) <= 0) return '';
+    if ((draftState.captainSignupIds || []).includes(player.id)) {
+      return '<span class="captain-unavailable" aria-label="Team captains cannot be drafted">Captain</span>';
+    }
+    const picked = draftState.pickedSignupIds.includes(player.id);
+    const budget = Number(draftState.teamBudgets[draftState.captainTeamId]) || 0;
+    const disabled = draftState.currentTeamId !== draftState.captainTeamId || picked || draftPrice(player) > budget;
+    return `<button class="btn pick-btn" type="button" data-pick-signup="${MHL.esc(player.id)}"
+      aria-label="Pick ${MHL.esc(player.name)}"${disabled ? ' disabled' : ''}>Pick</button>`;
+  };
+  const buyButton = player => {
+    if (player.team || draftPrice(player) <= 0) return '';
+    if ((draftState.captainSignupIds || []).includes(player.id)) return '';
+    const budget = Number(draftState.teamBudgets[draftState.captainTeamId]) || 0;
+    const disabled = ownSignupId === player.id || draftPrice(player) > budget;
+    return `<button class="btn line pick-btn" type="button" data-buy-signup="${MHL.esc(player.id)}"
+      aria-label="Buy ${MHL.esc(player.name)}"${disabled ? ' disabled' : ''}>Buy</button>`;
+  };
+  const actionCell = player => `<td class="edit-cell" data-label="Actions"><span class="signup-actions">${showPickControls() ? pickButton(player) : ''}${showBuyControls() ? buyButton(player) : ''}</span></td>`;
+  const showBuyControls = () => draftState.enableBuying && !!draftState.captainTeamId;
+  const shortPlayerName = name => String(name || 'Unnamed player').length > 16
+    ? `${String(name).slice(0, 16)}…` : String(name || 'Unnamed player');
+  const teamPlayerRow = (player, number, showStats = false, isCaptain = false) => {
+    const name = player.name || 'Unnamed player';
+    const playerValue = `<small class="season2-team-player-value"><span>S/${formatValue(player.skaterValue ?? player.value)}</span>
+      <span>G/${formatValue(player.goalieValue ?? player.value)}</span></small>`;
+    const numberMarkup = isCaptain
+      ? '<span class="season2-team-player-number season2-team-player-captain" title="Captain" role="img" aria-label="Captain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h14l1-8-4 3-4-8-4 8-4-3 1 8zm0 2v2h14v-2H5z"/></svg></span>'
+      : `<span class="season2-team-player-number">${MHL.esc(number)}.</span>`;
+    return `<li class="season2-team-player">${numberMarkup}
+      <span class="season2-team-avatar">${player.photo
+        ? `<img src="${MHL.esc(player.photo)}" alt="" loading="lazy"><span hidden>${MHL.esc(name.slice(0, 1).toUpperCase())}</span>`
+        : MHL.esc(name.slice(0, 1).toUpperCase())}</span>
+      <span class="season2-team-player-info"><strong class="season2-team-player-name" title="${MHL.esc(name)}">${MHL.esc(shortPlayerName(name))}</strong>
+        ${playerValue}</span></li>`;
+  };
+  const teamLogoMarkup = team => team.logo
+    ? `<img class="team-logo-image" src="${MHL.esc(team.logo)}" alt="${MHL.esc(team.name || 'Team')} logo" loading="lazy"><span class="season2-team-logo-fallback" hidden>${MHL.esc((team.name || '?').slice(0, 1).toUpperCase())}</span>`
+    : `<span class="season2-team-logo-fallback" aria-hidden="true">${MHL.esc((team.name || '?').slice(0, 1).toUpperCase())}</span>`;
+  const teamRosterHtml = (team, showStats = false) => {
+    const assignedPlayers = (team.players || []).filter(player => player.team === team.id);
+    const assignedPlayerIds = new Set(assignedPlayers.map(player => player.id));
+    const hasCaptain = team.captain && team.captain.id;
+    const captain = hasCaptain ? teamPlayerRow(team.captain, 1, showStats, true) : '';
+    const picks = (draftState.picks || []).filter(pick =>
+      pick.teamId === team.id && assignedPlayerIds.has(pick.id) && (!hasCaptain || pick.id !== team.captain.id));
+    const pickedIds = new Set(picks.map(pick => pick.id));
+    let playerNumber = 1;
+    const pickedRows = picks.map(pick => teamPlayerRow(pick, playerNumber++, showStats));
+    const otherPlayers = assignedPlayers
+      .filter(player => player.id !== (team.captain || {}).id && !pickedIds.has(player.id))
+      .map(player => teamPlayerRow(player, playerNumber++, showStats));
+    return `${captain}${pickedRows.join('')}${otherPlayers.join('')}`;
+  };
+  const draftPickDurationMs = 5 * 60 * 1000;
+  const updateDraftCountdown = () => {
+    const timer = teamsBoard.querySelector('#draftPickTimer');
+    if (!timer) return;
+    const remaining = Math.max(0, draftPickDurationMs - (Date.now() - Number(draftState.turnStartedAt)));
+    const seconds = Math.ceil(remaining / 1000);
+    timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  };
+  const drawTeamsBoard = () => {
+    teamsBoard.hidden = !draftState.showTeams;
+    if (teamsBoard.hidden) {
+      teamsBoard.replaceChildren();
+      return;
+    }
+    const teams = Array.isArray(draftState.teams) ? draftState.teams : [];
+    const teamsPerRow = teams.length === 14 ? 7 : 6;
+    const title = draftState.active
+      ? draftState.complete
+        ? 'Season 2 Teams - <strong>Finished</strong>'
+        : `Season 2 Teams - <strong><span id="draftPickTimer">05:00</span> - Round ${Number(draftState.round) || 1}</strong>`
+      : 'Season 2 Teams';
+    const compactBudget = value => {
+      const amount = Number(value) || 0;
+      return amount === 0 ? '0M' : new Intl.NumberFormat('en-US', {
+        notation: 'compact', maximumFractionDigits: 0,
+      }).format(amount);
+    };
+    teamsBoard.innerHTML = `<h2 id="season2TeamsTitle">${title}</h2><div class="season2-team-grid${teams.length === 14 ? ' has-fourteen-teams' : ''}">${
+      teams.map((team, index) => {
+        const roster = teamRosterHtml(team);
+        const teamLogo = teamLogoMarkup(team);
+        const isPicking = draftState.active && !draftState.complete && team.id === draftState.currentTeamId;
+        const divider = index === teamsPerRow
+          ? `<div class="season2-team-divider" role="separator" aria-label="Teams 1 through ${teamsPerRow} separated from remaining teams"></div>`
+          : '';
+        return `${divider}<article class="season2-team-card${isPicking ? ' is-picking' : ''}"${isPicking ? ' aria-current="true"' : ''}><div class="season2-team-logo team-logo-container">${teamLogo}</div>
+          <div class="season2-team-budget">${MHL.esc(compactBudget(team.remainingBudget))}</div>
+          <h3 title="${MHL.esc(team.name)}">${MHL.esc(team.name)}</h3>
+          ${roster ? `<ol class="season2-team-roster">${roster}</ol>` : '<p class="season2-team-empty">No players yet.</p>'}</article>`;
+      }).join('')
+    }</div>`;
+    updateDraftCountdown();
+    teamsBoard.querySelectorAll('.season2-team-avatar img, .season2-team-logo img').forEach(image => image.addEventListener('error', () => {
+      image.hidden = true;
+      image.nextElementSibling.hidden = false;
+    }, { once: true }));
+  };
+  const playerCells = player => `<td class="l name-cell" data-label="Player"><span class="signup-person">${player.photo
+    ? `<img src="${MHL.esc(player.photo)}" alt="">`
+    : `<span class="avatar" aria-hidden="true">${MHL.esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
+    <b>${MHL.esc(player.name)}</b></span></td>
+    <td class="l" data-label="Discord Username">${MHL.esc(player.discord)}</td><td data-label="Hours on Puck">${Number(player.hours) || 0}</td>
+    <td data-label="Position">${MHL.esc(player.position || '—')}</td>
+    <td class="value-cell" data-label="Skater Value">${formatValue(player.skaterValue ?? player.value)}</td>
+    <td class="value-cell" data-label="Goalie Value">${formatValue(player.goalieValue ?? player.value)}</td>`;
+  const tableHead = action => `<thead><tr><th class="l" scope="col">Player</th><th class="l" scope="col">Discord Username</th>
+    <th scope="col">Hours on Puck</th><th scope="col">Position</th>
+    <th scope="col">Skater Value (€)</th><th scope="col">Goalie Value (€)</th>
+    ${action ? '<th scope="col">Action</th>' : ''}</tr></thead>`;
+
+  function draw() {
+    drawTeamsBoard();
+    const query = signupSearch.trim().toLocaleLowerCase();
+    const captainIds = new Set(draftState.captainSignupIds || []);
+    const seasonSignups = signups().filter(player => !player.pugOnly);
+    const unassignedSignups = seasonSignups.filter(player =>
+      !player.team && !captainIds.has(player.id));
+    const availableSignups = unassignedSignups.filter(player =>
+      !captainIds.has(player.id) && draftPrice(player) > 0);
+    const filteredSignups = unassignedSignups.filter(player => {
+      const position = String(player.position || '').toLocaleLowerCase();
+      const matchesPosition = signupFilter === 'all' || (signupFilter === 'goalie'
+        ? position === 'goalie' || position === 'flexible'
+        : position !== 'goalie');
+      const matchesSearch = !query || [
+        player.name, player.discord, player.position,
+        (teams.find(team => team.id === player.team) || {}).name,
+      ].some(value => String(value || '').toLocaleLowerCase().includes(query));
+      return player.id !== ownSignupId && matchesPosition && matchesSearch;
+    });
+    const byName = (a, b) => a.name.localeCompare(b.name) || a.discord.localeCompare(b.discord);
+    const valueOf = player => signupFilter === 'goalie'
+      ? Number(player.goalieValue ?? player.value) || 0
+      : signupFilter === 'skater'
+        ? Number(player.skaterValue ?? player.value) || 0
+        : Math.max(Number(player.skaterValue ?? player.value) || 0, Number(player.goalieValue ?? player.value) || 0);
+    const sorters = {
+      'hours-desc': (a, b) => b.hours - a.hours || byName(a, b),
+      'hours-asc': (a, b) => a.hours - b.hours || byName(a, b),
+      'value-desc': (a, b) => valueOf(b) - valueOf(a) || byName(a, b),
+      'value-asc': (a, b) => valueOf(a) - valueOf(b) || byName(a, b),
+    };
+    const list = filteredSignups.filter(player => draftPrice(player) > 0);
+    const unvaluedPlayers = filteredSignups.filter(player => draftPrice(player) <= 0);
+    list.sort(sorters[select.value]);
+    unvaluedPlayers.sort(sorters[select.value]);
+    const totalSignups = seasonSignups.length;
+    const averageValue = key => {
+      const valueOf = (player, valueKey) => Number(player[valueKey] ?? player.value) || 0;
+      const eligible = availableSignups.filter(player => key === 'goalieValue'
+        ? player.position === 'Goalie'
+        : player.position !== 'Goalie');
+      if (!eligible.length) return '—';
+      const average = eligible.reduce((sum, player) => sum + valueOf(player, key), 0) / eligible.length;
+      return averageValueFormat.format(Math.ceil(average / 100000) * 100000);
+    };
+    document.getElementById('count').textContent = `${totalSignups} ${totalSignups === 1 ? 'signup' : 'signups'} (est possible teams ${Math.floor(availableSignups.length / 8)}) · Avg Skater Value ${averageValue('skaterValue')} · Avg Goalie Value ${averageValue('goalieValue')}`;
+    if (!list.length && !unvaluedPlayers.length) {
+      host.innerHTML = query
+        ? MHL.empty('No players match your search', 'Try another player name, Discord username, position or team.')
+        : signupFilter !== 'all' && unassignedSignups.length
+          ? MHL.empty('No players match your filter', 'Try another player filter.')
+        : unassignedSignups.length
+          ? MHL.empty('No players to show', 'Try changing your player filter.')
+        : totalSignups
+          ? MHL.empty('All Season 2 players are assigned', 'Players with a team are hidden from this list.')
+          : MHL.empty('No Season 2 signups yet', 'Use Sign Up Here to add the first player.');
+      return;
+    }
+    const showActions = showPickControls() || showBuyControls();
+    const playerTable = (players, includeActions) => `<div class="tbl-wrap signup-wrap"><table class="tbl signup-table${includeActions ? ' has-action' : ''}">${tableHead(includeActions)}
+      <tbody>${players.map(player => `<tr>${playerCells(player)}${includeActions ? actionCell(player) : ''}</tr>`).join('')}</tbody>
+    </table></div>`;
+    host.innerHTML = `${list.length ? playerTable(list, showActions) : ''}
+      ${unvaluedPlayers.length ? `<section class="unvalued-players" aria-labelledby="unvaluedPlayersTitle">
+        <h2 id="unvaluedPlayersTitle">Unvalued Players</h2>${playerTable(unvaluedPlayers, false)}
+      </section>` : ''}`;
+  }
+  async function loadDraftState() {
+    const response = await fetch('/api/draft', { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not load draft status.');
+    const turnKey = JSON.stringify(result.pickedSignupIds || []);
+    const isYourTurn = !!result.active && !!result.captainTeamId && result.currentTeamId === result.captainTeamId;
+    if (isYourTurn && (!wasYourTurn || turnKey !== observedTurnKey) && !yourPickPopup.open) yourPickPopup.showModal();
+    wasYourTurn = isYourTurn;
+    observedTurnKey = turnKey;
+    draftState = result;
+    updateDraftAdminControls();
+    updateDraftTeamOverlay();
+    if (result.complete)     draftNotice.textContent = 'The draft has no eligible affordable players remaining.';
+    else draftNotice.textContent = '';
+    draftNotice.hidden = !draftNotice.textContent;
+  }
+  async function loadPublicData() {
+    const response = await fetch('/api/data', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not refresh the Season 2 players.');
+    const data = await response.json();
+    window.seasonSignups = Array.isArray(data.signups) ? data.signups : [];
+    teams = Array.isArray(data.season2Teams) ? data.season2Teams : [];
+    return data;
+  }
+  async function refreshDraftState() {
+    if (pollingDraft || pickingPlayer || document.hidden) return;
+    pollingDraft = true;
+    const previous = draftState;
+    try {
+      await loadDraftState();
+      const stateChanged = JSON.stringify(previous) !== JSON.stringify(draftState);
+      const picksChanged = (previous.pickedSignupIds || []).join('|') !== (draftState.pickedSignupIds || []).join('|');
+      const buysChanged = (previous.pendingBuySignupIds || []).join('|') !== (draftState.pendingBuySignupIds || []).join('|');
+      const rostersChanged = JSON.stringify(previous.teams || []) !== JSON.stringify(draftState.teams || []);
+      if (picksChanged || buysChanged || rostersChanged) signupRefreshPending = true;
+      let dataChanged = false;
+      if (signupRefreshPending) {
+        try {
+          await loadPublicData();
+          signupRefreshPending = false;
+          dataChanged = true;
+        } catch (error) {
+          draftNotice.textContent = error.message || 'Could not refresh the Season 2 players.';
+          draftNotice.hidden = false;
+        }
+      }
+      if (stateChanged || dataChanged) {
+        draw();
+        if (dataChanged || previous.active !== draftState.active || previous.captainTeamId !== draftState.captainTeamId) await loadOwnEntry();
+      }
+    } catch (error) {
+      draftNotice.textContent = error.message || 'Could not refresh draft status.';
+      draftNotice.hidden = false;
+    } finally {
+      pollingDraft = false;
+    }
+  }
+  async function pickPlayer(signupId) {
+    if (pickingPlayer) return;
+    pickingPlayer = true;
+    let pickSaved = false;
+    host.querySelectorAll('[data-pick-signup]').forEach(pickButton => { pickButton.disabled = true; });
+    draftNotice.hidden = true;
+    try {
+      const response = await fetch('/api/draft/pick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signupId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not draft that player.');
+      pickSaved = true;
+      signupRefreshPending = true;
+      await loadPublicData();
+      signupRefreshPending = false;
+      await loadDraftState();
+      draw();
+      await loadOwnEntry();
+    } catch (error) {
+      if (pickSaved) {
+        try {
+          await loadDraftState();
+          draw();
+        } catch (refreshError) {
+          draftNotice.textContent = refreshError.message || 'The pick was saved, but draft status could not be refreshed.';
+        }
+      } else {
+        try {
+          await loadDraftState();
+          draw();
+        } catch (refreshError) {
+          console.error('Could not refresh draft status after a failed pick:', refreshError);
+        }
+      }
+      if (!draftNotice.textContent || draftNotice.hidden) {
+        draftNotice.textContent = pickSaved ? 'The pick was saved, but the signup list could not be refreshed.' : error.message || 'Could not complete the draft pick.';
+      }
+      draftNotice.hidden = false;
+    } finally {
+      pickingPlayer = false;
+    }
+  }
+  async function buyPlayer(signupId, button) {
+    if (pickingPlayer) return;
+    pickingPlayer = true;
+    button.disabled = true;
+    draftNotice.hidden = true;
+    try {
+      const response = await fetch('/api/captain/transfers/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signupId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not request that player.');
+      await loadDraftState();
+      await loadPublicData();
+      draw();
+      draftNotice.textContent = 'Buy request sent to league admins.';
+      draftNotice.hidden = false;
+    } catch (error) {
+      draftNotice.textContent = error.message || 'Could not request that player.';
+      draftNotice.hidden = false;
+      button.disabled = false;
+    } finally {
+      pickingPlayer = false;
+    }
+  }
+  async function moveDraft(action) {
+    if (pickingPlayer) return;
+    pickingPlayer = true;
+    const buttons = [...draftAdminControls.querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
+    draftNotice.hidden = true;
+    try {
+      const response = await fetch('/api/draft/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not change the draft turn.');
+      await loadDraftState();
+      draw();
+    } catch (error) {
+      draftNotice.textContent = error.message || 'Could not change the draft turn.';
+      draftNotice.hidden = false;
+    } finally {
+      pickingPlayer = false;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  async function loadOwnEntry() {
+    try {
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
+      const session = await sessionResponse.json();
+      if (!session.authenticated) {
+        ownHost.innerHTML = '<a class="btn sign-in-entry" href="/player-login">Sign in to edit entry</a>';
+        return;
+      }
+      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const result = await response.json();
+      if (response.status === 404) {
+        ownHost.innerHTML = '<a class="btn sign-in-entry" href="/sign-up">Sign Up for season 2</a>';
+        return;
+      }
+      if (!response.ok) throw new Error(result.error || 'Could not load your entry.');
+      if (result.signup.pugOnly) {
+        ownSignupId = '';
+        ownHost.innerHTML = '<a class="btn sign-in-entry" href="/sign-up">Sign Up for season 2</a>';
+        return;
+      }
+      ownSignupId = result.signup.id;
+      ownHost.innerHTML = `<div class="tbl-wrap signup-wrap"><table class="tbl signup-table has-action">${tableHead(true)}
+        <tbody><tr>${playerCells(result.signup)}<td class="edit-cell" data-label="Actions"><a class="btn" href="/player-login">Edit</a></td></tr></tbody>
+      </table></div>`;
+    } catch (error) {
+      ownHost.innerHTML = MHL.empty('Could not load your entry', error.message || 'Please reload and try again.');
+    }
+  }
+  searchInput.addEventListener('input', () => {
+    signupSearch = searchInput.value;
+    draw();
+  });
+  draftTeamToggle.addEventListener('click', () => {
+    draftTeamPanelCollapsed = !draftTeamPanelCollapsed;
+    syncDraftPanelToggle();
+  });
+  document.getElementById('signupFilters').addEventListener('click', event => {
+    const button = event.target.closest('button[data-filter]');
+    if (!button) return;
+    signupFilter = button.dataset.filter;
+    document.getElementById('signupFilters').querySelectorAll('button').forEach(item =>
+      item.setAttribute('aria-pressed', String(item === button)));
+    draw();
+  });
+  select.addEventListener('change', draw);
+  document.getElementById('previousPick').addEventListener('click', () => moveDraft('previous'));
+  document.getElementById('nextPick').addEventListener('click', () => moveDraft('next'));
+  const handlePickClick = event => {
+    const button = event.target.closest('[data-pick-signup]');
+    if (button && !button.disabled) pickPlayer(button.dataset.pickSignup);
+    const buy = event.target.closest('[data-buy-signup]');
+    if (buy && !buy.disabled) buyPlayer(buy.dataset.buySignup, buy);
+  };
+  document.getElementById('goToSeasonPlayers').addEventListener('click', () => {
+    yourPickPopup.close();
+    document.getElementById('players').scrollIntoView({ behavior: 'smooth' });
+  });
+  document.getElementById('dismissYourPick').addEventListener('click', () => yourPickPopup.close());
+  host.addEventListener('click', handlePickClick);
+  ownHost.addEventListener('click', handlePickClick);
+  let data;
+  try { data = await loadPublicData(); } catch {
+    return MHL.fail(host, 'the Season 2 players');
+  }
+  drawCaps(data.site || {});
+  try {
+    await loadDraftState();
+  } catch (error) {
+    draftNotice.textContent = error.message || 'Could not load draft status.';
+    draftNotice.hidden = false;
+  }
+  draw();
+  await loadOwnEntry();
+  draw();
+  window.setInterval(updateDraftCountdown, 1000);
+  window.setInterval(refreshDraftState, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshDraftState();
+  });
+})();
+</script>
+</body>
+</html>

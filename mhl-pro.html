@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MHL Pro | Miniature Hockey League</title>
+<meta name="description" content="Support the Miniature Hockey League with a one-time donation or monthly MHL Pro membership.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07111d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+body.mhl-pro-page{min-height:100vh;background:#07111d;color:#edf2f6}
+body.mhl-pro-page::before{background:radial-gradient(ellipse at 50% 0,rgba(197,157,83,.2),transparent 42%),linear-gradient(180deg,rgba(4,11,20,.62),rgba(4,11,20,.94)),url(/bg.webp) center 28%/cover no-repeat;opacity:1}
+.pro-shell{width:min(1080px,100% - 36px);margin:0 auto;padding:24px 0 80px}
+.pro-hero{position:relative;overflow:hidden;margin:34px 0;padding:clamp(28px,6vw,64px);border:1px solid rgba(201,163,92,.32);background:linear-gradient(135deg,rgba(16,34,52,.96),rgba(7,17,29,.92));box-shadow:0 24px 70px rgba(0,0,0,.32)}
+.pro-hero::after{position:absolute;top:-130px;right:-90px;width:340px;height:340px;border:1px solid rgba(201,163,92,.2);border-radius:50%;box-shadow:0 0 0 25px rgba(201,163,92,.035),0 0 0 60px rgba(201,163,92,.025);content:"";pointer-events:none}
+.pro-eyebrow{color:#d8b15d;font-size:11px;font-weight:700;letter-spacing:.24em;text-transform:uppercase}
+.pro-hero h1{margin:12px 0 16px;color:#f5f2eb;font-size:clamp(42px,8vw,82px);font-weight:900;letter-spacing:-.06em;line-height:.98}
+.pro-hero h1 span{color:#d8b15d}
+.pro-hero p:last-child{max-width:62ch;color:#b8c5d0;font-size:16px}
+.pro-section{margin-top:42px}
+.pro-section-heading{margin-bottom:20px}
+.pro-section-heading h2{color:#f4f1e9;font:700 clamp(24px,4vw,34px)/1.1 var(--disp);letter-spacing:-.03em}
+.pro-section-heading p{margin-top:8px;color:#aab8c5}
+.pro-donation{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.75fr);gap:22px;align-items:stretch}
+.pro-panel{padding:clamp(18px,3vw,28px);border:1px solid rgba(150,178,204,.2);background:linear-gradient(145deg,rgba(13,29,45,.96),rgba(7,17,29,.96));box-shadow:0 12px 36px rgba(0,0,0,.18)}
+.pro-panel h3{margin-bottom:8px;color:#f2eee5;font:600 19px var(--disp)}
+.pro-panel>p{color:#aab8c5;font-size:13px}
+.pro-donation-form{display:grid;gap:12px;margin-top:18px}
+.pro-name-field{display:grid;gap:6px;color:#c5d0d8;font-size:12px;font-weight:600;letter-spacing:.04em}
+.pro-name-field input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(150,178,204,.3);border-radius:3px;background:#07111d;color:#f1f5f8;font:inherit}
+.pro-name-field input:focus-visible{outline:2px solid #d8b15d;outline-offset:2px}
+.pro-name-note{color:#96a7b5;font-size:12px}
+.pro-payment-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pro-amount-button,.pro-tier-button{display:flex;min-height:48px;align-items:center;justify-content:center;gap:8px;padding:10px 12px;border:1px solid rgba(216,177,93,.7);border-radius:3px;background:linear-gradient(135deg,#d8b15d,#b38a43);color:#171717;font-size:13px;font-weight:800;letter-spacing:.05em;transition:transform .15s,filter .15s,border-color .15s}
+.pro-amount-button[hidden]{display:none}
+.pro-amount-button:hover,.pro-tier-button:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.pro-amount-button:disabled,.pro-tier-button:disabled{transform:none;filter:none;opacity:.5;cursor:not-allowed}
+.pro-donation-button{flex-direction:column;gap:3px;min-height:68px;line-height:1.1}
+.pro-donation-button-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.pro-donation-button-amount{font-size:19px}
+.pro-custom-toggle{min-height:44px;padding:9px 14px;border:1px solid rgba(216,177,93,.58);border-radius:3px;background:transparent;color:#e3c27a;font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:background .15s,border-color .15s}
+.pro-custom-toggle:hover{border-color:#e3c27a;background:rgba(216,177,93,.08)}
+.pro-custom-toggle:disabled{opacity:.5;cursor:not-allowed}
+.pro-custom-donation{display:grid;gap:10px;padding:14px;border:1px solid rgba(150,178,204,.2);background:rgba(7,17,29,.72)}
+.pro-custom-donation[hidden]{display:none}
+.pro-custom-donation input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(150,178,204,.3);border-radius:3px;background:#07111d;color:#f1f5f8;font:inherit}
+.pro-custom-donation input:focus-visible{outline:2px solid #d8b15d;outline-offset:2px}
+.pro-custom-help{color:#96a7b5;font-size:11px}
+.pro-custom-submit{width:100%}
+.pro-perks{display:grid;align-content:start;gap:12px}
+.pro-perks h3{margin:0;color:#d8b15d;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+.pro-perks ul{display:grid;gap:10px;padding:0;list-style:none}
+.pro-perks li{position:relative;padding-left:22px;color:#d3dce3;font-size:13px;line-height:1.55}
+.pro-perks li::before{position:absolute;left:0;top:.1em;color:#d8b15d;font-size:15px;content:"✦"}
+.pro-perks-empty{color:#8999a8;font-size:13px;font-style:italic}
+.pro-subscription-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.pro-membership-note{color:#aab8c5;font-size:13px}
+.pro-membership-note a{color:#e2bf72;text-decoration:underline;text-underline-offset:3px}
+.pro-tier-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pro-tier-offer{display:flex;flex-direction:column;min-width:0}
+.pro-tier-card{position:relative;display:flex;flex-direction:column;gap:14px;min-width:0;padding:22px 18px;border:1px solid rgba(201,163,92,.32);background:linear-gradient(155deg,rgba(18,36,54,.96),rgba(7,17,29,.96));box-shadow:0 14px 36px rgba(0,0,0,.2)}
+.pro-tier-offer:nth-child(2) .pro-tier-card{border-color:rgba(201,163,92,.58);background:linear-gradient(155deg,rgba(30,43,55,.98),rgba(8,19,31,.97))}
+.pro-tier-offer:nth-child(3) .pro-tier-card{border-color:rgba(227,194,122,.78);box-shadow:0 16px 42px rgba(0,0,0,.25),0 0 24px rgba(201,163,92,.08)}
+.pro-tier-title{color:#f3efe6;font:700 19px var(--disp)}
+.pro-tier-price{color:#d8b15d;font:800 34px/1 var(--disp);letter-spacing:-.04em}
+.pro-tier-price small{color:#aab8c5;font:500 12px var(--body);letter-spacing:.08em}
+.pro-tier-perks{flex:1;margin-top:10px;padding:16px 18px;border:1px solid rgba(150,178,204,.2);border-top:2px solid rgba(216,177,93,.52);background:linear-gradient(145deg,rgba(13,29,45,.96),rgba(7,17,29,.96))}
+.pro-tier-perks-heading{margin-bottom:10px;color:#d8b15d;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.pro-tier-perks ul{display:grid;gap:10px;padding-left:20px;list-style:disc}
+.pro-tier-perks li{color:#d3dce3;font-size:13px;line-height:1.55}
+.pro-tier-perks li::marker{color:#d8b15d}
+.pro-tier-button{width:100%;margin-top:auto}
+.pro-tier-placeholder{display:grid;min-height:72px;place-items:center;padding:12px;border:1px dashed rgba(150,178,204,.2);color:#8798a7;font-size:12px;text-align:center}
+.pro-status{min-height:24px;margin-top:16px;color:#d8b15d;font-size:13px}
+.pro-status[hidden]{display:none}
+.pro-status.error{color:#f19b8a}
+.pro-status.success{color:#a9d8b2}
+.pro-footer{margin-top:44px;padding-top:18px;border-top:1px solid rgba(150,178,204,.16);color:#8393a1;font-size:12px;text-align:center}
+.pro-footer p+p{margin-top:5px}
+@media(max-width:900px){
+  .pro-donation{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:720px){
+  .pro-donation{grid-template-columns:minmax(0,1fr)}
+  .pro-tier-grid{grid-template-columns:minmax(0,1fr)}
+  .pro-tier-card{padding:20px}
+  .pro-tier-perks{padding:15px 20px}
+  .pro-tier-perks ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){
+  .pro-shell{width:calc(100% - 24px);padding-top:14px}
+  .pro-payment-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pro-tier-perks ul{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body class="mhl-pro-page">
+<header class="mtop" id="mtop"></header>
+<div class="pro-shell">
+  <main>
+    <section class="pro-hero">
+      <p class="pro-eyebrow">The official supporters programme</p>
+      <h1>MHL <span>PRO</span></h1>
+      <p>Support the league and join the MHL Pro community. Choose a one-time contribution or a monthly tier.</p>
+    </section>
+    <section class="pro-section" aria-labelledby="donationHeading">
+      <div class="pro-section-heading">
+        <h2 id="donationHeading">Make a one-time contribution</h2>
+        <p>Choose an amount to support the league. Every payment is processed securely by Stripe.</p>
+      </div>
+      <div class="pro-donation">
+        <div class="pro-panel">
+          <h3>One-time donation</h3>
+          <p>Pick the amount that feels right for you.</p>
+          <div class="pro-donation-form">
+            <label class="pro-name-field" id="donorNameField">
+              <span>Name to show in Donators</span>
+              <input id="donorName" maxlength="40" autocomplete="name" placeholder="Your player name" required>
+            </label>
+            <p class="pro-name-note" id="donorNameNote" hidden></p>
+            <p class="pro-custom-help">Sign in to your linked Steam account to associate a one-time contribution with your player. Guest payments can still appear in the Donators list.</p>
+            <div class="pro-payment-buttons" id="donationButtons" aria-label="One-time donation amounts"></div>
+            <button class="pro-custom-toggle" id="customDonationToggle" type="button" aria-expanded="false" aria-controls="customDonationPanel">Custom amount</button>
+            <div class="pro-custom-donation" id="customDonationPanel" hidden>
+              <label class="pro-name-field" for="customDonationAmount">
+                <span>Custom amount (EUR)</span>
+                <input id="customDonationAmount" type="number" min="1.00" step="0.01" inputmode="decimal" placeholder="1.00">
+              </label>
+              <p class="pro-custom-help">Minimum €1.00. No set maximum; Stripe processing limits apply.</p>
+              <button class="pro-amount-button pro-donation-button pro-custom-submit" id="customDonationSubmit" type="button" disabled>
+                <span class="pro-donation-button-label">Donate</span>
+                <span class="pro-donation-button-amount" id="customDonationPreview">Enter amount</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <aside class="pro-panel pro-perks" aria-labelledby="donationPerksHeading">
+          <h3 id="donationPerksHeading">Donator perks</h3>
+          <ul id="donationPerks"></ul>
+        </aside>
+      </div>
+    </section>
+    <section class="pro-section" aria-labelledby="tiersHeading">
+      <div class="pro-subscription-header">
+        <div class="pro-section-heading">
+          <h2 id="tiersHeading">Monthly memberships</h2>
+          <p>Choose a tier and support MHL month by month. Manage your membership at any time from your player profile.</p>
+        </div>
+        <button class="pro-amount-button" id="manageSubscription" type="button" hidden>Manage subscription</button>
+      </div>
+      <p class="pro-membership-note" id="membershipNote"></p>
+      <div class="pro-tier-grid" id="tiers"></div>
+    </section>
+    <p class="pro-status" id="status" role="status" aria-live="polite" hidden></p>
+  </main>
+  <footer class="pro-footer">
+    <p>Monthly payments recur until canceled. Manage your subscription from this page while signed in to the linked Steam account.</p>
+    <p>Payments are handled by Stripe. MHL does not store card details.</p>
+  </footer>
+</div>
+<script src="/site.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const status = $('status');
+  let state = null, busy = false;
+  const element = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const showStatus = (message, kind = '') => {
+    status.textContent = message;
+    status.className = `pro-status${kind ? ` ${kind}` : ''}`;
+    status.hidden = !message;
+  };
+  const money = amount => `€${(amount / 100).toFixed(2)}`;
+  const eurosToCents = value => {
+    const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(String(value ?? '').trim());
+    if (!match) return null;
+    const amount = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+    return Number.isSafeInteger(amount) ? amount : null;
+  };
+  const updateCustomDonation = () => {
+    if (!state) return;
+    const amount = eurosToCents($('customDonationAmount').value);
+    const valid = amount !== null &&
+      amount >= state.customDonationMinimum &&
+      amount <= state.customDonationMaximum;
+    $('customDonationPreview').textContent = valid ? money(amount) : 'Enter amount';
+    $('customDonationSubmit').disabled = !state.paymentsReady || !valid;
+  };
+  const perks = (container, list) => {
+    container.replaceChildren();
+    if (!Array.isArray(list) || !list.length) {
+      container.append(element('li', 'pro-perks-empty', 'Perks will be announced soon.'));
+      return;
+    }
+    for (const perk of list) container.append(element('li', '', perk));
+  };
+  const request = async (url, body) => {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
+    return result;
+  };
+  const startCheckout = async (button, details) => {
+    if (busy) return;
+    busy = true;
+    button.disabled = true;
+    showStatus('Opening secure Stripe checkout…');
+    try {
+      const result = await request('/api/mhl-pro/checkout', details);
+      if (typeof result.url !== 'string' || !result.url) throw new Error('Stripe did not return a checkout link.');
+      location.assign(result.url);
+    } catch (error) {
+      showStatus(error.message || 'Checkout could not be started. Please try again.', 'error');
+      busy = false;
+      button.disabled = false;
+    }
+  };
+  const startDonationCheckout = (button, amount, customAmount = false) => {
+    const player = state && state.player;
+    const loggedPlayer = player && player.signedIn && player.linkedSignup;
+    const displayName = loggedPlayer ? player.displayName : $('donorName').value;
+    if (!loggedPlayer && !displayName.trim()) {
+      $('donorName').focus();
+      showStatus('Enter the name to show in Donators.', 'error');
+      return;
+    }
+    startCheckout(button, {
+      kind: 'donation',
+      amount,
+      displayName,
+      ...(customAmount ? { customAmount: true } : {}),
+    });
+  };
+  $('customDonationToggle').addEventListener('click', () => {
+    const panel = $('customDonationPanel');
+    panel.hidden = !panel.hidden;
+    $('customDonationToggle').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) $('customDonationAmount').focus();
+  });
+  $('customDonationAmount').addEventListener('input', updateCustomDonation);
+  $('customDonationSubmit').addEventListener('click', () => {
+    const amount = state && eurosToCents($('customDonationAmount').value);
+    if (!state || amount === null ||
+        amount < state.customDonationMinimum || amount > state.customDonationMaximum) {
+      $('customDonationAmount').focus();
+      showStatus(`Enter a custom amount of at least ${money(state ? state.customDonationMinimum : 100)}.`, 'error');
+      return;
+    }
+    startDonationCheckout($('customDonationSubmit'), amount, true);
+  });
+  const render = data => {
+    state = data;
+    const loggedPlayer = data.player && data.player.signedIn && data.player.linkedSignup;
+    const nameField = $('donorNameField'), nameNote = $('donorNameNote');
+    nameField.hidden = !!loggedPlayer;
+    nameNote.hidden = !loggedPlayer;
+    if (loggedPlayer) nameNote.textContent = `Your donation will appear under ${data.player.displayName}.`;
+
+    const search = new URLSearchParams(location.search).get('payment');
+    if (search === 'success')
+      showStatus('Thank you. Stripe is confirming your payment; your entry will appear after confirmation.', 'success');
+    else if (search === 'cancelled')
+      showStatus('Checkout was canceled. No payment was completed.');
+    else if (!data.paymentsReady)
+      showStatus('MHL Pro payments are being set up. Checkout will be available soon.');
+
+    const donationButtons = $('donationButtons');
+    donationButtons.replaceChildren();
+    for (const amount of data.donationAmounts) {
+      const button = element('button', 'pro-amount-button pro-donation-button');
+      button.append(
+        element('span', 'pro-donation-button-label', 'Donate'),
+        element('span', 'pro-donation-button-amount', money(amount)),
+      );
+      button.type = 'button';
+      button.disabled = !data.paymentsReady;
+      button.setAttribute('aria-label', `Donate ${money(amount)}`);
+      button.addEventListener('click', () => startDonationCheckout(button, amount));
+      donationButtons.append(button);
+    }
+    $('customDonationToggle').disabled = !data.paymentsReady;
+    $('customDonationAmount').min = (data.customDonationMinimum / 100).toFixed(2);
+    $('customDonationAmount').max = (data.customDonationMaximum / 100).toFixed(2);
+    updateCustomDonation();
+    perks($('donationPerks'), data.donationPerks);
+
+    const tiers = $('tiers');
+    tiers.replaceChildren();
+    const tierEntries = Object.entries(data.tiers || {});
+    for (const [tierKey, tier] of tierEntries) {
+      const offer = element('article', 'pro-tier-offer');
+      const card = element('div', 'pro-tier-card');
+      card.append(element('h3', 'pro-tier-title', tier.name));
+      const price = element('p', 'pro-tier-price');
+      price.append(document.createTextNode(money(tier.amount) + ' '));
+      price.append(element('small', '', '/ MONTH'));
+      card.append(price);
+      const perkPanel = element('section', 'pro-tier-perks');
+      const list = element('ul', '');
+      perks(list, tier.perks);
+      const perksHeading = element('h4', 'pro-tier-perks-heading', `${tier.name} perks`);
+      perksHeading.id = `perks-${tierKey}`;
+      perkPanel.setAttribute('aria-labelledby', perksHeading.id);
+      perkPanel.append(perksHeading, list);
+      if (!data.paymentsReady) {
+        const button = element('button', 'pro-tier-button', 'Coming soon');
+        button.type = 'button';
+        button.disabled = true;
+        card.append(button);
+      } else if (!data.player || !data.player.signedIn) {
+        const link = element('a', 'pro-tier-button', 'Sign in with Steam');
+        link.href = '/auth/steam?return=%2Fmhl-pro';
+        card.append(link);
+      } else if (data.membership) {
+        const button = element('button', 'pro-tier-button', 'Manage current membership');
+        button.type = 'button';
+        button.disabled = !data.membership.canManage;
+        button.addEventListener('click', () => startPortal(button));
+        card.append(button);
+      } else if (!data.player.linkedSignup) {
+        const link = element('a', 'pro-tier-button', 'Link your MHL signup');
+        link.href = '/sign-up';
+        card.append(link);
+      } else {
+        const button = element('button', 'pro-tier-button', 'Subscribe monthly');
+        button.type = 'button';
+        button.addEventListener('click', () => startCheckout(button, { kind: 'subscription', tierKey }));
+        card.append(button);
+      }
+      offer.append(card, perkPanel);
+      tiers.append(offer);
+    }
+
+    const memberNote = $('membershipNote');
+    if (data.membership) {
+      memberNote.textContent = `Signed in as ${data.player.displayName}. Current tier: ${data.membership.tierName} (${data.membership.status.replace(/_/g, ' ')}).`;
+      $('manageSubscription').hidden = !data.membership.canManage;
+    } else if (!data.player || !data.player.signedIn) {
+      memberNote.replaceChildren(document.createTextNode('Monthly memberships require a Steam account linked to an MHL signup. '));
+      const login = element('a', '', 'Sign in with Steam');
+      login.href = '/auth/steam?return=%2Fmhl-pro';
+      memberNote.append(login);
+      $('manageSubscription').hidden = true;
+    } else if (!data.player.linkedSignup) {
+      memberNote.replaceChildren(document.createTextNode('Your Steam account is not linked to an MHL signup. '));
+      const signup = element('a', '', 'Create or link a signup');
+      signup.href = '/sign-up';
+      memberNote.append(signup);
+      $('manageSubscription').hidden = true;
+    } else {
+      memberNote.textContent = `Signed in as ${data.player.displayName}.`;
+      $('manageSubscription').hidden = true;
+    }
+  };
+  const startPortal = async button => {
+    if (busy) return;
+    busy = true;
+    button.disabled = true;
+    showStatus('Opening subscription management…');
+    try {
+      const result = await request('/api/mhl-pro/portal', {});
+      if (typeof result.url !== 'string' || !result.url) throw new Error('Stripe did not return a management link.');
+      location.assign(result.url);
+    } catch (error) {
+      showStatus(error.message || 'Subscription management could not be opened.', 'error');
+      busy = false;
+      button.disabled = false;
+    }
+  };
+  $('manageSubscription').addEventListener('click', event => startPortal(event.currentTarget));
+  fetch('/api/mhl-pro', { cache: 'no-store' })
+    .then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'MHL Pro could not be loaded.');
+      render(data);
+    })
+    .catch(error => showStatus(error.message || 'MHL Pro could not be loaded. Please refresh the page.', 'error'));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Schedule | MHL</title>
+<meta name="description" content="Manage the date and time of your team's upcoming Season 2 matches.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.schedule-list{display:grid;gap:16px}
+.schedule-match{padding:20px;border:1px solid var(--line);border-top:2px solid var(--rule);border-radius:8px;background:linear-gradient(145deg,rgba(16,33,51,.88),rgba(8,19,32,.88))}
+.schedule-match h2{font:800 clamp(19px,2.4vw,27px)/1.2 var(--disp);letter-spacing:-.02em}
+.schedule-match-round{margin-top:5px;color:var(--muted);font-size:13px}
+.schedule-picker{display:grid;gap:14px;margin-top:18px}
+.schedule-current{color:var(--muted);font-size:13px}
+.schedule-current strong{margin-left:5px;color:var(--ink);font-weight:600}
+.schedule-window-label{color:var(--gold);font-size:12px}
+.schedule-picker-layout{display:grid;grid-template-columns:minmax(280px,420px) minmax(240px,1fr);gap:20px;align-items:start}
+.schedule-calendar{padding:14px;border:1px solid var(--line);border-top:2px solid var(--rule);background:rgba(5,15,26,.72)}
+.schedule-calendar-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;margin-bottom:12px;text-align:center}
+.schedule-calendar-head strong{font:600 16px var(--disp);color:var(--ink)}
+.schedule-calendar-nav{width:38px;height:38px;border:1px solid var(--line);background:var(--paper);color:var(--gold);font-size:22px;line-height:1}
+.schedule-calendar-nav:hover:not(:disabled){border-color:var(--gold);background:var(--hover)}
+.schedule-calendar-nav:disabled{opacity:.3;cursor:default}
+.schedule-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.schedule-calendar-weekday{padding:4px 0;color:var(--muted);font-size:10px;font-weight:600;text-align:center;text-transform:uppercase}
+.schedule-calendar-day{min-width:0;aspect-ratio:1;border:1px solid transparent;background:transparent;color:var(--ink);font:500 13px var(--body)}
+.schedule-calendar-day.available{border-color:var(--line);background:var(--paper)}
+.schedule-calendar-day.available:hover{border-color:var(--gold);color:var(--gold)}
+.schedule-calendar-day[aria-pressed=true]{border-color:var(--gold);background:var(--gold);color:var(--on-gold);font-weight:700}
+.schedule-calendar-day:disabled{opacity:.2;cursor:default}
+.schedule-calendar-day.empty{visibility:hidden}
+.schedule-time-panel{min-width:0}
+.schedule-time-panel h3{margin:0 0 4px;color:var(--gold);font:600 16px var(--disp)}
+.schedule-time-hint,.schedule-picker-message{color:var(--muted);font-size:12px;line-height:1.5}
+.schedule-time-slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:7px;margin-top:10px}
+.schedule-time-slot{min-height:38px;padding:5px 8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:500 12px var(--body)}
+.schedule-time-slot:hover{border-color:var(--gold);color:var(--gold)}
+.schedule-time-slot[aria-pressed=true]{border-color:var(--gold);background:var(--gold);color:var(--on-gold);font-weight:700}
+.schedule-picker-message{padding:9px 11px;border-left:2px solid var(--rule);background:var(--paper)}
+.schedule-picker-message[hidden]{display:none}
+.schedule-picker-form{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.schedule-picker-form .btn[disabled]{opacity:.45;cursor:default}
+.schedule-match-feedback{margin-top:10px;color:var(--gold);font-size:13px}
+.schedule-match-feedback[hidden]{display:none}
+@media(max-width:760px){.schedule-picker-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.schedule-match{padding:14px}.schedule-calendar{padding:10px}.schedule-calendar-grid{gap:2px}.schedule-calendar-day{font-size:12px}.schedule-picker-form .btn{width:100%}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+  <div class="ph">
+    <h1>Team Schedule</h1>
+    <p>Set the date and time for your team's unfinished Season 2 matches.</p>
+  </div>
+  <div id="scheduleList" class="schedule-list" aria-live="polite">
+    <div class="sk"></div>
+  </div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/site.js"></script>
+<script>
+(() => {
+  const host = document.getElementById('scheduleList');
+  const esc = MHL.esc;
+  const quarterHour = 15 * 60 * 1000;
+  const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
+  const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+  const dateKey = date => [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+  const dateFromKey = key => {
+    const [year, month, day] = key.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  };
+  const monthIndex = date => date.getFullYear() * 12 + date.getMonth();
+  const slotsForDay = (state, key) => {
+    if (!state.validWindow) return [];
+    const day = dateFromKey(key);
+    const dayStart = day.getTime();
+    const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+    const first = Math.ceil(Math.max(state.startTime, dayStart) / quarterHour) * quarterHour;
+    const last = Math.min(state.endTime, nextDay - 1);
+    const slots = [];
+    for (let time = first; time <= last; time += quarterHour) slots.push(time);
+    return slots;
+  };
+  const formatDateTime = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? 'Not scheduled' : dateTimeFormat.format(date);
+  };
+  const calendarButton = (text, className) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = text;
+    return button;
+  };
+  const renderPicker = (article, state) => {
+    const picker = article.querySelector('.schedule-picker');
+    picker.querySelector('[data-current-schedule]').textContent = formatDateTime(state.currentDate);
+    picker.querySelector('[data-window-label]').textContent = state.validWindow
+      ? `${dateTimeFormat.format(new Date(state.startTime))} – ${dateTimeFormat.format(new Date(state.endTime))} (your local time)`
+      : 'No valid scheduling window is set for this round.';
+    const message = picker.querySelector('[data-picker-message]');
+    message.hidden = state.validWindow;
+    message.textContent = state.validWindow
+      ? ''
+      : 'Ask an admin to set a start and end time for this round before scheduling.';
+    const monthLabel = picker.querySelector('[data-calendar-month]');
+    const previous = picker.querySelector('[data-month-move="-1"]');
+    const next = picker.querySelector('[data-month-move="1"]');
+    const grid = picker.querySelector('[data-calendar-grid]');
+    grid.replaceChildren();
+    for (const label of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
+      const weekday = document.createElement('span');
+      weekday.className = 'schedule-calendar-weekday';
+      weekday.textContent = label;
+      grid.append(weekday);
+    }
+    if (state.validWindow) {
+      const month = new Date(state.month.getFullYear(), state.month.getMonth(), 1);
+      monthLabel.textContent = monthFormat.format(month);
+      const monthNumber = monthIndex(month);
+      previous.disabled = monthNumber <= monthIndex(new Date(state.firstSlot));
+      next.disabled = monthNumber >= monthIndex(new Date(state.lastSlot));
+      const firstWeekday = month.getDay();
+      const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      for (let cell = 0; cell < 42; cell++) {
+        const dayNumber = cell - firstWeekday + 1;
+        if (dayNumber < 1 || dayNumber > daysInMonth) {
+          const blank = document.createElement('span');
+          blank.className = 'schedule-calendar-day empty';
+          blank.setAttribute('aria-hidden', 'true');
+          grid.append(blank);
+          continue;
+        }
+        const date = new Date(month.getFullYear(), month.getMonth(), dayNumber);
+        const key = dateKey(date);
+        const available = slotsForDay(state, key).length > 0;
+        const button = calendarButton(String(dayNumber), 'schedule-calendar-day');
+        button.classList.toggle('available', available);
+        button.disabled = !available;
+        button.dataset.calendarDate = key;
+        button.setAttribute('aria-label', dateTimeFormat.format(date));
+        button.setAttribute('aria-pressed', String(key === state.selectedDate));
+        grid.append(button);
+      }
+    } else {
+      monthLabel.textContent = 'Scheduling unavailable';
+      previous.disabled = true;
+      next.disabled = true;
+    }
+    const selectedDate = picker.querySelector('[data-selected-date]');
+    const timeSlots = picker.querySelector('[data-time-slots]');
+    timeSlots.replaceChildren();
+    const slots = state.selectedDate ? slotsForDay(state, state.selectedDate) : [];
+    selectedDate.textContent = state.selectedDate
+      ? dateTimeFormat.format(dateFromKey(state.selectedDate))
+      : 'Choose an available date.';
+    if (slots.length) {
+      for (const time of slots) {
+        const button = calendarButton(timeFormat.format(new Date(time)), 'schedule-time-slot');
+        button.dataset.slotTime = String(time);
+        button.setAttribute('aria-pressed', String(time === state.selectedSlot));
+        timeSlots.append(button);
+      }
+    } else {
+      const hint = document.createElement('p');
+      hint.className = 'schedule-time-hint';
+      hint.textContent = state.validWindow
+        ? 'Select an available date to see its 15-minute time slots.'
+        : 'No time slots are available.';
+      timeSlots.append(hint);
+    }
+    picker.querySelector('[name="date"]').value = state.selectedSlot
+      ? new Date(state.selectedSlot).toISOString()
+      : '';
+    picker.querySelector('[type="submit"]').disabled = !state.selectedSlot;
+  };
+  const makePickerState = match => {
+    const startTime = Date.parse(match.scheduleWindowStart || '');
+    const endTime = Date.parse(match.scheduleWindowEnd || '');
+    const validWindow = Number.isFinite(startTime) && Number.isFinite(endTime) && startTime < endTime;
+    const firstSlot = validWindow ? Math.ceil(startTime / quarterHour) * quarterHour : 0;
+    const lastSlot = validWindow ? Math.floor(endTime / quarterHour) * quarterHour : -1;
+    const hasSlots = firstSlot <= lastSlot;
+    const savedTime = Date.parse(match.date || '');
+    const savedDateInWindow = Number.isFinite(savedTime) && hasSlots
+      && savedTime >= firstSlot && savedTime <= lastSlot;
+    const selectedDate = hasSlots
+      ? dateKey(new Date(savedDateInWindow ? savedTime : firstSlot))
+      : '';
+    const selectedSlot = savedDateInWindow && savedTime % quarterHour === 0 ? savedTime : 0;
+    return {
+      validWindow: validWindow && hasSlots,
+      startTime,
+      endTime,
+      firstSlot,
+      lastSlot,
+      selectedDate,
+      selectedSlot,
+      month: hasSlots ? new Date(new Date(selectedDate + 'T12:00:00').getFullYear(),
+        new Date(selectedDate + 'T12:00:00').getMonth(), 1) : new Date(),
+      currentDate: match.date,
+    };
+  };
+  const loadSchedule = async () => {
+    const response = await fetch('/api/captain/schedule', { cache: 'no-store' });
+    const result = await response.json();
+    if (response.status === 401) {
+      host.innerHTML = MHL.empty('Sign-in required', 'Sign in with the Steam account assigned as captain to manage your team schedule.');
+      return;
+    }
+    if (response.status === 403) {
+      host.innerHTML = MHL.empty('Captain access required', 'This schedule is only available to signed-in Season 2 team captains.');
+      return;
+    }
+    if (!response.ok) throw new Error(result.error || 'Could not load your team schedule.');
+    if (!result.matches.length) {
+      host.innerHTML = MHL.empty('No matches to schedule', 'Your team has no unfinished Season 2 matches that can be rescheduled.');
+      return;
+    }
+    const states = new Map();
+    host.innerHTML = result.matches.map(match => `
+      <article class="schedule-match" data-match-id="${esc(match.id)}">
+        <h2>${esc(match.teamA)} vs ${esc(match.teamB)}</h2>
+        <p class="schedule-match-round">${esc(match.round)}</p>
+        <div class="schedule-picker">
+          <p class="schedule-current">Current schedule:<strong data-current-schedule></strong></p>
+          <p class="schedule-window-label" data-window-label></p>
+          <p class="schedule-picker-message" data-picker-message role="status"></p>
+          <div class="schedule-picker-layout">
+            <section class="schedule-calendar" aria-label="Choose a match date">
+              <div class="schedule-calendar-head">
+                <button class="schedule-calendar-nav" type="button" data-month-move="-1" aria-label="Previous month">‹</button>
+                <strong data-calendar-month></strong>
+                <button class="schedule-calendar-nav" type="button" data-month-move="1" aria-label="Next month">›</button>
+              </div>
+              <div class="schedule-calendar-grid" data-calendar-grid role="grid"></div>
+            </section>
+            <section class="schedule-time-panel" aria-label="Available match start times">
+              <h3>Available start times</h3>
+              <p class="schedule-time-hint" data-selected-date></p>
+              <div class="schedule-time-slots" data-time-slots></div>
+            </section>
+          </div>
+          <form class="schedule-picker-form" data-match-id="${esc(match.id)}">
+            <input type="hidden" name="date">
+            <small class="schedule-time-hint">Dates and times are shown in your local time zone. Other viewers will see them converted to theirs.</small>
+            <button class="btn" type="submit" disabled>Save date and time</button>
+          </form>
+        </div>
+        <p class="schedule-match-feedback" role="status" aria-live="polite" hidden></p>
+      </article>`).join('');
+    for (const match of result.matches) {
+      const article = host.querySelector(`[data-match-id="${CSS.escape(match.id)}"]`);
+      const state = makePickerState(match);
+      states.set(match.id, state);
+      renderPicker(article, state);
+    }
+    host.schedulePickerStates = states;
+  };
+  host.addEventListener('click', event => {
+    const article = event.target.closest('.schedule-match');
+    if (!article) return;
+    const state = host.schedulePickerStates.get(article.dataset.matchId);
+    if (!state) return;
+    const monthMove = event.target.closest('[data-month-move]');
+    if (monthMove && !monthMove.disabled) {
+      state.month = new Date(state.month.getFullYear(),
+        state.month.getMonth() + Number(monthMove.dataset.monthMove), 1);
+      renderPicker(article, state);
+      return;
+    }
+    const day = event.target.closest('[data-calendar-date]');
+    if (day && !day.disabled) {
+      state.selectedDate = day.dataset.calendarDate;
+      state.selectedSlot = 0;
+      renderPicker(article, state);
+      return;
+    }
+    const slot = event.target.closest('[data-slot-time]');
+    if (slot) {
+      state.selectedSlot = Number(slot.dataset.slotTime);
+      renderPicker(article, state);
+    }
+  });
+  host.addEventListener('submit', async event => {
+    const form = event.target.closest('form.schedule-picker-form[data-match-id]');
+    if (!form) return;
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    const feedback = form.parentElement.querySelector('.schedule-match-feedback');
+    const article = form.closest('.schedule-match');
+    const state = host.schedulePickerStates.get(article.dataset.matchId);
+    if (!state || !state.selectedSlot) return;
+    button.disabled = true;
+    feedback.hidden = false;
+    feedback.textContent = 'Saving schedule...';
+    try {
+      const response = await fetch('/api/captain/schedule', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          matchId: form.dataset.matchId,
+          date: form.elements.date.value,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save this match time.');
+      state.currentDate = result.date;
+      renderPicker(article, state);
+      feedback.textContent = 'Date and time saved.';
+    } catch (error) {
+      feedback.textContent = error.message || 'Could not save this match time.';
+    } finally {
+      renderPicker(article, state);
+    }
+  });
+  loadSchedule().catch(error => {
+    host.innerHTML = MHL.empty('Could not load your team schedule', error.message || 'Please reload and try again.');
+  });
+})();
+</script>
+</body>
+</html>

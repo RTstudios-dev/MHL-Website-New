@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Signing in | MHL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header class="mtop" id="mtop"></header>
+<main class="main">
+  <h1>Signing in with Steam</h1>
+  <p id="status" role="status" aria-live="polite">Verifying the sign-in from Puck…</p>
+</main>
+<script src="/site.js"></script>
+<script>try { MHL.load(); } catch (error) { console.error(error); }</script>
+<script>
+(() => {
+  const status = document.getElementById('status');
+  const code = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  if (!/^[a-f0-9]{64}$/.test(code)) {
+    status.textContent = 'This sign-in link is invalid. Reopen the page from Puck.';
+    return;
+  }
+  fetch('/api/player/game-login/consume', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    credentials: 'same-origin',
+    body: JSON.stringify({ code }),
+  }).then(async response => {
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Steam sign-in could not be completed.');
+    if (!['/', '/player-login', '/player-banner'].includes(result.returnPath))
+      throw new Error('The sign-in destination is invalid.');
+    location.replace(window.MHLSandboxUrl ? window.MHLSandboxUrl(result.returnPath) : result.returnPath);
+  }).catch(error => {
+    status.textContent = error.message || 'Steam sign-in could not be completed. Reopen the page from Puck.';
+  });
+})();
+</script>
+</body>
+</html>

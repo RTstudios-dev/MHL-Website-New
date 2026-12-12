@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standings | MHL</title>
+<meta name="description" content="The MHL table, updated automatically from every series result.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Standings | MHL">
+<meta property="og:description" content="The MHL table, updated automatically from every series result.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+<div class="ph">
+  <h1>Standings</h1>
+  <p>Teams are ordered by playoff finish once results exist; regular-season order breaks ties and places teams without a playoff result. Records, points, and form remain regular-season only.</p>
+</div>
+<div id="seasons" class="seg" role="group" aria-label="Standings season"></div>
+<div id="table"><div class="sk"></div></div>
+<p class="note">A series won 2-0 gives the winner 3 points. A series won 2-1 gives the winner 2 points and the loser 1 point. Equal points are split by games won, then head-to-head games, then series won, then goal difference, then goals scored.</p>
+<p class="note">Playoff finishes are Champions, Finalist, Semi-finalist, Quarter-finalist, or the team's current stage. Playoff series are excluded from regular-season statistics and form. SP series played, SW series won, SL series lost, GP games played, GW games won, GL games lost, GF goals for, GA goals against, GD goal difference, Last 5 the five most recent regular-season series (W won, L lost).</p>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  let D;
+  try { D = await MHL.load(); } catch { return MHL.fail($('table'), 'the standings'); }
+  const activeSeason = MHL.seasonFor(D);
+  let season = MHL.seasonFor(D, new URLSearchParams(location.search).get('season'));
+  const gd = r => { const d = r.gf - r.ga; return d > 0 ? '+' + d : String(d); };
+  const render = () => {
+    const isSeason2 = season === 'season2';
+    const view = isSeason2 ? D.season2View : D;
+    const rows = view.table.sorted;
+    document.body.classList.toggle('season2-theme', isSeason2);
+    $('seasons').innerHTML = [
+      ['season1', 'Season 1 Standings'],
+      ['season2', 'Season 2 Standings'],
+    ].map(([value, label]) => `<button type="button" data-season="${value}" aria-pressed="${value === season}">${label}</button>`).join('');
+    if (!rows.length) {
+      $('table').innerHTML = MHL.empty(`No ${isSeason2 ? 'Season 2 ' : ''}teams yet`, 'Standings appear here once teams are added.');
+      return;
+    }
+    const done = view.matches.filter(match => !MHL.isPlayoffMatch(view, match) && MHL.played(match, view)).sort(MHL.byDate).reverse();
+    const form = id => done.filter(match => match.a === id || match.b === id).slice(0, 5).map(match => {
+      const st = MHL.state(match, MHL.bestOf(view, match)), won = (match.a === id) === (st.wa > st.wb);
+      return `<span class="fm ${won ? 'w' : 'l'}" title="${won ? 'Won' : 'Lost'} ${Math.max(st.wa, st.wb)}-${Math.min(st.wa, st.wb)}">${won ? 'W' : 'L'}</span>`;
+    }).join('') || '<span class="fm-none">-</span>';
+    $('table').innerHTML = `<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th class="pos" scope="col">#</th><th class="l" scope="col">Team</th><th scope="col">Playoff</th>
+        <th scope="col" title="Series played">SP</th><th scope="col" title="Series won">SW</th><th scope="col" title="Series lost">SL</th>
+        <th scope="col" title="Games played">GP</th><th scope="col" title="Games won">GW</th><th scope="col" title="Games lost">GL</th>
+        <th scope="col" title="Goals for">GF</th><th scope="col" title="Goals against">GA</th><th scope="col" title="Goal difference">GD</th>
+        <th class="l" scope="col">Last 5</th><th scope="col">PTS</th></tr></thead>
+      <tbody>${rows.map(row => `<tr><td class="pos" data-label="#">${row.place}</td><td class="l" data-label="Team"><span class="team">${MHL.badge(row.t)}${MHL.teamLink(row.t, undefined, season)}</span></td><td data-label="Playoff">${MHL.esc(MHL.playoffFinish(view, row.t.id) || '—')}</td>
+        <td data-label="SP">${row.sp}</td><td data-label="SW">${row.sw}</td><td data-label="SL">${row.sl}</td><td data-label="GP">${row.mp}</td><td data-label="GW">${row.mw}</td><td data-label="GL">${row.ml}</td>
+        <td data-label="GF">${row.gf}</td><td data-label="GA">${row.ga}</td><td data-label="GD">${gd(row)}</td><td class="l" data-label="Last 5"><span class="form">${form(row.t.id)}</span></td><td class="pts" data-label="PTS">${row.pts}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+  };
+  $('seasons').addEventListener('click', event => {
+    const button = event.target.closest('button[data-season]');
+    if (!button) return;
+    season = button.dataset.season;
+    const url = new URL(location.href);
+    if (season === activeSeason) url.searchParams.delete('season');
+    else url.searchParams.set('season', season);
+    history.replaceState(null, '', url.pathname + url.search);
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

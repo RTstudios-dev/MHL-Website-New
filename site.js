@@ -1,0 +1,669 @@
+// shared by the public pages: menu, loading data, render helpers
+(function (root) {
+  const M = root.MHL = root.MHL || {};
+  const esc = M.esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  M.playerPoints = (stats = {}, position = '', requirements = {}) => {
+    const requirement = (key, fallback) => {
+      const value = Number(requirements[key]);
+      return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+    };
+    const count = key => Number(stats[key]) || 0;
+    const primary = position === 'Goalie'
+      ? Math.floor(count('saves') / requirement('saves', 2))
+      : Math.floor(count('goals') / requirement('goals', 1));
+    return primary + Math.floor(count('assists') / requirement('assists', 1));
+  };
+  M.playerStatCategories = (stats = {}, points = 0, values = {}) => {
+    const count = key => Number(stats[key]) || 0;
+    const games = count('gamesPlayed');
+    const goals = count('goals');
+    const assists = count('assists');
+    const saves = count('saves');
+    const perGame = value => games ? (value / games).toFixed(2) : '0.00';
+    const savePercentageGames = count('savePercentageGames');
+    const averageSavePercentage = savePercentageGames
+      ? `${(count('savePercentageTotalBasisPoints') / savePercentageGames / 100).toFixed(1)}%`
+      : '—';
+    const categories = [
+      {
+        title: 'Universal',
+        items: [
+          ['Points', points],
+          ['Games played', games],
+          ['Wins', count('wins')],
+          ['Losses', count('losses')],
+          ['Assists', assists],
+          ['Assists per game', perGame(assists)],
+          ['Time on ice', count('timeOnIce').toFixed(2)],
+          ['Distance skated', count('distanceSkated').toFixed(2)],
+        ],
+      },
+      {
+        title: 'Skater',
+        items: [
+          ['Goals', goals],
+          ['Volley goals', count('volleyGoals')],
+          ['Game-winning goals', count('gameWinningGoals')],
+          ['Goals against', count('goalsAgainst')],
+          ['Blocked shots', count('blockedShots')],
+          ['Hits', count('hits')],
+          ['Takeaways', count('takeaways')],
+          ['Giveaways', count('giveaways')],
+          ['Faceoffs won', count('faceoffs')],
+          ['Passes', count('passes')],
+          ['Shots', count('shots')],
+          ['Goal %', `${(count('shots') ? goals / count('shots') * 100 : 0).toFixed(1)}%`],
+          ['Skater games', count('skaterGames')],
+          ['Goals per game', perGame(goals)],
+          ['Games scored in', count('gamesScoredIn')],
+          ['3+ goal games', count('gamesWith3Goals')],
+          ['5+ goal games', count('gamesWith5Goals')],
+          ['10+ goal games', count('gamesWith10Goals')],
+          ['100% goal % games', count('gamesWith100PercentGoalPercentage')],
+          ...(values.skaterValue ? [['Value', values.skaterValue]] : []),
+        ],
+      },
+      {
+        title: 'Goalie',
+        items: [
+          ['Saves', saves],
+          ['Stick saves', count('stickSaves')],
+          ['Body saves', count('bodySaves')],
+          ['Goalie games', count('goalieGames')],
+          ['Saves per game', perGame(saves)],
+          ['Average save % per game', averageSavePercentage],
+          ['100% save % games', count('gamesWith100PercentSavePercentage')],
+          ['10+ save games', count('gamesWith10Saves')],
+          ['20+ save games', count('gamesWith20Saves')],
+          ['30+ save games', count('gamesWith30Saves')],
+          ...(values.goalieValue ? [['Value', values.goalieValue]] : []),
+        ],
+      },
+    ];
+    return `<div class="player-profile-stat-categories">${categories.map(category => `
+      <section class="player-profile-stat-category">
+        <h3>${esc(category.title)}</h3>
+        <div class="player-profile-stat-grid">${category.items.map(([label, value]) => `
+          <div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('')}
+        </div>
+      </section>`).join('')}
+    </div>`;
+  };
+
+  const NAV = [
+    ['/', 'Home'], ['/league', 'League'], ['/players', 'Player Stats'], ['/news', 'News'], ['/rules', 'Rules'],
+    ['/season-2-players', 'Season 2 Players'],
+  ];
+  const here = location.pathname.replace(/\/+$/, '') || '/';
+  const sandboxUrl = value => root.MHLSandboxUrl ? root.MHLSandboxUrl(value) : value;
+  const current = here.startsWith('/team/') || ['/matches', '/standings', '/teams'].includes(here) ? '/league' : here;
+  const draftBoard = '/season-2-players';
+  const cur = href => href === current ? ' aria-current="page"' : '';
+  const MHL_TIER_LABELS = Object.freeze({
+    pro: 'MHL Pro',
+    deluxe: 'MHL Deluxe',
+    elite: 'MHL Elite',
+  });
+  let checkingDraftTurn = false;
+  let notificationsEnabled = false;
+  let notificationAnimationTimer = 0;
+  let playerAccountRoot;
+  let playerAccountMenu;
+
+  const wordmark = '<span class="wm">M<i>H</i>L</span>';
+  let steamLoginButton;
+  const closePlayerAccountMenu = () => {
+    if (!playerAccountMenu || !steamLoginButton) return;
+    playerAccountMenu.hidden = true;
+    steamLoginButton.setAttribute('aria-expanded', 'false');
+  };
+  const showSteamProfileButton = signup => {
+    const name = signup && (signup.discord || signup.name) || 'Steam profile';
+    steamLoginButton.classList.add('is-profile');
+    steamLoginButton.setAttribute('aria-haspopup', 'true');
+    steamLoginButton.setAttribute('aria-label', `Open ${name} player menu`);
+    steamLoginButton.title = `Open ${name} player menu`;
+    steamLoginButton.innerHTML = signup && signup.photo
+      ? `<img src="${esc(signup.photo)}" alt="">`
+      : `<span>${esc(name.trim().charAt(0).toUpperCase() || 'S')}</span>`;
+  };
+  M.refreshPlayerTier = async function () {
+    const badge = document.getElementById('playerTierBadge');
+    const response = await fetch('/api/mhl-pro', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not load your MHL tier.');
+    const result = await response.json();
+    const tierLabel = result.player && MHL_TIER_LABELS[result.player.tierKey];
+    if (!tierLabel) {
+      badge.hidden = true;
+      badge.textContent = '';
+      badge.removeAttribute('title');
+      badge.removeAttribute('aria-label');
+      return;
+    }
+    badge.textContent = tierLabel;
+    badge.title = tierLabel;
+    badge.setAttribute('aria-label', `Player tier: ${tierLabel}`);
+    badge.hidden = false;
+  };
+  const addCaptainScheduleLink = async () => {
+    const response = await fetch('/api/draft', { cache: 'no-store' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not check team captain status.');
+    if (!result.captainTeamId) return;
+    const nav = document.querySelector('.top-nav');
+    for (const [href, text] of [['/transfers', 'Captain Panel']]) {
+      if (nav.querySelector(`a[href="${href}"]`)) continue;
+      const link = document.createElement('a');
+      link.href = href;
+      link.textContent = text;
+      if (current === href) link.setAttribute('aria-current', 'page');
+      nav.append(link);
+    }
+  };
+  const stopNotificationAnimation = () => {
+    window.clearTimeout(notificationAnimationTimer);
+    notificationAnimationTimer = 0;
+    const toggle = document.getElementById('notificationToggle');
+    if (toggle) toggle.classList.remove('animation-enabled');
+  };
+  const scheduleNotificationAnimation = () => {
+    const toggle = document.getElementById('notificationToggle');
+    const menu = document.getElementById('notificationMenu');
+    if (!toggle || !menu || !menu.hidden || !toggle.classList.contains('has-unread')
+        || toggle.classList.contains('animation-enabled') || notificationAnimationTimer) return;
+    notificationAnimationTimer = window.setTimeout(() => {
+      notificationAnimationTimer = 0;
+      if (menu.hidden && toggle.classList.contains('has-unread'))
+        toggle.classList.add('animation-enabled');
+    }, 10000);
+  };
+  M.refreshPlayerButton = async function () {
+    const identity = document.getElementById('playerIdentity');
+    const tierBadge = document.getElementById('playerTierBadge');
+    identity.hidden = true;
+    tierBadge.hidden = true;
+    tierBadge.textContent = '';
+    const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+    if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
+    const session = await sessionResponse.json();
+    if (!session.authenticated) {
+      notificationsEnabled = false;
+      stopNotificationAnimation();
+      closePlayerAccountMenu();
+      steamLoginButton.classList.remove('is-profile');
+      steamLoginButton.removeAttribute('aria-haspopup');
+      steamLoginButton.innerHTML = '<span class="steam-login-label">Sign in</span><img class="header-service-logo" src="/steam-logo.png" alt="">';
+      steamLoginButton.setAttribute('aria-label', 'Sign in with Steam');
+      steamLoginButton.title = 'Sign in with Steam';
+      document.getElementById('playerNotifications').hidden = true;
+      return;
+    }
+    showSteamProfileButton(null);
+    const signupResponse = await fetch('/api/player/signup', { cache: 'no-store' });
+    if (signupResponse.status === 404) {
+      notificationsEnabled = false;
+      stopNotificationAnimation();
+      document.getElementById('playerNotifications').hidden = true;
+      return;
+    }
+    if (!signupResponse.ok) throw new Error('Could not load your player profile.');
+    const result = await signupResponse.json();
+    identity.hidden = false;
+    showSteamProfileButton(result.signup);
+    document.querySelector('.top-signup').hidden = true;
+    M.refreshPlayerTier().catch(error => console.error('Could not update the MHL tier badge:', error));
+    notificationsEnabled = true;
+    M.refreshNotifications().catch(error => console.error('Could not load player notifications:', error));
+    addCaptainScheduleLink().catch(error => console.error('Could not check team captain status:', error));
+  };
+  M.refreshMhlProPanelLink = async function () {
+    const response = await fetch('/api/mhl-pro/panel', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Could not check MHL Pro Panel access.');
+    const data = await response.json();
+    const nav = document.querySelector('.top-nav');
+    let link = nav.querySelector('a[href="/mhl-pro-panel"]');
+    if (!data.canAccess) {
+      if (link) link.remove();
+      return;
+    }
+    if (!link) {
+      link = document.createElement('a');
+      link.href = '/mhl-pro-panel';
+      link.textContent = 'MHL Pro Panel';
+      nav.append(link);
+    }
+    if (current === '/mhl-pro-panel') link.setAttribute('aria-current', 'page');
+  };
+  M.refreshNotifications = async function () {
+    if (!notificationsEnabled) return;
+    const root = document.getElementById('playerNotifications');
+    const toggle = document.getElementById('notificationToggle');
+    const menu = document.getElementById('notificationMenu');
+    const list = document.getElementById('notificationList');
+    const count = document.getElementById('notificationCount');
+    const markAll = document.getElementById('markAllNotificationsRead');
+    const response = await fetch('/api/player/notifications', { cache: 'no-store' });
+    const result = await response.json();
+    if (response.status === 401 || response.status === 404) {
+      notificationsEnabled = false;
+      stopNotificationAnimation();
+      root.hidden = true;
+      menu.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (!response.ok) throw new Error(result.error || 'Could not load player notifications.');
+    root.hidden = false;
+    const unreadCount = Number(result.unreadCount) || 0;
+    count.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+    count.hidden = unreadCount === 0;
+    toggle.classList.toggle('has-unread', unreadCount > 0);
+    if (unreadCount && menu.hidden) scheduleNotificationAnimation();
+    else stopNotificationAnimation();
+    toggle.setAttribute('aria-label', unreadCount
+      ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+      : 'Notifications');
+    markAll.hidden = unreadCount === 0;
+    list.replaceChildren();
+    const categories = {
+      badges: 'Badge',
+      pose: 'Pose',
+      helmet: 'Helmet',
+      torso: 'Torso',
+      stick: 'Stick',
+      border: 'Border',
+    };
+    const notifications = Array.isArray(result.notifications)
+      ? result.notifications.filter(notification => !notification.read)
+      : [];
+    if (!notifications.length) {
+      const empty = document.createElement('li');
+      empty.className = 'notification-empty';
+      empty.textContent = 'No unread notifications.';
+      list.append(empty);
+      return;
+    }
+    notifications.slice().reverse().forEach(notification => {
+      const item = document.createElement('li');
+      item.className = `notification-item${notification.read ? '' : ' unread'}`;
+      const link = document.createElement('a');
+      if (notification.category === 'transfers') {
+        link.href = '/transfers';
+        link.textContent = notification.title;
+      } else {
+        const query = new URLSearchParams();
+        if (notification.category === 'pose') {
+          query.set('focus', 'pose');
+          query.set('pose', notification.componentId);
+        } else {
+          query.set('category', notification.category);
+          query.set('item', notification.componentId);
+          if (notification.poseId) query.set('pose', notification.poseId);
+        }
+        link.href = `/player-banner?${query.toString()}`;
+        link.textContent = notification.campaignId || notification.kind === 'badge-stage'
+          ? notification.title
+          : `${categories[notification.category] || 'Component'} unlocked: ${notification.title}`;
+      }
+      if (!notification.read) {
+        const indicator = document.createElement('span');
+        indicator.className = 'notification-unread-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
+        link.prepend(indicator);
+      }
+      const time = document.createElement('time');
+      time.className = 'notification-time';
+      if (notification.createdAt) {
+        time.dateTime = notification.createdAt;
+        const date = new Date(notification.createdAt);
+        time.textContent = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
+      }
+      link.append(time);
+      link.addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const destination = link.href;
+        const markRead = fetch('/api/player/notifications/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: notification.id }),
+        }).then(async readResponse => {
+          const readResult = await readResponse.json();
+          if (!readResponse.ok) throw new Error(readResult.error || 'Could not mark notification as read.');
+        });
+        menu.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+        stopNotificationAnimation();
+        markRead.then(() => location.assign(sandboxUrl(destination))).catch(error => {
+          console.error('Could not mark the player notification as read:', error);
+          location.assign(sandboxUrl(destination));
+        });
+      });
+      item.append(link);
+      if (notification.description) {
+        const description = document.createElement('p');
+        description.className = 'notification-description';
+        description.textContent = notification.description;
+        item.append(description);
+      }
+      list.append(item);
+    });
+  };
+  M.checkDraftTurn = async function () {
+    if (current === draftBoard || current === '/schedule' || document.hidden || checkingDraftTurn) return;
+    checkingDraftTurn = true;
+    try {
+      const response = await fetch('/api/draft', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not check the draft turn.');
+      if (result.active && result.captainTeamId && result.currentTeamId === result.captainTeamId) {
+        location.replace(sandboxUrl(draftBoard));
+      }
+    } finally {
+      checkingDraftTurn = false;
+    }
+  };
+  function shell() {
+    const header = document.getElementById('mtop');
+    header.innerHTML = `
+      <a class="top-brand" href="/" aria-label="MHL home">
+        <span class="top-brand-mark">
+          <img class="top-brand-logo" src="/logo.webp" alt="MHL"
+            onload="this.hidden=false;this.nextElementSibling.hidden=true"
+            onerror="this.hidden=true;this.nextElementSibling.hidden=false">
+          ${wordmark}
+        </span>
+        <span class="top-brand-title"><span>Miniature</span><span>Hockey League</span></span>
+      </a>
+      <nav class="top-nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${cur(h)}>${t}</a>`).join('')}</nav>
+      <div class="top-actions"><a class="btn top-signup" href="/sign-up">S2 Sign Up</a><span id="discordSlot"></span>
+        <span class="player-identity" id="playerIdentity" hidden>
+          <span class="player-tier-badge" id="playerTierBadge" hidden></span>
+        </span>
+      </div>`;
+    const notificationRoot = document.createElement('div');
+    notificationRoot.className = 'player-notifications';
+    notificationRoot.id = 'playerNotifications';
+    notificationRoot.hidden = true;
+    notificationRoot.innerHTML = `
+        <button class="notification-toggle" id="notificationToggle" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notificationMenu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+          <span class="notification-count" id="notificationCount" hidden></span>
+        </button>
+        <section class="notification-menu" id="notificationMenu" aria-label="Player notifications" hidden>
+          <div class="notification-menu-heading">
+            <strong>Notifications</strong>
+            <button type="button" id="markAllNotificationsRead" hidden>Mark all read</button>
+          </div>
+          <ul class="notification-list" id="notificationList"></ul>
+        </section>`;
+    header.insertAdjacentElement('afterend', notificationRoot);
+    const positionNotifications = () => {
+      notificationRoot.style.top = `${Math.ceil(header.getBoundingClientRect().bottom + 8)}px`;
+    };
+    positionNotifications();
+    if ('ResizeObserver' in window) new ResizeObserver(positionNotifications).observe(header);
+    else window.addEventListener('resize', positionNotifications);
+    playerAccountRoot = document.createElement('div');
+    playerAccountRoot.className = 'player-account';
+    steamLoginButton = document.createElement('button');
+    steamLoginButton.className = 'header-icon-link steam-login-top';
+    steamLoginButton.type = 'button';
+    steamLoginButton.innerHTML = '<span class="steam-login-label">Sign in</span><img class="header-service-logo" src="/steam-logo.png" alt="">';
+    steamLoginButton.setAttribute('aria-label', 'Sign in with Steam');
+    steamLoginButton.title = 'Sign in with Steam';
+    steamLoginButton.setAttribute('aria-haspopup', 'true');
+    steamLoginButton.setAttribute('aria-expanded', 'false');
+    steamLoginButton.setAttribute('aria-controls', 'playerAccountMenu');
+    playerAccountMenu = document.createElement('nav');
+    playerAccountMenu.className = 'player-account-menu';
+    playerAccountMenu.id = 'playerAccountMenu';
+    playerAccountMenu.setAttribute('aria-label', 'Player account');
+    playerAccountMenu.hidden = true;
+    playerAccountMenu.innerHTML = `
+      <a href="/player-login"${current === '/player-login' ? ' aria-current="page"' : ''}>Profile</a>
+      <a href="/player-achievements"${current === '/player-achievements' ? ' aria-current="page"' : ''}>Achievements</a>`;
+    playerAccountRoot.append(steamLoginButton, playerAccountMenu);
+    document.querySelector('.top-actions').appendChild(playerAccountRoot);
+    steamLoginButton.addEventListener('click', () => {
+      if (!steamLoginButton.classList.contains('is-profile')) {
+        location.href = '/player-login';
+        return;
+      }
+      const opening = playerAccountMenu.hidden;
+      playerAccountMenu.hidden = !opening;
+      steamLoginButton.setAttribute('aria-expanded', String(opening));
+    });
+    document.addEventListener('click', event => {
+      if (!playerAccountRoot.contains(event.target))
+        closePlayerAccountMenu();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape')
+        closePlayerAccountMenu();
+    });
+    M.refreshPlayerButton().catch(error => console.error('Could not update the Steam profile button:', error));
+    M.refreshMhlProPanelLink().catch(error => console.error('Could not check MHL Pro Panel access:', error));
+    const notificationToggle = document.getElementById('notificationToggle');
+    const notificationMenu = document.getElementById('notificationMenu');
+    const closeNotifications = () => {
+      notificationMenu.hidden = true;
+      notificationToggle.setAttribute('aria-expanded', 'false');
+      scheduleNotificationAnimation();
+    };
+    notificationToggle.addEventListener('click', () => {
+      const opening = notificationMenu.hidden;
+      notificationMenu.hidden = !opening;
+      notificationToggle.setAttribute('aria-expanded', String(opening));
+      if (opening) {
+        stopNotificationAnimation();
+        M.refreshNotifications().catch(error => console.error('Could not refresh player notifications:', error));
+      } else {
+        scheduleNotificationAnimation();
+      }
+    });
+    document.getElementById('markAllNotificationsRead').addEventListener('click', async () => {
+      try {
+        const response = await fetch('/api/player/notifications/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ markAll: true }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Could not mark notifications as read.');
+        await M.refreshNotifications();
+      } catch (error) {
+        console.error('Could not mark player notifications as read:', error);
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!notificationRoot.contains(event.target)) closeNotifications();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeNotifications();
+    });
+    window.setInterval(() => {
+      if (notificationsEnabled && !document.hidden)
+        M.refreshNotifications().catch(error => console.error('Could not refresh player notifications:', error));
+    }, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (notificationsEnabled && !document.hidden)
+        M.refreshNotifications().catch(error => console.error('Could not refresh player notifications:', error));
+    });
+    if (current !== draftBoard) {
+      const checkDraftTurn = () => M.checkDraftTurn().catch(error => console.error('Could not check the draft turn:', error));
+      checkDraftTurn();
+      window.setInterval(checkDraftTurn, 3000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDraftTurn(); });
+    }
+    const main = document.getElementById('main');
+    if (main) {
+      const foot = document.createElement('footer');
+      foot.className = 'foot';
+      foot.textContent = '© ' + new Date().getFullYear() + ' Miniature Hockey League';
+      main.appendChild(foot);
+    }
+  }
+  // after load: use the logo if there is one, show discord button if a link is set
+  function dress(D) {
+    const brandLogo = document.querySelector('.top-brand-logo');
+    const brandWordmark = document.querySelector('.top-brand-mark .wm');
+    const homeLogo = document.querySelector('.home-mark-logo');
+    const homeWordmark = document.querySelector('.home-mark .wm');
+    if (brandLogo) {
+      if (D.hasLogo) {
+        brandLogo.hidden = false;
+        brandLogo.src = D.logoUrl;
+        if (brandWordmark) brandWordmark.hidden = true;
+      } else {
+        brandLogo.hidden = true;
+        if (brandWordmark) brandWordmark.hidden = false;
+      }
+    }
+    if (homeLogo) {
+      if (D.hasLogo) {
+        homeLogo.hidden = false;
+        homeLogo.src = D.logoUrl;
+        if (homeWordmark) homeWordmark.hidden = true;
+      } else {
+        homeLogo.hidden = true;
+        if (homeWordmark) homeWordmark.hidden = false;
+      }
+    }
+    if (D.hasLogo) {
+      if (!document.querySelector('link[rel=icon]')) document.head.insertAdjacentHTML('beforeend', `<link rel="icon" href="${esc(D.logoUrl)}">`);
+    }
+    const d = D.site && D.site.discord;
+    if (d) {
+      document.getElementById('discordSlot').outerHTML = `<a class="header-icon-link" href="${esc(d)}" target="_blank" rel="noopener" aria-label="Join the Discord" title="Join the Discord"><img class="header-service-logo" src="/discord-logo.png" alt=""></a>`;
+    }
+  }
+
+  M.load = async function () {
+    const r = await fetch('/api/data', { cache: 'no-store' });
+    if (!r.ok) throw new Error('load failed');
+    const D = await r.json();
+    D.T = Object.fromEntries(D.teams.map(t => [t.id, t]));
+    D.R = Object.fromEntries(D.rounds.map(r => [r.id, r]));
+    D.table = M.compute(D);
+    D.T2 = Object.fromEntries((D.season2Teams || []).map(team => [team.id, team]));
+    D.R2 = Object.fromEntries((D.season2Rounds || []).map(round => [round.id, round]));
+    D.season2View = {
+      ...D,
+      seasonKey: 'season2',
+      teams: D.season2Teams || [],
+      matches: D.season2Matches || [],
+      rounds: D.season2Rounds || [],
+      T: D.T2,
+      R: D.R2,
+    };
+    D.season2View.table = M.compute(D.season2View);
+    // player totals come from the goal logs
+    const tot = M.playerTotals(D);
+    D.players.forEach(p => { p.g = tot[p.id].g; p.a = tot[p.id].a; });
+    D.P = Object.fromEntries(D.players.map(p => [p.id, p]));
+    D.season2View.P = D.P;
+    dress(D);
+    return D;
+  };
+  M.fail = (el, what) => { el.innerHTML = M.empty('Could not load ' + what, 'Check your connection and reload the page.'); };
+
+  // helpers
+  M.badge = (t, cls = '') => !t ? '' : t.logo
+    ? `<span class="badge has-logo team-logo-container ${cls}"><img class="team-logo-image" src="${esc(t.logo)}" alt=""></span>`
+    : `<span class="badge ${cls}" style="--c:${esc(t.color)}" aria-hidden="true">${esc(M.code(t))}</span>`;
+  M.code = t => t.short || t.name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 3).toUpperCase() || t.name.slice(0, 3).toUpperCase();
+  M.teamUrl = (t, season = 'season1') => '/team/' + encodeURIComponent(t.slug || t.id)
+    + (season === 'season2' ? '?season=season2' : '');
+  M.teamLink = (t, text, season = 'season1') => t
+    ? `<a class="tlink" href="${M.teamUrl(t, season)}">${esc(text ?? t.name)}</a>`
+    : 'Unknown team';
+  M.empty = (title, text) => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
+
+  const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  M.parseDate = s => {
+    if (!s) return null;
+    const value = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T00:00:00` : s;
+    const d = new Date(value);
+    return isNaN(d) ? null : d;
+  };
+  M.toLocalDateTimeInput = value => {
+    const date = M.parseDate(value);
+    if (!date) return '';
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  M.fromLocalDateTimeInput = value => {
+    if (!value) return '';
+    const date = new Date(value);
+    return isNaN(date) ? '' : date.toISOString();
+  };
+  M.fmtDate = s => {
+    const d = M.parseDate(s); if (!d) return 'Date to be set';
+    const time = /T\d/.test(s) ? ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '';
+    return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}${time}`;
+  };
+  M.month = i => MONTHS[i];
+  M.byDate = (x, y) => (M.parseDate(x.date) || new Date(8.64e15)) - (M.parseDate(y.date) || new Date(8.64e15));
+
+  M.status = (m, st) => {
+    if (st.decided) return { label: 'Final', cls: '' };
+    if (st.started) return { label: 'In progress', cls: 'live' };
+    const d = M.parseDate(m.date);
+    if (!d) return { label: 'To be scheduled', cls: '' };
+    return d > new Date() ? { label: 'Upcoming', cls: '' } : { label: 'Result pending', cls: '' };
+  };
+  M.played = (m, D) => M.state(m, M.bestOf(D, m)).decided;
+
+  // box score for one series
+  M.scoreboard = (m, D, { hideDate = false } = {}) => {
+    const A = D.T[m.a], B = D.T[m.b], bestOf = M.bestOf(D, m);
+    const st = M.state(m, bestOf), s = M.status(m, st), pts = M.points(st);
+    const round = D.R[m.round];
+    const counted = new Set(st.counted);
+    const games = M.gamesOf(m, bestOf);
+    const cell = (g, side) => {
+      if (!g || !counted.has(g)) return '<span class="sb-g">-</span>';
+      const mine = side === 'a' ? g.as : g.bs, theirs = side === 'a' ? g.bs : g.as;
+      return `<span class="sb-g${mine > theirs ? ' w' : ''}">${mine}</span>`;
+    };
+    const row = (t, side) => {
+      const wins = side === 'a' ? st.wa : st.wb, other = side === 'a' ? st.wb : st.wa;
+      const cls = st.decided ? (wins > other ? ' win' : ' lose') : '';
+      return `<div class="sb-row${cls}">${M.badge(t)}<span class="sb-name">${M.teamLink(t, undefined, D.seasonKey)}</span>${Array.from({ length: bestOf }, (_, i) => cell(games[i], side)).join('')}<span class="sb-s">${st.started ? wins : '-'}</span></div>`;
+    };
+    const winner = st.decided ? (st.wa > st.wb ? A : B) : null;
+    const playoff = round && round.playoffStage;
+    const loser = st.decided ? (st.wa > st.wb ? B : A) : null;
+    const foot = pts
+      ? playoff
+        ? `<span>${esc(M.code(winner))} win ${Math.max(st.wa, st.wb)}-${Math.min(st.wa, st.wb)}</span><span>${round.playoffStage === 'finals'
+          ? `Champion: <b>${esc(M.code(winner))}</b> · Finalist: <b>${esc(M.code(loser))}</b>`
+          : `Advances: <b>${esc(M.code(winner))}</b> · Eliminated: <b>${esc(M.code(loser))}</b>`}</span>`
+        : `<span>${esc(M.code(winner))} win ${Math.max(st.wa, st.wb)}-${Math.min(st.wa, st.wb)}</span><span>Points <b>${esc(M.code(A))} ${pts[0]}</b>, <b>${esc(M.code(B))} ${pts[1]}</b></span>`
+      : hideDate
+        ? `<span>${playoff ? (round.playoffStage === 'finals' ? `Championship series · Best of ${bestOf}` : `Playoff · Best of ${bestOf} · winner advances`) : `Best of ${bestOf}`}</span>`
+        : `<span>${esc(M.fmtDate(m.date))}</span><span>${playoff ? (round.playoffStage === 'finals' ? `Championship series · Best of ${bestOf}` : `Playoff · Best of ${bestOf} · winner advances`) : `Best of ${bestOf}`}</span>`;
+    // who scored, one line per team, from the goal log
+    const tally = side => {
+      const T = new Map(), add = (p, k) => { if (!D.P[p]) return; const r = T.get(p) || { g: 0, a: 0 }; r[k]++; T.set(p, r); };
+      M.goalsOf(m, bestOf).filter(x => x.t === side).forEach(x => { add(x.s, 'g'); add(x.a1, 'a'); add(x.a2, 'a'); });
+      return [...T].sort((x, y) => y[1].g - x[1].g || y[1].a - x[1].a);
+    };
+    const line = (t, rows) => !rows.length ? '' : `<p><b>${esc(M.code(t))}</b> ${rows.map(([p, r]) =>
+      esc(D.P[p].name) + ' ' + [r.g ? r.g + 'G' : '', r.a ? r.a + 'A' : ''].filter(Boolean).join(' ')).join(', ')}</p>`;
+    const la = line(A, tally('a')), lb = line(B, tally('b'));
+    const scoring = la || lb ? `<div class="sb-pl">${la}${lb}</div>` : '';
+    return `<article class="sb bo${bestOf}${st.started ? '' : ' up'}" aria-label="${esc(A ? A.name : '')} against ${esc(B ? B.name : '')}">
+      <div class="sb-head"><span>${esc(round ? round.name : hideDate && !st.decided ? 'Upcoming' : M.fmtDate(m.date))}</span><span class="st ${s.cls}">${esc(s.label)}</span></div>
+      <div class="sb-cols" aria-hidden="true"><span></span><span></span>${Array.from({ length: bestOf }, (_, i) => `<span>G${i + 1}</span>`).join('')}<span>Series</span></div>
+      ${row(A, 'a')}${row(B, 'b')}
+      ${scoring}<div class="sb-foot">${foot}</div></article>`;
+  };
+
+  // admin text -> paragraphs, https links clickable
+  M.prose = text => String(text || '').split(/\n\s*\n/).filter(p => p.trim()).map(p =>
+    '<p>' + esc(p.trim()).replace(/\n/g, '<br>').replace(/https:\/\/[^\s<]+[^\s<.,;:!?)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`) + '</p>').join('');
+
+  shell();
+})(window);

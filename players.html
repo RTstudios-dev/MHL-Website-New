@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Stats | MHL</title>
+<meta name="description" content="Pug and Season 2 player stats for MHL.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Player Stats | MHL">
+<meta property="og:description" content="Pug and Season 2 player stats for MHL.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+<div class="ph">
+  <h1>Player Stats</h1>
+</div>
+<div class="player-stats-controls" id="playerStatsControls">
+  <div class="player-stats-control-stack">
+    <div class="player-stats-top-row" id="playerStatsTopRow">
+      <div class="stats-source-switch" role="group" aria-label="Stats source" id="statsSource">
+        <button type="button" data-source="pug" aria-pressed="false">Pug Stats</button>
+        <button type="button" data-source="season2" aria-pressed="false">Season 2 Stats</button>
+      </div>
+    </div>
+    <div class="player-stats-filter-row">
+      <div class="player-filter" role="group" aria-label="Player filter" id="playerFilters">
+        <button type="button" data-filter="all" aria-pressed="true">All Players</button>
+        <button type="button" data-filter="goalie" aria-pressed="false">Goalies</button>
+        <button type="button" data-filter="skater" aria-pressed="false">Skaters</button>
+      </div>
+    </div>
+  </div>
+  <label class="player-stats-sort" for="statSelect">
+    <span>Sort by</span>
+    <select id="statSelect">
+      <option value="p">Points</option>
+      <option value="gamesPlayed">Games played</option>
+      <option value="w">Wins</option>
+      <option value="l">Losses</option>
+      <option value="g">Goals</option>
+      <option value="vg">Volley Goals</option>
+      <option value="a">Assists</option>
+      <option value="s">Saves</option>
+      <option value="gameWinningGoals">Game-winning goals</option>
+      <option value="goalsAgainst">Goals against</option>
+      <option value="stickSaves">Stick saves</option>
+      <option value="bodySaves">Body saves</option>
+      <option value="passes">Passes</option>
+      <option value="shots">Shots</option>
+      <option value="blockedShots">Blocked shots</option>
+      <option value="hits">Hits</option>
+      <option value="takeaways">Takeaways</option>
+      <option value="giveaways">Giveaways</option>
+      <option value="faceoffs">Faceoffs won</option>
+      <option value="timeOnIce">Time on ice</option>
+      <option value="distanceSkated">Distance skated</option>
+      <option value="goalPercentage">Goal %</option>
+      <option value="goalieGames">Goalie games</option>
+      <option value="skaterGames">Skater games</option>
+      <option value="goalsPerGame">Goals per game</option>
+      <option value="assistsPerGame">Assists per game</option>
+      <option value="savesPerGame">Saves per game</option>
+      <option value="averageSavePercentagePerGame">Average save % per game</option>
+      <option value="gamesScoredIn">Games scored in</option>
+      <option value="gamesWith3Goals">3+ goal games</option>
+      <option value="gamesWith5Goals">5+ goal games</option>
+      <option value="gamesWith10Goals">10+ goal games</option>
+      <option value="gamesWith100PercentGoalPercentage">100% goal % games</option>
+      <option value="gamesWith100PercentSavePercentage">100% save % games</option>
+      <option value="gamesWith10Saves">10+ save games</option>
+      <option value="gamesWith20Saves">20+ save games</option>
+      <option value="gamesWith30Saves">30+ save games</option>
+      <option value="donations" hidden>Donations</option>
+      <option value="value">Value</option>
+    </select>
+  </label>
+</div>
+<div id="leaders"><div class="sk"></div></div>
+<section aria-labelledby="hAll" id="allBlock" hidden>
+  <div class="bh"><h2 id="hAll">All players</h2></div>
+  <div class="player-stats-list-toolbar">
+    <label class="signup-search player-stats-search" for="playerSearch">Search players
+      <input id="playerSearch" type="search" autocomplete="off">
+    </label>
+    <p class="player-stats-point-key" id="playerStatsPointKey">1 Goal = 1 point · 1 Assist = 1 point · 2 Saves = 1 point</p>
+    <div class="player-stats-row-controls">
+      <div class="player-stats-direction" role="group" aria-label="Sort direction" id="statDirection">
+        <button type="button" data-direction="high" aria-pressed="true">Highest</button>
+        <button type="button" data-direction="low" aria-pressed="false">Lowest</button>
+      </div>
+    </div>
+  </div>
+  <div id="all"></div>
+</section>
+</main>
+</div>
+</div>
+<div class="player-banner-hover" id="playerBannerHover" hidden>
+  <div class="player-banner-hover-canvas" id="playerBannerHoverCanvas"></div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/player-banner.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  let D;
+  try { D = await MHL.load(); } catch { return MHL.fail($('leaders'), 'the players'); }
+  const { esc } = MHL;
+  const rawPointRequirements = D.site && D.site.statsPointRequirements || {};
+  $('statSelect').querySelector('option[value="donations"]').hidden = !D.donationsStatEnabled;
+  const requirement = (value, fallback) =>
+    Number.isSafeInteger(value) && value > 0 ? value : fallback;
+  const goalsPerPoint = requirement(rawPointRequirements.goals, 1);
+  const assistsPerPoint = requirement(rawPointRequirements.assists, 1);
+  const savesPerPoint = requirement(rawPointRequirements.saves, 2);
+  const pointRuleText = (value, singular, plural) =>
+    `${value} ${value === 1 ? singular : plural} = 1 point`;
+  let key = 'p', direction = 'high', filter = 'all',
+    source = 'pug', search = '';
+  $('statsSource').querySelectorAll('button[data-source]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.source === source)));
+  $('playerStatsPointKey').textContent = [
+    `Skaters: ${pointRuleText(goalsPerPoint, 'Goal', 'Goals')} + ${pointRuleText(assistsPerPoint, 'Assist', 'Assists')}`,
+    `Goalies: ${pointRuleText(savesPerPoint, 'Save', 'Saves')} + ${pointRuleText(assistsPerPoint, 'Assist', 'Assists')}`,
+  ].join(' · ');
+  const trackedMetrics = stats => {
+    const count = name => Number(stats && stats[name]) || 0;
+    const g = count('goals');
+    const a = count('assists');
+    const s = count('saves');
+    const gamesPlayed = count('gamesPlayed');
+    const shots = count('shots');
+    const savePercentageGames = count('savePercentageGames');
+    return {
+      g,
+      vg: count('volleyGoals'),
+      a,
+      s,
+      w: count('wins'),
+      l: count('losses'),
+      gamesPlayed,
+      gameWinningGoals: count('gameWinningGoals'),
+      goalsAgainst: count('goalsAgainst'),
+      stickSaves: count('stickSaves'),
+      bodySaves: count('bodySaves'),
+      passes: count('passes'),
+      shots,
+      blockedShots: count('blockedShots'),
+      hits: count('hits'),
+      takeaways: count('takeaways'),
+      giveaways: count('giveaways'),
+      faceoffs: count('faceoffs'),
+      timeOnIce: count('timeOnIce'),
+      distanceSkated: count('distanceSkated'),
+      goalPercentage: shots ? g / shots * 100 : 0,
+      goalieGames: count('goalieGames'),
+      skaterGames: count('skaterGames'),
+      goalsPerGame: gamesPlayed ? g / gamesPlayed : 0,
+      assistsPerGame: gamesPlayed ? a / gamesPlayed : 0,
+      savesPerGame: gamesPlayed ? s / gamesPlayed : 0,
+      averageSavePercentagePerGame: savePercentageGames
+        ? count('savePercentageTotalBasisPoints') / savePercentageGames / 100
+        : null,
+      gamesScoredIn: count('gamesScoredIn'),
+      gamesWith3Goals: count('gamesWith3Goals'),
+      gamesWith5Goals: count('gamesWith5Goals'),
+      gamesWith10Goals: count('gamesWith10Goals'),
+      gamesWith100PercentGoalPercentage: count('gamesWith100PercentGoalPercentage'),
+      gamesWith100PercentSavePercentage: count('gamesWith100PercentSavePercentage'),
+      gamesWith10Saves: count('gamesWith10Saves'),
+      gamesWith20Saves: count('gamesWith20Saves'),
+      gamesWith30Saves: count('gamesWith30Saves'),
+      donations: count('donations'),
+    };
+  };
+  const P = (D.signups || []).map(player => {
+    const stats = player.trackedStats || {};
+    const metrics = trackedMetrics(stats);
+    return {
+      ...player, ...metrics,
+      pugStats: stats,
+      seasonTwoStats: player.season2TrackedStats || {},
+      p: (player.position === 'Goalie' ? Math.floor(metrics.s / savesPerPoint) : Math.floor(metrics.g / goalsPerPoint))
+        + Math.floor(metrics.a / assistsPerPoint),
+      value: Number(player.position === 'Goalie' ? player.goalieValue : player.skaterValue) || 0,
+      goalie: player.position === 'Goalie',
+      t: D.T[player.team] || null,
+    };
+  });
+  const bannerHover = $('playerBannerHover');
+  const bannerHoverCanvas = $('playerBannerHoverCanvas');
+  const hideBannerHover = () => {
+    bannerHover.hidden = true;
+  };
+  const positionBannerHover = event => {
+    if (!event || Number.isFinite(event.clientX) === false) return;
+    const width = bannerHover.offsetWidth || 220;
+    const height = bannerHover.offsetHeight || 311;
+    const gap = 18;
+    let left = event.clientX + gap;
+    let top = event.clientY + gap;
+    if (left + width > window.innerWidth - 10) left = event.clientX - width - gap;
+    if (top + height > window.innerHeight - 10) top = event.clientY - height - gap;
+    bannerHover.style.left = `${Math.max(10, left)}px`;
+    bannerHover.style.top = `${Math.max(10, top)}px`;
+  };
+  const showBannerHover = (player, event) => {
+    if (!player) return;
+    const rosterPlayer = (D.players || []).find(item => item.signupId === player.id);
+    const config = player.bannerConfig && typeof player.bannerConfig === 'object'
+      ? player.bannerConfig : {};
+    const preview = {
+      ...player,
+      bannerConfig: config,
+      bannerDefaults: D.bannerDefaults || {},
+      bannerLayers: D.bannerLayers || [],
+      badges: rosterPlayer && Array.isArray(rosterPlayer.badges)
+        ? rosterPlayer.badges
+        : (D.badges || []).map(badge => ({ ...badge, unlocked: true })),
+      badgeSlots: config.badgeSlots || player.badgeSlots || ['', '', ''],
+      backgroundSprites: D.backgroundSprites || [],
+      helmetSprites: D.helmetSprites || [],
+      torsoSprites: D.torsoSprites || [],
+      stickSprites: D.stickSprites || [],
+      puckSprites: D.puckSprites || [],
+      bannerSprites: D.bannerSprites || [],
+      borderSprites: D.borderSprites || [],
+    };
+    bannerHover.hidden = false;
+    const scale = 220 / 849;
+    bannerHoverCanvas.style.transform = `scale(${scale})`;
+    window.MHLPlayerBanner.render(
+      { clientWidth: 220 },
+      bannerHoverCanvas,
+      preview,
+    );
+    positionBannerHover(event);
+  };
+  const statControls = $('playerStatsControls');
+  if (!P.length) {
+    $('playerStatsTopRow').hidden = true;
+    statControls.hidden = true;
+    $('playerFilters').hidden = true;
+    $('statsSource').hidden = true;
+    $('leaders').innerHTML = MHL.empty('No Season 2 players yet', 'Season 2 signups appear here once they are added.');
+  }
+  const euroFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const donationFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
+  const compactEuroFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 });
+  const playerAvatar = (player, className = '') => player.photo
+    ? `<img class="${className}" src="${esc(player.photo)}" alt="">`
+    : `<span class="${className} leader-avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`;
+  const formatValue = raw => {
+    const value = Number(raw) || 0;
+    if (!value) return '—';
+    return value >= 1_000_000
+      ? compactEuroFormat.format(value).replace(/([KMBT])$/, (_, suffix) => suffix.toLowerCase())
+      : euroFormat.format(value);
+  };
+  const NAMES = {
+    p: 'Points', gamesPlayed: 'Games played', w: 'Wins', l: 'Losses', g: 'Goals',
+    vg: 'Volley goals', a: 'Assists', s: 'Saves', stickSaves: 'Stick saves',
+    bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots', goalPercentage: 'Goal %',
+    gameWinningGoals: 'Game-winning goals', goalsAgainst: 'Goals against',
+    blockedShots: 'Blocked shots', hits: 'Hits', takeaways: 'Takeaways',
+    giveaways: 'Giveaways', faceoffs: 'Faceoffs won', timeOnIce: 'Time on ice',
+    distanceSkated: 'Distance skated',
+    goalieGames: 'Goalie games', skaterGames: 'Skater games', goalsPerGame: 'Goals per game',
+    assistsPerGame: 'Assists per game', savesPerGame: 'Saves per game',
+    averageSavePercentagePerGame: 'Average save % per game', gamesScoredIn: 'Games scored in',
+    gamesWith3Goals: '3+ goal games', gamesWith5Goals: '5+ goal games',
+    gamesWith10Goals: '10+ goal games',
+    gamesWith100PercentGoalPercentage: '100% goal % games',
+    gamesWith100PercentSavePercentage: '100% save % games',
+    gamesWith10Saves: '10+ save games', gamesWith20Saves: '20+ save games',
+    gamesWith30Saves: '30+ save games', donations: 'Donations', value: 'Value',
+  };
+  const SHORT_NAMES = {
+    p: 'P', gamesPlayed: 'Games', w: 'W', l: 'L', g: 'G', vg: 'VG', a: 'A', s: 'S',
+    stickSaves: 'Stick saves', bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots',
+    gameWinningGoals: 'GWG', goalsAgainst: 'GA', blockedShots: 'Blocked shots',
+    hits: 'Hits', takeaways: 'Takeaways', giveaways: 'Giveaways', faceoffs: 'Faceoffs won',
+    timeOnIce: 'Time on ice', distanceSkated: 'Distance skated',
+    goalPercentage: 'Goal %', goalieGames: 'Goalie games', skaterGames: 'Skater games',
+    goalsPerGame: 'Goals/game', assistsPerGame: 'Assists/game', savesPerGame: 'Saves/game',
+    averageSavePercentagePerGame: 'Avg save %/game', gamesScoredIn: 'Games scored in',
+    gamesWith3Goals: '3+ goal games', gamesWith5Goals: '5+ goal games',
+    gamesWith10Goals: '10+ goal games', gamesWith100PercentGoalPercentage: '100% goal % games',
+    gamesWith100PercentSavePercentage: '100% save % games', gamesWith10Saves: '10+ save games',
+    gamesWith20Saves: '20+ save games', gamesWith30Saves: '30+ save games',
+    donations: 'Donations', value: 'Value',
+  };
+  const applyStatsSource = () => {
+    document.body.classList.toggle('season2-theme', source === 'season2');
+    for (const player of P) {
+      const stats = source === 'season2' ? player.seasonTwoStats : player.pugStats;
+      Object.assign(player, trackedMetrics(stats));
+      player.p = (player.goalie ? Math.floor(player.s / savesPerPoint) : Math.floor(player.g / goalsPerPoint))
+        + Math.floor(player.a / assistsPerPoint);
+    }
+  };
+  const filtered = () => {
+    const query = search.trim().toLocaleLowerCase();
+    return P.filter(player => {
+      if (source === 'season2' && player.pugOnly) return false;
+      const flexible = String(player.position || '').toLocaleLowerCase() === 'flexible';
+      const matchesPosition = filter === 'all' || flexible || (filter === 'goalie' ? player.goalie : !player.goalie);
+      const matchesSearch = !query || [player.name, player.discord, player.position, player.t && player.t.name]
+        .some(value => String(value || '').toLocaleLowerCase().includes(query));
+      return matchesPosition && matchesSearch;
+    });
+  };
+  const compareName = (x, y) => String(x.name || '').localeCompare(String(y.name || ''));
+  const isGoalieInCurrentFilter = player => player.goalie
+    || (filter === 'goalie' && String(player.position || '').toLocaleLowerCase() === 'flexible');
+  const valueForCurrentFilter = player => {
+    const skaterValue = Number(player.skaterValue) || 0;
+    const goalieValue = Number(player.goalieValue) || 0;
+    return filter === 'goalie' ? goalieValue
+      : filter === 'skater' ? skaterValue : Math.max(skaterValue, goalieValue);
+  };
+  const metricValueFor = (player, metric) => metric === 'p' ? player.p
+    : metric === 'value' ? valueForCurrentFilter(player)
+      : Number(player[metric]) || 0;
+  const metricValue = player => metricValueFor(player, key);
+  const formattedMetricValue = (player, metric = key) => {
+    const value = metricValueFor(player, metric);
+    if (metric === 'averageSavePercentagePerGame' && player[metric] == null) return '—';
+    if (metric === 'goalPercentage' || metric === 'averageSavePercentagePerGame')
+      return `${value.toFixed(1)}%`;
+    if (metric === 'timeOnIce' || metric === 'distanceSkated')
+      return value.toFixed(2);
+    if (['goalsPerGame', 'assistsPerGame', 'savesPerGame'].includes(metric))
+      return value.toFixed(2);
+    if (metric === 'donations') return donationFormat.format(value);
+    return metric === 'value' ? formatValue(value) : value;
+  };
+  const rank = () => {
+    const list = [...filtered()];
+    return list.sort((x, y) => (direction === 'high' ? metricValue(y) - metricValue(x) : metricValue(x) - metricValue(y))
+      || valueForCurrentFilter(y) - valueForCurrentFilter(x)
+      || compareName(x, y));
+  };
+  const hasPlayersForSource = () => P.some(player => source !== 'season2' || !player.pugOnly);
+
+  function leaders() {
+    if (!filtered().length) {
+      $('leaders').innerHTML = hasPlayersForSource()
+        ? MHL.empty('No players match your search', 'Try another player name, Discord username, position or team.')
+        : MHL.empty('No Season 2 players yet', 'Season 2 signups appear here once they are added.');
+      return;
+    }
+    if (direction === 'low') {
+      $('leaders').innerHTML = '';
+      return;
+    }
+    const list = rank().filter(player => metricValue(player) > 0);
+    if (!list.length) {
+      $('leaders').innerHTML = MHL.empty('No ' + NAMES[key].toLowerCase() + ' yet', 'Leaders show here once stats or values are available.');
+      return;
+    }
+    const [one, ...rest] = list;
+    $('leaders').innerHTML = `<div class="leaders">
+    <div class="top1" data-player-id="${esc(one.id)}"><div class="top1-person">${playerAvatar(one, 'leader-photo featured-photo')}<div><span class="k">${leaderLabel()}</span><h2>${esc(one.name)}</h2></div></div><span class="big num">${key === 'value' ? formatValue(valueForCurrentFilter(one)) : formattedMetricValue(one)}</span></div>
+    <div class="rest">${rest.slice(0, 4).map((p, i) => `<div class="lm" data-player-id="${esc(p.id)}"><span class="r">${i + 2}</span>${playerAvatar(p, 'leader-photo')}<span class="nm">${esc(p.name)}</span><span class="v">${key === 'value' ? formatValue(valueForCurrentFilter(p)) : formattedMetricValue(p)}</span></div>`).join('')
+        || '<div class="lm"><span></span><span></span><span class="nm">No one else has any yet.</span><span></span></div>'}</div>
+    </div>`;
+  }
+  const leaderLabel = () => key === 'value'
+    ? `Most Valuable ${filter === 'goalie' ? 'Goalie' : filter === 'skater' ? 'Skater' : 'Player'}`
+    : `${NAMES[key]} leader`;
+  function table() {
+    $('allBlock').hidden = false;
+    const rows = rank();
+    if (!rows.length) {
+      $('all').innerHTML = hasPlayersForSource()
+        ? MHL.empty('No players match your search', 'Try another player name, Discord username, position or team.')
+        : MHL.empty('No Season 2 players yet', 'Season 2 signups appear here once they are added.');
+      return;
+    }
+    const statColumns = [...new Set([key, ...(key === 'p' ? ['g'] : []), 'a', 'w'])];
+    $('all').innerHTML = `<div class="tbl-wrap player-stats-wrap"><table class="tbl player-stats-table">
+      <thead><tr><th scope="col">Standing</th><th class="l" scope="col">Player</th><th class="l" scope="col">Discord username</th><th scope="col">Position</th>
+        <th class="l" scope="col">Team</th>${statColumns.map(stat =>
+          `<th scope="col">${esc(SHORT_NAMES[stat])}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((player, index) => `<tr data-player-id="${esc(player.id)}"><td class="player-standing-cell" data-label="Standing">${index + 1}.</td><td class="l player-name-cell" data-label="Player"><span class="signup-person">${player.photo
+        ? `<img src="${esc(player.photo)}" alt="">`
+        : `<span class="avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
+        <b>${esc(player.name)}</b></span></td>
+        <td class="l" data-label="Discord username">${esc(player.discord || '—')}</td>
+        <td data-label="Position">${esc(player.position || 'Unassigned')}</td>
+        <td class="l" data-label="Team"><span class="team">${player.t ? `${MHL.badge(player.t)}${MHL.teamLink(player.t)}` : '—'}</span></td>
+        ${statColumns.map(stat => `<td class="player-stat-cell player-stat-value" data-label="${esc(NAMES[stat])}">${formattedMetricValue(player, stat)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+  $('statSelect').addEventListener('change', event => {
+    key = event.target.value;
+    leaders();
+    table();
+  });
+  $('statDirection').addEventListener('click', event => {
+    const button = event.target.closest('button[data-direction]');
+    if (!button) return;
+    direction = button.dataset.direction;
+    $('statDirection').querySelectorAll('button').forEach(item =>
+      item.setAttribute('aria-pressed', String(item === button)));
+    leaders();
+    table();
+  });
+  $('playerFilters').addEventListener('click', event => {
+    const button = event.target.closest('button[data-filter]');
+    if (!button) return;
+    filter = button.dataset.filter;
+    $('playerFilters').querySelectorAll('button').forEach(item =>
+      item.setAttribute('aria-pressed', String(item === button)));
+    $('hAll').textContent = button.textContent;
+    leaders();
+    table();
+  });
+  $('playerSearch').addEventListener('input', event => {
+    search = event.target.value;
+    leaders();
+    table();
+  });
+  $('statsSource').addEventListener('click', event => {
+    const button = event.target.closest('button[data-source]');
+    if (!button) return;
+    source = button.dataset.source;
+    applyStatsSource();
+    $('statsSource').querySelectorAll('button').forEach(item =>
+      item.setAttribute('aria-pressed', String(item === button)));
+    leaders();
+    table();
+  });
+  document.addEventListener('pointerover', event => {
+    const row = event.target.closest('[data-player-id]');
+    if (!row) return;
+    const player = P.find(item => item.id === row.dataset.playerId);
+    if (!player) return;
+    showBannerHover(player, event);
+  });
+  document.addEventListener('pointermove', event => {
+    if (!bannerHover.hidden) positionBannerHover(event);
+  });
+  document.addEventListener('pointerout', event => {
+    const row = event.target.closest('[data-player-id]');
+    if (!row) return;
+    if (event.relatedTarget && row.contains(event.relatedTarget)) return;
+    hideBannerHover();
+  });
+  document.addEventListener('scroll', hideBannerHover, true);
+  window.addEventListener('blur', hideBannerHover);
+  applyStatsSource();
+  leaders(); table();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teams | MHL</title>
+<meta name="description" content="The teams of the Miniature Hockey League.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Teams | MHL">
+<meta property="og:description" content="The teams of the Miniature Hockey League.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+<div class="ph">
+  <h1>Teams</h1>
+  <p>Open a team for its roster, results and upcoming matches.</p>
+</div>
+<div id="seasons" class="seg" role="group" aria-label="Team season"></div>
+<div id="list"><div class="sk"></div></div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  let D, draftState;
+  try {
+    [D, draftState] = await Promise.all([
+      MHL.load(),
+      fetch('/api/draft').then(response => {
+        if (!response.ok) throw new Error('Could not load team budgets.');
+        return response.json();
+      }),
+    ]);
+  } catch { return MHL.fail($('list'), 'the teams'); }
+  const { esc } = MHL;
+  const activeSeason = MHL.seasonFor(D);
+  let season = MHL.seasonFor(D, new URLSearchParams(location.search).get('season'));
+  const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+  const draftBudgets = new Map((Array.isArray(draftState.teams) ? draftState.teams : [])
+    .map(team => [team.id, team.remainingBudget]));
+  const formatEuro = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const render = () => {
+    const isSeason2 = season === 'season2';
+    const view = isSeason2 ? D.season2View : D;
+    const teams = view.teams;
+    document.body.classList.toggle('season2-theme', isSeason2);
+    $('seasons').innerHTML = [
+      ['season1', 'Season 1 Teams'],
+      ['season2', 'Season 2 Teams'],
+    ].map(([value, label]) => `<button type="button" data-season="${value}" aria-pressed="${value === season}">${label}</button>`).join('');
+    if (!teams.length) {
+      $('list').innerHTML = MHL.empty(`No ${isSeason2 ? 'Season 2 ' : ''}teams yet`, 'Teams appear here once they are added.');
+      return;
+    }
+    if (isSeason2 && teams.some(team =>
+      !draftBudgets.has(team.id) || !Number.isFinite(Number(draftBudgets.get(team.id)))))
+      return MHL.fail($('list'), 'the team budgets');
+    $('list').innerHTML = `<div class="tgrid">${[...teams].sort((x, y) => x.name.localeCompare(y.name)).map(team => {
+      const record = view.table.S[team.id];
+      const rosterCount = isSeason2
+        ? D.signups.filter(signup => signup.team === team.id).length
+        : D.players.filter(player => player.team === team.id).length;
+      const roster = rosterCount ? `, ${rosterCount} player${rosterCount === 1 ? '' : 's'}` : '';
+      const budget = draftBudgets.get(team.id);
+      const seasonBudget = isSeason2 ? `<p>Draft budget ${formatEuro.format(budget)} remaining</p>` : '';
+      return `<a class="tile" href="${MHL.teamUrl(team, season)}" style="--c:${esc(team.color)}">${MHL.badge(team, 'md')}<div><h2>${esc(team.name)}</h2>
+        <p>${ord(record.place)} place, ${record.pts} pts</p><p>Series ${record.sw}-${record.sl}${roster}</p>
+        ${seasonBudget}</div></a>`;
+    }).join('')}</div>`;
+  };
+  $('seasons').addEventListener('click', event => {
+    const button = event.target.closest('button[data-season]');
+    if (!button) return;
+    season = button.dataset.season;
+    const url = new URL(location.href);
+    if (season === activeSeason) url.searchParams.delete('season');
+    else url.searchParams.set('season', season);
+    history.replaceState(null, '', url.pathname + url.search);
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

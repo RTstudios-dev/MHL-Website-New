@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit Player Banner | MHL</title>
+<meta name="description" content="Customize your MHL player banner.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<style>
+.banner-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.banner-editor-heading h1{font-family:var(--disp);font-size:clamp(36px,4.4vw,58px);font-weight:500;line-height:1.02}
+.banner-editor-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);align-items:start;gap:28px}
+.banner-stage{position:relative;min-width:0}
+.player-banner-frame{position:relative;width:min(560px,100%);aspect-ratio:849/1200;margin:0 auto;overflow:visible;background:#151418;box-shadow:0 12px 40px #0007}
+.player-banner-canvas{position:absolute;left:0;top:0;width:849px;height:1200px;overflow:hidden;transform-origin:top left;background:#151418;color:#ece6da}
+.player-banner-image{position:absolute;display:block;max-width:none;object-fit:contain;pointer-events:none}
+.player-banner-text{position:absolute;transform-origin:top left;white-space:nowrap;pointer-events:none}
+.player-banner-name{color:#f2eee5;font:500 34px var(--disp);text-shadow:0 2px 3px #000}
+.player-banner-value{color:#c9a35c;font:500 28px var(--disp);text-shadow:0 2px 3px #000}
+.player-banner-stat-label{color:var(--primary);font:500 15px var(--disp)}
+.player-banner-stat-value{color:#c9a35c;font:500 64px var(--disp)}
+.player-banner-stat-rank{position:absolute;font:700 22px var(--body);line-height:1;text-shadow:0 2px 3px #000;pointer-events:none}
+.player-banner-stat-rank-gold{color:#d6ad60}
+.player-banner-stat-rank-silver{color:#bfc3c8}
+.player-banner-stat-rank-bronze{color:#b87945}
+.player-banner-target{z-index:500!important;cursor:pointer!important;pointer-events:auto!important;transition:transform .16s ease}
+.player-banner-target:hover,.player-banner-target:focus-visible{z-index:600!important;transform:scale(1.055)}
+.player-banner-badge-target{position:absolute;display:block;padding:0;border:0;background:transparent;pointer-events:none}
+.player-banner-badge-target.player-banner-target{border:2px dashed #e0bf80;background:#c9a35c22}
+.player-banner-badge-target.player-banner-target:hover{background:#c9a35c55}
+.swap-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.82)}
+.swap-backdrop[hidden]{display:none}
+.banner-editor-layout.is-targeting{position:relative;z-index:1001}
+.banner-editor-layout.is-targeting .banner-inventory{filter:brightness(.18);pointer-events:none}
+.banner-stage.is-targeting{z-index:1001}
+.swap-notice{position:absolute;z-index:1002;left:50%;bottom:16px;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:10px 12px;background:#151418;border:1px solid var(--gold);color:var(--ink);transform:translateX(-50%);box-shadow:0 5px 24px #000b}
+.swap-notice[hidden]{display:none}
+.swap-notice button{min-height:32px;padding:0 10px;border:1px solid var(--line);background:var(--card);color:var(--gold);font:600 11px var(--body);text-transform:uppercase}
+.banner-inventory{min-width:0;padding:20px;border:1px solid var(--line);background:var(--card)}
+.banner-pose-picker{margin:0 0 24px;padding:18px;border:1px solid var(--line);background:var(--card)}
+.banner-pose-picker h2{margin-bottom:12px;font-family:var(--disp);font-size:28px;font-weight:500}
+.banner-pose-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.banner-pose-option{display:flex;min-width:0;min-height:180px;flex-direction:column;align-items:stretch;padding:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-align:left}
+.banner-pose-option[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.banner-pose-option.notification-target,.banner-inventory-card.notification-target{outline:2px solid var(--gold);outline-offset:3px}
+.banner-pose-option:disabled{opacity:.55;cursor:not-allowed}
+.banner-pose-option img,.banner-pose-placeholder{display:grid;width:100%;height:125px;object-fit:contain;place-items:center;background:#111013;color:var(--gold);font:500 24px var(--disp)}
+.banner-pose-option strong{padding-top:8px;font-size:13px}
+.banner-pose-requirements{margin-top:4px;color:var(--muted);font-size:11px;line-height:1.35}
+.banner-inventory-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:18px}
+.banner-inventory-tab{min-height:42px;padding:6px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase}
+.banner-inventory-tab[aria-selected=true]{border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
+.banner-inventory h2{margin-bottom:4px;font-family:var(--disp);font-size:30px;font-weight:500}
+.banner-inventory-help{min-height:3em;margin-bottom:14px;color:var(--muted);font-size:13px;line-height:1.45}
+.banner-item-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px;max-height:min(65vh,720px);overflow:auto;padding:2px 4px 4px 2px}
+.banner-inventory-card{position:relative;display:flex;min-width:0;min-height:220px;flex-direction:column;align-items:flex-start;padding:12px;border:1px solid var(--line);background:var(--paper);transition:border-color .16s ease,transform .16s ease}
+.banner-inventory-card.locked{opacity:.7}
+.banner-inventory-card:hover,.banner-inventory-card:focus-within{border-color:var(--gold);transform:translateY(-2px)}
+.banner-inventory-card.selected{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.banner-item-image{width:100%;height:100px;margin-bottom:10px;object-fit:contain;background:#111013}
+.banner-item-placeholder{display:grid;width:100%;height:100px;margin-bottom:10px;place-items:center;background:#111013;color:var(--gold);font-family:var(--disp);font-size:30px}
+.banner-inventory-card strong{display:block;color:var(--ink);font-size:13px}
+.banner-inventory-card small{display:block;margin-top:4px;color:var(--muted);font-size:11px;line-height:1.35}
+.banner-item-order{position:absolute;top:8px;right:8px;display:grid;width:28px;height:28px;place-items:center;border:1px solid var(--gold);border-radius:50%;background:#151418;color:var(--gold);font:600 14px var(--body)}
+.banner-item-action{width:100%;min-height:36px;margin-top:auto;padding:6px;border:1px solid var(--gold);background:var(--gold);color:var(--on-gold);font:600 11px var(--body);letter-spacing:.05em;text-transform:uppercase;opacity:0;transition:opacity .14s ease}
+.banner-inventory-card:hover .banner-item-action,.banner-inventory-card:focus-within .banner-item-action{opacity:1}
+.banner-item-action:disabled{opacity:.45;cursor:not-allowed}
+.banner-stat-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.banner-stat-option{min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:500 12px var(--body);line-height:1.2;text-align:center;transition:border-color .16s ease,background .16s ease,transform .16s ease}
+.banner-stat-option:hover:not(:disabled),.banner-stat-option:focus-visible{border-color:var(--gold);transform:translateY(-1px)}
+.banner-stat-option[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.banner-stat-option:disabled{opacity:.45;cursor:not-allowed}
+.banner-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.banner-editor-status{min-height:1.5em;margin-top:10px;color:var(--muted);font-size:13px}
+.banner-editor-status.error{color:#e08474}
+.banner-editor-status.success{color:var(--gold)}
+.banner-login-prompt{margin-top:16px;padding:20px;border-top:1px solid var(--rule);background:var(--card)}
+.banner-login-prompt[hidden],.banner-editor-layout[hidden]{display:none}
+@media(max-width:980px){
+  .banner-editor-layout{grid-template-columns:minmax(0,1fr);gap:20px}
+  .player-banner-frame{width:min(560px,100%)}
+  .banner-inventory{width:100%}
+  .banner-item-grid{max-height:520px}
+}
+@media(max-width:560px){
+  .banner-editor-heading{align-items:flex-start}
+  .banner-editor-heading .btn{min-height:38px;padding:0 10px;font-size:10px}
+  .banner-inventory{padding:14px}
+  .banner-item-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .banner-item-action{opacity:1}
+  .banner-editor-footer{align-items:stretch;flex-direction:column-reverse}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+  <div class="banner-editor-heading">
+    <h1>Edit Player Banner</h1>
+    <a class="btn line" href="/player-login">Back to Profile</a>
+  </div>
+  <p id="pageStatus" role="status" aria-live="polite">Loading your player banner…</p>
+  <div class="banner-login-prompt" id="loginPrompt" hidden>
+    <p>Sign in with Steam and link a Season 2 signup to customize your banner.</p>
+    <a class="btn" href="/player-login">Open Player Profile</a>
+  </div>
+  <section class="banner-pose-picker" id="posePicker" aria-label="Choose a pose" hidden>
+    <h2>Choose a Pose</h2>
+    <div class="banner-pose-grid" id="poseGrid"></div>
+  </section>
+  <div class="banner-editor-layout" id="bannerEditorLayout" hidden>
+    <div class="banner-stage" id="bannerStage">
+      <div class="player-banner-frame" id="bannerViewport" aria-label="Player banner preview">
+        <div class="player-banner-canvas" id="bannerCanvas"></div>
+      </div>
+      <div class="swap-notice" id="swapNotice" hidden>
+        <span id="swapNoticeText">Choose the highlighted component to replace it.</span>
+        <button type="button" id="cancelTarget">Cancel</button>
+      </div>
+    </div>
+    <section class="banner-inventory" aria-label="Banner components">
+      <div class="banner-inventory-tabs" role="tablist" aria-label="Component types">
+        <button type="button" class="banner-inventory-tab" data-category="badges" aria-selected="true">Badges</button>
+        <button type="button" class="banner-inventory-tab" data-category="helmet" aria-selected="false">Helmets</button>
+        <button type="button" class="banner-inventory-tab" data-category="torso" aria-selected="false">Torso</button>
+        <button type="button" class="banner-inventory-tab" data-category="stick" aria-selected="false">Stick</button>
+        <button type="button" class="banner-inventory-tab" data-category="border" aria-selected="false">Borders</button>
+        <button type="button" class="banner-inventory-tab" data-category="stats" aria-selected="false">Stats</button>
+      </div>
+      <h2 id="inventoryTitle">Collectible Badges</h2>
+      <p class="banner-inventory-help" id="inventoryHelp"></p>
+      <div class="banner-item-grid" id="inventoryGrid"></div>
+      <div class="banner-editor-footer">
+        <span>Remember to save your changes.</span>
+        <button class="btn" id="saveBanner" type="button">Save Banner</button>
+      </div>
+      <p class="banner-editor-status" id="editorStatus" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <div class="swap-backdrop" id="swapBackdrop" hidden></div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/player-banner.js"></script>
+<script>
+(() => {
+  const pageStatus = document.getElementById('pageStatus');
+  const loginPrompt = document.getElementById('loginPrompt');
+  const posePicker = document.getElementById('posePicker');
+  const poseGrid = document.getElementById('poseGrid');
+  const editorLayout = document.getElementById('bannerEditorLayout');
+  const bannerStage = document.getElementById('bannerStage');
+  const bannerViewport = document.getElementById('bannerViewport');
+  const bannerCanvas = document.getElementById('bannerCanvas');
+  const swapNotice = document.getElementById('swapNotice');
+  const swapNoticeText = document.getElementById('swapNoticeText');
+  const swapBackdrop = document.getElementById('swapBackdrop');
+  const inventoryTitle = document.getElementById('inventoryTitle');
+  const inventoryHelp = document.getElementById('inventoryHelp');
+  const inventoryGrid = document.getElementById('inventoryGrid');
+  const editorStatus = document.getElementById('editorStatus');
+  const saveButton = document.getElementById('saveBanner');
+  const categories = {
+    badges: { title: 'Collectible Badges', field: '', items: signup => signup.badges || [] },
+    helmet: { title: 'Helmets', field: 'helmetSpriteId', items: signup => signup.helmetSprites || [] },
+    torso: {
+      title: 'Torso',
+      field: 'torsoSpriteId',
+      items: signup => signup.torsoSprites || [],
+    },
+    stick: { title: 'Stick', field: 'stickSpriteId', items: signup => signup.stickSprites || [] },
+    border: { title: 'Borders', field: 'borderSpriteId', items: signup => signup.borderSprites || [] },
+    stats: { title: 'Stats', field: '', items: () => [] },
+  };
+  const stats = [
+    'Goals', 'Volley Goals', 'Assists', 'Saves', 'Wins', 'Losses', 'Stick Saves', 'Body Saves',
+    'Passes', 'Games Played', 'Shots', 'Game-Winning Goals', 'Goals Against', 'Blocked Shots',
+    'Hits', 'Takeaways', 'Giveaways', 'Faceoffs Won', 'Time on Ice', 'Distance Skated',
+    'Goal Percentage', 'Goalie Games', 'Skater Games',
+    'Save Percentage', 'Games Scored In',
+    '3-Goal Games', '5-Goal Games', '10-Goal Games',
+    'Games With 100% Goal Percentage',
+    '100% Save Percentage Games', '10-Save Games', '20-Save Games', '30-Save Games',
+    'Donations', 'Skater Value', 'Goalie Value',
+  ];
+  let signup = null;
+  let activeCategory = 'badges';
+  let pendingTarget = null;
+  let dirty = false;
+  let editRevision = 0;
+  const notificationParams = new URLSearchParams(location.search);
+  const notificationCategory = notificationParams.get('category');
+  const notificationItemId = notificationParams.get('item') || '';
+  const notificationPoseId = notificationParams.get('pose') || '';
+  const notificationFocusPose = notificationParams.get('focus') === 'pose';
+  if (Object.prototype.hasOwnProperty.call(categories, notificationCategory))
+    activeCategory = notificationCategory;
+
+  const status = (message, kind = '') => {
+    editorStatus.textContent = message;
+    editorStatus.className = `banner-editor-status${kind ? ` ${kind}` : ''}`;
+  };
+  const markDirty = () => {
+    dirty = true;
+    editRevision += 1;
+  };
+  const itemRequirementsText = item => {
+    const requirements = item.requirements || {};
+    const stats = [
+      Number(requirements.goals) > 0 ? `${requirements.goals} goals` : '',
+      Number(requirements.volleyGoals) > 0 ? `${requirements.volleyGoals} volley goals` : '',
+      Number(requirements.assists) > 0 ? `${requirements.assists} assists` : '',
+      Number(requirements.saves) > 0 ? `${requirements.saves} saves` : '',
+      Number(requirements.shots) > 0 ? `${requirements.shots} shots` : '',
+      Number(requirements.goalPercentage) > 0
+        ? `${requirements.goalPercentage}% goal percentage` : '',
+      Number(requirements.goalieGames) > 0 ? `${requirements.goalieGames} goalie games` : '',
+      Number(requirements.skaterGames) > 0 ? `${requirements.skaterGames} skater games` : '',
+      Number(requirements.gamesScoredIn) > 0 ? `${requirements.gamesScoredIn} games with a goal` : '',
+      Number(requirements.gamesWith3Goals) > 0 ? `${requirements.gamesWith3Goals} games with 3+ goals` : '',
+      Number(requirements.gamesWith5Goals) > 0 ? `${requirements.gamesWith5Goals} games with 5+ goals` : '',
+      Number(requirements.gamesWith10Goals) > 0 ? `${requirements.gamesWith10Goals} games with 10+ goals` : '',
+      Number(requirements.gamesWith100PercentGoalPercentage) > 0
+        ? `${requirements.gamesWith100PercentGoalPercentage} games with 100% goal percentage` : '',
+      Number(requirements.gamesWith100PercentSavePercentage) > 0
+        ? `${requirements.gamesWith100PercentSavePercentage} games with 100% save percentage` : '',
+      Number(requirements.gamesWith10Saves) > 0 ? `${requirements.gamesWith10Saves} games with 10+ saves` : '',
+      Number(requirements.gamesWith20Saves) > 0 ? `${requirements.gamesWith20Saves} games with 20+ saves` : '',
+      Number(requirements.gamesWith30Saves) > 0 ? `${requirements.gamesWith30Saves} games with 30+ saves` : '',
+      Number(requirements.points) > 0 ? `${requirements.points} points` : '',
+    ].filter(Boolean);
+    return stats.join(item.requireAllStats === false ? ' or ' : ' and ');
+  };
+  const setTargetMode = target => {
+    pendingTarget = target;
+    const targeting = !!target;
+    if (targeting) {
+      swapNoticeText.textContent = target.category === 'stats'
+        ? `Choose a stat on your banner to replace with ${target.stat}.`
+        : target.itemId
+          ? 'Choose the badge slot to replace.'
+          : 'Choose a badge on your banner to clear it.';
+    }
+    document.body.classList.toggle('swap-mode', targeting);
+    editorLayout.classList.toggle('is-targeting', targeting);
+    bannerStage.classList.toggle('is-targeting', targeting);
+    swapBackdrop.hidden = !targeting;
+    swapNotice.hidden = !targeting;
+    renderBanner();
+  };
+  const renderBanner = () => {
+    window.MHLPlayerBanner.render(bannerViewport, bannerCanvas, signup, {
+      targeting: pendingTarget && pendingTarget.category,
+      onTarget: target => {
+        if (!pendingTarget || !signup) return;
+        if (target.category === 'badges') {
+          signup.badgeSlots = window.MHLPlayerBanner.replaceBadgeSlot(
+            signup.badgeSlots, target.slot, pendingTarget.itemId);
+          if (target.slot === 0) {
+            window.MHLPlayerBanner.ensureConfig(signup).defaultBadgeCleared = !pendingTarget.itemId;
+          }
+        } else if (target.category === 'stats') {
+          const equippedStats = window.MHLPlayerBanner.ensureConfig(signup).equippedStats;
+          equippedStats[target.slot] = pendingTarget.stat;
+        } else {
+          const field = categories[target.category].field;
+          window.MHLPlayerBanner.ensureConfig(signup)[field] = pendingTarget.itemId;
+        }
+        markDirty();
+        setTargetMode(null);
+        renderInventory();
+        status('Component updated. Save your banner to keep the change.');
+      },
+    });
+  };
+  const selectedPoseId = () => {
+    const config = window.MHLPlayerBanner.ensureConfig(signup);
+    return config.poseId || (signup.bannerDefaults || {}).poseId || '';
+  };
+  const renderPosePicker = () => {
+    const poses = signup && Array.isArray(signup.bannerPoses) ? signup.bannerPoses : [];
+    const orderedPoses = [
+      ...poses.filter(pose => pose.unlocked !== false),
+      ...poses.filter(pose => pose.unlocked === false),
+    ];
+    poseGrid.replaceChildren();
+    posePicker.hidden = !poses.length;
+    orderedPoses.forEach(pose => {
+      const poseName = String(pose.name || 'Pose');
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = `banner-pose-option${pose.unlocked === false ? ' locked' : ''}`;
+      option.dataset.poseId = pose.id;
+      option.disabled = pose.unlocked === false;
+      option.setAttribute('aria-pressed', String(pose.id === selectedPoseId()));
+      if (pose.previewImage) {
+        const image = document.createElement('img');
+        image.src = pose.previewImage;
+        image.alt = '';
+        option.append(image);
+      } else {
+        const placeholder = document.createElement('span');
+        placeholder.className = 'banner-pose-placeholder';
+        placeholder.textContent = poseName.slice(0, 1).toUpperCase();
+        placeholder.setAttribute('aria-hidden', 'true');
+        option.append(placeholder);
+      }
+      const name = document.createElement('strong');
+      name.textContent = pose.unlocked === false ? `${poseName} — Locked` : poseName;
+      option.append(name);
+      if (pose.unlocked === false) {
+        const requirements = document.createElement('small');
+        requirements.className = 'banner-pose-requirements';
+        requirements.textContent = itemRequirementsText(pose) || 'Contact league staff.';
+        option.append(requirements);
+      }
+      option.addEventListener('click', () => {
+        if (pose.unlocked === false) return;
+        const config = window.MHLPlayerBanner.ensureConfig(signup);
+        if (config.poseId === pose.id) return;
+        config.poseId = pose.id;
+        for (const field of [
+          'helmetSpriteId', 'torsoSpriteId', 'stickSpriteId', 'bannerSpriteId',
+        ]) {
+          const items = [
+            ...(signup.helmetSprites || []), ...(signup.torsoSprites || []),
+            ...(signup.stickSprites || []), ...(signup.bannerSprites || []),
+            ...(signup.borderSprites || []),
+          ];
+          if (!items.some(item => item.id === config[field] && item.poseId === pose.id))
+            config[field] = '';
+        }
+        markDirty();
+        if (pendingTarget) setTargetMode(null);
+        else renderBanner();
+        renderPosePicker();
+        renderAvailableCategories();
+        renderInventory();
+        status(`Pose changed to ${poseName}. Save your banner to keep the change.`);
+      });
+      poseGrid.append(option);
+    });
+  };
+  const renderAvailableCategories = () => {
+    const poseId = selectedPoseId();
+    document.querySelectorAll('[data-category]').forEach(button => {
+      const key = button.dataset.category;
+      const items = categories[key].items(signup);
+      const available = ['badges', 'stats'].includes(key)
+        || items.some(item => (key === 'border' || item.poseId === poseId) && item.image);
+      button.hidden = !available;
+      if (!available && key === activeCategory) activeCategory = 'badges';
+      button.setAttribute('aria-selected', String(key === activeCategory));
+    });
+  };
+  const itemCard = ({ title, image, description, selected, order, action, componentId = '', disabled = false, locked = false }) => {
+    const card = document.createElement('article');
+    card.className = `banner-inventory-card${selected ? ' selected' : ''}${locked ? ' locked' : ''}`;
+    if (componentId) {
+      card.dataset.componentId = componentId;
+      card.tabIndex = -1;
+    }
+    if (image) {
+      const thumbnail = document.createElement('img');
+      thumbnail.className = 'banner-item-image';
+      thumbnail.src = image;
+      thumbnail.alt = '';
+      card.append(thumbnail);
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'banner-item-placeholder';
+      placeholder.setAttribute('aria-hidden', 'true');
+      placeholder.textContent = title.slice(0, 1).toUpperCase();
+      card.append(placeholder);
+    }
+    if (order) {
+      const number = document.createElement('span');
+      number.className = 'banner-item-order';
+      number.textContent = String(order);
+      number.setAttribute('aria-label', `Stat position ${order}`);
+      card.append(number);
+    }
+    const name = document.createElement('strong');
+    name.textContent = title;
+    const detail = document.createElement('small');
+    detail.textContent = description || (selected ? 'Equipped on your banner.' : '');
+    card.append(name, detail);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'banner-item-action';
+    button.textContent = action.label;
+    button.disabled = disabled;
+    button.addEventListener('click', action.run);
+    card.append(button);
+    inventoryGrid.append(card);
+  };
+  const renderInventory = () => {
+    if (!signup) return;
+    renderAvailableCategories();
+    const definition = categories[activeCategory];
+    inventoryTitle.textContent = definition.title;
+    inventoryGrid.replaceChildren();
+    inventoryGrid.classList.toggle('banner-stat-grid', activeCategory === 'stats');
+    if (activeCategory === 'stats') {
+      inventoryHelp.textContent = 'Select up to three stats. Click a selected box to remove it; with three selected, choose one on the banner to replace.';
+      const config = window.MHLPlayerBanner.ensureConfig(signup);
+      const availableStats = stats.filter(stat =>
+        signup.donationsStatEnabled || stat !== 'Donations');
+      availableStats.forEach(stat => {
+        const selected = config.equippedStats.includes(stat);
+        const visibleEquippedStats = config.equippedStats.filter(item =>
+          signup.donationsStatEnabled || item !== 'Donations');
+        const full = visibleEquippedStats.length >= 3;
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'banner-stat-option';
+        option.textContent = stat;
+        option.setAttribute('aria-pressed', String(selected));
+        option.addEventListener('click', () => {
+          if (!selected && full) {
+            setTargetMode({ category: 'stats', stat });
+            return;
+          }
+          if (selected) {
+            config.equippedStats = config.equippedStats.filter(item => item !== stat);
+          } else {
+            const hiddenStatIndex = config.equippedStats.findIndex(item =>
+              !signup.donationsStatEnabled && item === 'Donations');
+            if (hiddenStatIndex >= 0) config.equippedStats[hiddenStatIndex] = stat;
+            else config.equippedStats = [...config.equippedStats, stat];
+          }
+          markDirty();
+          renderBanner();
+          renderInventory();
+          status(selected
+            ? `${stat} removed. Save your banner to keep the change.`
+            : `${stat} added. Save your banner to keep the change.`);
+        });
+        inventoryGrid.append(option);
+      });
+      return;
+    }
+
+    if (activeCategory === 'badges') {
+      inventoryHelp.textContent = 'Hover over an unlocked badge and choose Equip, then select one of the three highlighted badge slots. Use Clear slot to remove a badge.';
+      const slots = Array.isArray(signup.badgeSlots) ? signup.badgeSlots : [];
+      itemCard({
+        title: 'Clear badge slot',
+        image: '',
+        description: 'Remove the badge from a selected slot.',
+        selected: !slots.some(Boolean),
+        action: { label: 'Clear', run: () => setTargetMode({ category: 'badges', itemId: '' }) },
+      });
+      const badges = signup.badges || [];
+      const orderedBadges = [
+        ...badges.filter(badge => badge.unlocked !== false),
+        ...badges.filter(badge => badge.unlocked === false),
+      ];
+      if (!badges.length) {
+        const empty = document.createElement('p');
+        empty.className = 'banner-editor-status';
+        empty.textContent = 'No collectible badges have been added yet.';
+        inventoryGrid.append(empty);
+      }
+      orderedBadges.forEach(badge => {
+        const isEquipped = slots.includes(badge.id);
+        itemCard({
+          title: badge.unlocked ? badge.name || 'Badge' : `${badge.name || 'Badge'} — Locked`,
+          image: badge.image,
+          description: badge.description || '',
+          selected: isEquipped,
+          componentId: badge.id,
+          locked: badge.unlocked === false,
+          action: {
+            label: badge.unlocked ? 'Equip' : 'Locked',
+            run: () => setTargetMode({ category: 'badges', itemId: badge.id }),
+          },
+          disabled: !badge.unlocked,
+        });
+      });
+      return;
+    }
+
+    inventoryHelp.textContent = `Choose a ${definition.title.toLowerCase()} sprite and click Equip to apply it to your banner.`;
+    const config = window.MHLPlayerBanner.ensureConfig(signup);
+    const selectedId = config[definition.field] || '';
+    const items = definition.items(signup)
+      .filter(item => activeCategory === 'border' || item.poseId === selectedPoseId())
+      .map(item => {
+        if (activeCategory !== 'torso') return item;
+        const itemName = String(item.name || '').trim().toLowerCase();
+        const pairedBackground = itemName && (signup.backgroundSprites || []).find(background =>
+          background.poseId === item.poseId
+          && String(background.name || '').trim().toLowerCase() === itemName);
+        const locked = item.unlocked === false || (pairedBackground && pairedBackground.unlocked === false);
+        const requirements = [...new Set([
+          itemRequirementsText(item),
+          pairedBackground && itemRequirementsText(pairedBackground),
+        ].filter(Boolean))].join(' · ');
+        return {
+          ...item,
+          unlocked: !locked,
+          lockedRequirements: requirements,
+        };
+      });
+    const defaultId = (signup.bannerDefaults || {})[activeCategory];
+    const unlockedItems = items.filter(item => item.unlocked !== false && item.image);
+    const defaultItem = unlockedItems.find(item => item.id === defaultId) || unlockedItems[0];
+    const selectDefault = () => {
+      config[definition.field] = '';
+      markDirty();
+      renderBanner();
+      renderInventory();
+      status('Default component selected. Save your banner to keep the change.');
+    };
+    itemCard({
+      title: 'Use default',
+      image: defaultItem && defaultItem.image,
+      description: 'Use the administrator’s default sprite.',
+      selected: !selectedId,
+      action: {
+        label: 'Equip',
+        run: selectDefault,
+      },
+    });
+    const remainingItems = items.filter(item => item.image && (item.unlocked === false
+      || (item.id !== defaultId && item.id !== (defaultItem && defaultItem.id))));
+    const orderedItems = [
+      ...remainingItems.filter(item => item.unlocked !== false),
+      ...remainingItems.filter(item => item.unlocked === false),
+    ];
+    orderedItems.forEach(item => {
+      const selected = selectedId === item.id;
+      itemCard({
+        title: item.unlocked === false
+          ? `${item.name || `${definition.title} sprite`} — Locked`
+          : item.name || `${definition.title} sprite`,
+        image: item.image,
+        selected,
+        componentId: item.id,
+        locked: item.unlocked === false,
+        description: item.unlocked === false
+          ? item.lockedRequirements || itemRequirementsText(item) || 'Contact league staff.'
+          : selected ? 'Currently equipped.'
+            : activeCategory === 'border' ? item.description || '' : '',
+        action: {
+          label: item.unlocked === false ? 'Locked' : 'Equip',
+          run: () => {
+            config[definition.field] = item.id;
+            markDirty();
+            renderBanner();
+            renderInventory();
+            status('Component updated. Save your banner to keep the change.');
+          },
+        },
+        disabled: item.unlocked === false,
+      });
+    });
+  };
+
+  document.querySelectorAll('[data-category]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (pendingTarget) setTargetMode(null);
+      activeCategory = button.dataset.category;
+      renderAvailableCategories();
+      renderInventory();
+      status('');
+    });
+  });
+  document.getElementById('cancelTarget').addEventListener('click', () => setTargetMode(null));
+  swapBackdrop.addEventListener('click', () => setTargetMode(null));
+  window.addEventListener('resize', () => window.MHLPlayerBanner.fit(bannerViewport, bannerCanvas));
+  if ('ResizeObserver' in window)
+    new ResizeObserver(() => window.MHLPlayerBanner.fit(bannerViewport, bannerCanvas)).observe(bannerViewport);
+
+  saveButton.addEventListener('click', async () => {
+    if (!signup) return;
+    saveButton.disabled = true;
+    status('Saving banner…');
+    const savedRevision = editRevision;
+    try {
+      const config = window.MHLPlayerBanner.ensureConfig(signup);
+      const response = await fetch('/api/player/banner-config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...config, badgeSlots: signup.badgeSlots || ['', '', ''] }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save your banner.');
+      const editsWereMadeDuringSave = editRevision !== savedRevision;
+      if (!editsWereMadeDuringSave) {
+        signup.bannerConfig = result.bannerConfig;
+        if (Array.isArray(result.badgeSlots)) signup.badgeSlots = result.badgeSlots;
+        dirty = false;
+      }
+      renderBanner();
+      renderPosePicker();
+      renderInventory();
+      status(editsWereMadeDuringSave
+        ? 'Saved. Newer edits still need saving.'
+        : 'Banner saved.', 'success');
+    } catch (error) {
+      status(error.message || 'Could not save your banner.', 'error');
+    } finally {
+      saveButton.disabled = false;
+    }
+  });
+
+  window.addEventListener('beforeunload', event => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
+  const loadBanner = async () => {
+    try {
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
+      const session = await sessionResponse.json();
+      if (!session.authenticated) {
+        pageStatus.textContent = 'Sign in with Steam to customize your player banner.';
+        loginPrompt.hidden = false;
+        return;
+      }
+      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const result = await response.json();
+      if (response.status === 404) {
+        pageStatus.textContent = result.error || 'No signup was found for this Steam profile.';
+        loginPrompt.hidden = false;
+        return;
+      }
+      if (!response.ok) throw new Error(result.error || 'Could not load your player banner.');
+      signup = result.signup;
+      editorLayout.hidden = false;
+      loginPrompt.hidden = true;
+      pageStatus.hidden = true;
+      window.MHLPlayerBanner.ensureConfig(signup);
+      if (notificationPoseId) {
+        const pose = (signup.bannerPoses || []).find(item =>
+          item.id === notificationPoseId && item.unlocked !== false);
+        if (pose) signup.bannerConfig.poseId = pose.id;
+      }
+      renderPosePicker();
+      renderAvailableCategories();
+      renderBanner();
+      renderInventory();
+      const target = notificationFocusPose
+        ? Array.from(poseGrid.children).find(option => option.dataset.poseId === notificationPoseId)
+        : Array.from(inventoryGrid.children).find(card => card.dataset.componentId === notificationItemId);
+      if (target) {
+        target.classList.add('notification-target');
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      pageStatus.textContent = error.message || 'Could not load your player banner. Please reload and try again.';
+      pageStatus.classList.add('error');
+      loginPrompt.hidden = false;
+    }
+  };
+  loadBanner();
+})();
+</script>
+</body>
+</html>

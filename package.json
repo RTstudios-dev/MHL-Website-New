@@ -1,0 +1,19 @@
+{
+  "name": "mhl-website",
+  "version": "1.0.0",
+  "description": "Miniature Hockey League website",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "hash-password": "node hash-password.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ssh2-sftp-client": "10.0.3",
+    "stripe": "^23.2.0"
+  }
+}
