@@ -14,7 +14,7 @@
 //   The public mod roster endpoint exposes linked Steam IDs, player values, tracked stats, and the Ice Cap.
 //   NODE_ENV=production  won't start without a password
 //   TRUST_PROXY=1        set when behind a proxy so the login lockout sees the real ip
-const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { AsyncLocalStorage } = require('async_hooks');
 const {
   applyCompletedGame,
@@ -293,6 +293,31 @@ const STATIC = {
   '/discord-logo.png': ['discord-logo.png', 'image/png'],
   '/steam-logo.png': ['Steam-logo.png', 'image/png'],
 };
+
+// Static files are kept in memory and re-read only when they change on disk.
+// Each gets an ETag so a returning browser gets a tiny 304 instead of the whole file.
+const staticFiles = new Map(); // file path -> { mtimeMs, size, body, etag }
+const readStatic = file => {
+  const stat = fs.statSync(file);
+  const cached = staticFiles.get(file);
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached;
+  const body = fs.readFileSync(file);
+  const etag = '"' + crypto.createHash('sha1').update(body).digest('base64url') + '"';
+  const entry = { mtimeMs: stat.mtimeMs, size: stat.size, body, etag };
+  staticFiles.set(file, entry);
+  return entry;
+};
+const notModified = (req, res, entry, headers) => {
+  const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//, ''));
+  if (!tags.includes(entry.etag)) return false;
+  res.writeHead(304, { ETag: entry.etag, ...headers });
+  res.end();
+  return true;
+};
+// Images change rarely: let browsers reuse them for a day without asking.
+// HTML, CSS and JS revalidate on every load (cheap 304s) so deploys show up at once.
+const staticCacheControl = (urlPath, type) =>
+  urlPath === '/admin' ? 'no-store' : type.startsWith('image/') ? 'public, max-age=86400' : 'no-cache';
 
 const sessions = new Map(); // token -> expiry
 const SESSION_MS = 12 * 3600 * 1000;
@@ -1077,16 +1102,35 @@ const sendSandboxHtml = (res, code, body, extra = {}) => {
     ...extra,
   });
 };
+// Text responses (HTML, CSS, JS, JSON) are gzipped when the browser accepts it.
+const COMPRESSIBLE_TYPE = /^(text\/|application\/(json|javascript))/;
+const gzipCache = new WeakMap(); // Buffer body -> gzipped copy, so cached static files compress once
+const gzipBody = payload => {
+  if (!Buffer.isBuffer(payload)) return zlib.gzipSync(payload);
+  let gz = gzipCache.get(payload);
+  if (!gz) gzipCache.set(payload, gz = zlib.gzipSync(payload));
+  return gz;
+};
 const send = (res, code, body, type = 'application/json', extra = {}) => {
-  res.writeHead(code, {
+  let payload = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  const headers = {
     'Content-Type': type, 'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Content-Security-Policy': CSP,
     ...extra,
-  });
-  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  };
+  if (COMPRESSIBLE_TYPE.test(type) && !headers['Content-Length'] && !headers['Content-Encoding']) {
+    headers.Vary = 'Accept-Encoding';
+    const acceptsGzip = /\bgzip\b/.test(String(res.req && res.req.headers['accept-encoding'] || ''));
+    if (acceptsGzip && Buffer.byteLength(payload) > 1024) {
+      payload = gzipBody(payload);
+      headers['Content-Encoding'] = 'gzip';
+    }
+  }
+  res.writeHead(code, headers);
+  res.end(payload);
 };
 const sendMp4Buffer = (req, res, buffer) => {
   const baseHeaders = {
@@ -7781,7 +7825,10 @@ const handleRequest = async (req, res) => {
     if (req.method === 'GET' && (/^\/logo\.(png|webp|jpg)$/.test(p) || p === '/favicon.ico')) {
       const logo = findLogo();
       if (!logo || (p !== '/favicon.ico' && p !== logo.url)) return send(res, 404, 'Not found', 'text/plain');
-      return send(res, 200, fs.readFileSync(logo.file), logo.type, { 'Cache-Control': 'no-cache' });
+      const logoFile = readStatic(logo.file);
+      const logoHeaders = { 'Cache-Control': 'no-cache', ETag: logoFile.etag };
+      if (notModified(req, res, logoFile, logoHeaders)) return;
+      return send(res, 200, logoFile.body, logo.type, logoHeaders);
     }
     // same html for every team, just with the right title and preview tags
     const tm = p.match(/^\/team\/([^/]+)$/);
@@ -7821,12 +7868,15 @@ const handleRequest = async (req, res) => {
       ), JS, { 'Cache-Control': 'no-store' });
     const s = STATIC[p];
     if (s && req.method === 'GET') {
-      const extra = { 'Cache-Control': p === '/admin' ? 'no-store' : 'no-cache' };
+      const extra = { 'Cache-Control': staticCacheControl(p, s[1]) };
       if (p === '/admin') extra['X-Robots-Tag'] = 'noindex';
-      const body = fs.readFileSync(path.join(DIR, s[0]));
-      return currentSandbox()
-        ? sendSandboxHtml(res, 200, body, extra)
-        : send(res, 200, body, s[1], extra);
+      const file = readStatic(path.join(DIR, s[0]));
+      if (currentSandbox()) return sendSandboxHtml(res, 200, file.body, extra);
+      if (p !== '/admin') {
+        extra.ETag = file.etag;
+        if (notModified(req, res, file, extra)) return;
+      }
+      return send(res, 200, file.body, s[1], extra);
     }
     if (p.startsWith('/api/')) return send(res, 404, { error: 'Not found' });
     send(res, 404, '<!doctype html><meta charset="utf-8"><title>Not found | MHL</title><p style="font:18px Montserrat,system-ui;padding:40px">Page not found. <a href="/">Back to the MHL home page</a></p>', HTML);
