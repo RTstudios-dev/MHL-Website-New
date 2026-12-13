@@ -1813,6 +1813,31 @@ function syncSignupPlayers(data) {
   }
   return changed;
 }
+const assignCaptainTeamMemberships = data => {
+  if (!data || !Array.isArray(data.season2Teams) || !Array.isArray(data.signups))
+    return false;
+
+  const signupsById = new Map(data.signups
+    .filter(signup => signup && signup.id)
+    .map(signup => [signup.id, signup]));
+  const assignedCaptainIds = new Set();
+  let changed = false;
+  for (const team of data.season2Teams) {
+    if (!team || !team.id || !team.captainSignupId || assignedCaptainIds.has(team.captainSignupId))
+      continue;
+
+    const captain = signupsById.get(team.captainSignupId);
+    if (!captain || captain.pugOnly)
+      continue;
+
+    assignedCaptainIds.add(captain.id);
+    if (captain.team !== team.id) {
+      captain.team = team.id;
+      changed = true;
+    }
+  }
+  return changed;
+};
 const draftPrice = signup => {
   const { skaterValue, goalieValue } = signupValues(signup);
   return Math.max(skaterValue, goalieValue);
@@ -3565,6 +3590,7 @@ function sanitize(d) {
     if (!signupIds.has(team.captainSignupId) || captains.has(team.captainSignupId)) team.captainSignupId = '';
     else captains.add(team.captainSignupId);
   }
+  assignCaptainTeamMemberships({ season2Teams, signups });
   const assistantCaptains = new Set();
   for (const team of season2Teams) {
     const assistant = signups.find(signup => signup.id === team.assistantCaptainSignupId);
@@ -3647,6 +3673,7 @@ function teamPageHtml(req, team, season = 'season1') {
 
 const cloneSandboxData = data => JSON.parse(JSON.stringify(data));
 const writeData = d => {
+  assignCaptainTeamMemberships(d);
   const sandbox = currentSandbox();
   if (sandbox) {
     sandbox.data = cloneSandboxData(d);
@@ -3678,6 +3705,7 @@ const readData = () => {
   }
   normalizeTeamSlugs(data.teams);
   normalizeTeamSlugs(data.season2Teams);
+  if (assignCaptainTeamMemberships(data)) changed = true;
   if (migrateTrackedStats(data)) changed = true;
   if (ensureTrackedGameNumbers(data)) changed = true;
   if (!Array.isArray(data.leagueTransferRequests)) {
@@ -7071,6 +7099,11 @@ const handleRequest = async (req, res) => {
       return send(res, 200, {
         logs: Array.isArray(logs) ? logs.slice(0, MAX_STATS_IMPORT_LOGS) : [],
       });
+    }
+    if (p === '/api/admin/schedule-times' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+      const matches = readData().season2Matches.map(({ id, date }) => ({ id, date }));
+      return send(res, 200, { matches });
     }
     if (p === '/api/admin/draft-countdown' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });

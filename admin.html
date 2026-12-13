@@ -342,6 +342,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 const MHLA = (() => {
   const root = document.getElementById('root');
   let D = null, dirty = false, tab = 'teams', teamSeason = 'season2', matchSeason = 'season2', trackedMatchSeason = 'pug', acceptingTrackedMatchId = '', trackedMatchError = '', resolvingReportId = '', reportsError = '', mhlProAuthNotice = '', playerFilter = '', playerSearch = '', signupSort = 'value-desc', signupSearch = '', trackedStatsEdits = {}, season2TrackedStatsEdits = {}, trackedGameStatsEdits = {}, achievementPlayerEdits = {}, achievementAdminCategory = 'daily', playerStatField = 'season2:goals', statsImportReports = null, statsImportMessage = '', bannerImportMessage = '';
+  let season2ScheduleDates = new Map(), scheduleRefreshTimer = 0, scheduleRefreshInFlight = false;
   let draftCountdownDateTime = '', draftCountdownStreamUrl = '', draftCountdownStatus = '', draftCountdownSaving = false;
   let websiteTestAspect = '16/9';
   let websiteTestState = null;
@@ -820,6 +821,7 @@ const MHLA = (() => {
       h('button', { type: 'button', 'aria-pressed': String(matchSeason === value), onclick: () => {
         matchSeason = value;
         draw();
+        if (value === 'season2') refreshSeason2ScheduleDates();
       } }, label)));
   const playoffMatchCount = stage => {
     const rounds = matchRounds(), matches = matchList();
@@ -865,6 +867,39 @@ const MHLA = (() => {
     const s = document.getElementById('status');
     if (s) { s.textContent = 'Unsaved changes'; s.className = 'status dirty'; }
     const b = document.getElementById('saveBtn'); if (b) b.disabled = false;
+  }
+  async function refreshSeason2ScheduleDates() {
+    if (!D || tab !== 'schedule' || matchSeason !== 'season2' || document.hidden ||
+        scheduleRefreshInFlight ||
+        (document.activeElement && document.activeElement.closest('.ed.match'))) return;
+    scheduleRefreshInFlight = true;
+    try {
+      const response = await fetch('/api/admin/schedule-times', { cache: 'no-store' });
+      if (response.status === 401) {
+        window.clearInterval(scheduleRefreshTimer);
+        scheduleRefreshTimer = 0;
+        login('Your admin session ended. Log in again to continue.');
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not refresh scheduled game times.');
+      const latestDates = new Map(result.matches.map(match => [match.id, match.date]));
+      let changed = false;
+      D.season2Matches.forEach(match => {
+        if (!latestDates.has(match.id)) return;
+        const latestDate = latestDates.get(match.id);
+        if (match.date === season2ScheduleDates.get(match.id) && match.date !== latestDate) {
+          match.date = latestDate;
+          changed = true;
+        }
+      });
+      season2ScheduleDates = latestDates;
+      if (changed) draw();
+    } catch (error) {
+      console.error('Could not refresh scheduled game times:', error);
+    } finally {
+      scheduleRefreshInFlight = false;
+    }
   }
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -1089,6 +1124,7 @@ const MHLA = (() => {
         return;
       }
       D = await response.json();
+      season2ScheduleDates = new Map((D.season2Matches || []).map(match => [match.id, match.date]));
       if (D.adminAccess !== true) {
         login('Your admin session ended. Log in again to continue.');
         return;
@@ -1167,6 +1203,9 @@ const MHLA = (() => {
       trackedGameOpenStates.clear();
       dirty = false;
       draw();
+      if (!scheduleRefreshTimer)
+        scheduleRefreshTimer = window.setInterval(refreshSeason2ScheduleDates, 5000);
+      refreshSeason2ScheduleDates();
     } catch (error) {
       console.error('Could not initialize the admin view:', error);
       initializationError(error);
@@ -1227,6 +1266,7 @@ const MHLA = (() => {
       s.className = 'status dirty'; b.disabled = false; return false;
     }
     D = await r.json();
+    season2ScheduleDates = new Map((D.season2Matches || []).map(match => [match.id, match.date]));
     trackedStatsEdits = {};
     season2TrackedStatsEdits = {};
     trackedGameStatsEdits = {};
@@ -1590,7 +1630,11 @@ const MHLA = (() => {
       TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => {
         tab = k;
         if (k === 'logs') loadStatsImportLogs();
-        else { draw(); scrollTo(0, 0); }
+        else {
+          draw();
+          scrollTo(0, 0);
+          if (k === 'schedule') refreshSeason2ScheduleDates();
+        }
       } }, t)));
     const bar = h('header', { class: 'bar' }, h('div', { class: 'wrap' },
       h('a', { class: 'admin-brand', href: '/', target: '_blank', 'aria-label': 'MHL home' },
