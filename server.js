@@ -1621,7 +1621,7 @@ const achievementRewardFor = (data, achievement) => {
     rewardComponentName: component && component.name || '',
   };
 };
-const playerAchievementsPayloadFor = (data, signup) => {
+const playerAchievementsPayloadFor = (data, signup, { persist = true } = {}) => {
   const progress = playerAchievementProgressFor(data, signup);
   const reset = resetAchievementPeriods(progress);
   const xpSync = syncProgressXp(
@@ -1630,7 +1630,7 @@ const playerAchievementsPayloadFor = (data, signup) => {
     data.achievementConfig,
   );
   data.playerAchievementProgress[signup.id] = reset.progress;
-  if (reset.changed || xpSync.changed) writeData(data);
+  if (persist && (reset.changed || xpSync.changed)) writeData(data);
   return {
     xp: reset.progress.xp,
     level: levelForXp(reset.progress.xp),
@@ -1648,6 +1648,20 @@ const playerAchievementsPayloadFor = (data, signup) => {
     })),
     notifications: reset.progress.notifications.filter(item => !item.read),
   };
+};
+// What the game mod shows without signing the player in. Works on a copy of the progress,
+// so a public request can never write anything, and leaves the notifications out.
+const publicAchievementsPayloadFor = (data, signup) => {
+  const view = {
+    ...data,
+    playerAchievementProgress: {
+      ...data.playerAchievementProgress,
+      [signup.id]: structuredClone((data.playerAchievementProgress || {})[signup.id] || null),
+    },
+  };
+  const { notifications, ...payload } =
+    playerAchievementsPayloadFor(view, signup, { persist: false });
+  return payload;
 };
 const modRosterSnapshot = data => {
   const seenSteamIds = new Set();
@@ -4164,8 +4178,12 @@ const normalizeStatsReports = rawReports => {
       }
     }
 
+    // What the game server declared. Older mods and servers that have not said send nothing.
+    const matchType = ['league', 'pug'].includes(rawReport.matchType) ? rawReport.matchType : '';
+
     reports.push({
       gameId, playedAt, target, completed, blueScore, redScore, players, events,
+      ...(matchType ? { matchType } : {}),
     });
   }
 
@@ -4550,7 +4568,11 @@ const processLiveTrackedReport = (data, report) => {
   if (report.players.length) game.players = report.players;
   if (!report.completed) return { accepted: addedEvents, ignored: 0, changed: true };
 
-  const teams = season2TeamsForPlayers(data, game.players);
+  // A declared match type decides; only without one do the rosters. A league game whose rosters do
+  // not name two teams still waits for review as Season 2, with the teams unknown.
+  const rosterTeams = season2TeamsForPlayers(data, game.players);
+  const leagueGame = report.matchType ? report.matchType === 'league' : !!rosterTeams;
+  const teams = leagueGame ? rosterTeams || { blueTeamId: '', redTeamId: '' } : null;
   const trackedTarget = teams ? 'season2' : 'pug';
   recordTrackedGameReports(data, {
     gameId: game.id,
@@ -6892,6 +6914,22 @@ const handleRequest = async (req, res) => {
       if (roster.error) return send(res, 409, { error: roster.error });
       return send(res, 200, roster);
     }
+    if (p === '/api/mod/public-achievements' && req.method === 'GET') {
+      if (!allowPublic(publicLimitKey('mod-public-achievements', req), 60, 60 * 1000)) {
+        return send(res, 429, { error: 'Too many achievement requests. Try again shortly.' });
+      }
+
+      const steamId = url.searchParams.get('steamId') || '';
+      if (!/^7656\d{13}$/.test(steamId))
+        return send(res, 400, { error: 'A Steam ID is required.' });
+      const data = readData();
+      const signup = signupForPlayer(data, {
+        steamId,
+        profileUrl: `https://steamcommunity.com/profiles/${steamId}`,
+      });
+      if (!signup) return send(res, 404, { error: 'No signup is linked to this Steam profile.' });
+      return send(res, 200, publicAchievementsPayloadFor(data, signup));
+    }
     if (p === '/api/mod/roster' && req.method === 'GET') {
       if (!allowPublic(publicLimitKey('mod-roster', req), 30, 60 * 1000)) {
         return send(res, 429, { error: 'Too many roster requests. Try again shortly.' });
@@ -6937,6 +6975,7 @@ const handleRequest = async (req, res) => {
         gameId: payload.gameId,
         playedAt: payload.playedAt,
         target: payload.target,
+        matchType: payload.matchType,
         completed: payload.completed,
         blueScore: payload.blueScore,
         redScore: payload.redScore,

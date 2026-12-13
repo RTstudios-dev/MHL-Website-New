@@ -229,6 +229,8 @@ const applyCompletedGame = ({
         achievement.requirements, achievement.requireAllStats, stats);
       if (!state.complete) continue;
       completedIds.push(achievement.id);
+      progress.completedAt = progress.completedAt || {};
+      progress.completedAt[`${category}:${achievement.id}`] = new Date(timestamp).toISOString();
       const earned = addXp(progress, achievement.xp);
       const completion = {
         id: achievement.id,
@@ -296,6 +298,9 @@ const playerAchievementList = (config, progress, lifetimeStats) => {
         ratio: state.ratio,
         progressStats: state.stats,
         completed: completed.includes(achievement.id),
+        // Empty for achievements unlocked before dates were recorded.
+        completedAt: (completed.includes(achievement.id)
+          && current.completedAt && current.completedAt[`${category}:${achievement.id}`]) || '',
       });
     }
   }
