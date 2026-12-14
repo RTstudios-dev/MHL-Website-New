@@ -21,35 +21,69 @@
 <header class="mtop" id="mtop"></header>
 <main class="main" id="main">
 <div class="home-mast">
-  <a class="home-mark" href="/" aria-label="MHL home">
-    <img class="home-mark-logo" src="/logo.webp" alt="MHL">
-  </a>
-  <h1>Miniature Hockey League</h1>
-  <p id="season">Smaller rink, faster play. 8 teams to playoffs after every team plays every team in groups stage.</p>
-  <div class="facts" aria-label="League totals">
-    <div><b id="fTeams" class="num">0</b><small>Teams</small></div>
-    <div><b id="fActivePlayers" class="num">0</b><small>Active players</small></div>
-    <div><b id="fGoals" class="num">0</b><small>Goals tracked</small></div>
-  </div>
-  <section class="home-countdown" id="nextMatchCountdown" aria-label="Next match countdown" hidden>
-    <h2 id="countdownTitle">Next Match In</h2>
-    <div class="home-countdown-controls">
-      <div class="home-countdown-clock" id="countdownClock" role="timer" aria-label="Time remaining until next match" aria-live="off">
-        <div><strong id="countdownDays">00</strong><small>Days</small></div>
-        <div><strong id="countdownHours">00</strong><small>Hours</small></div>
-        <div><strong id="countdownMinutes">00</strong><small>Mins</small></div>
-        <div><strong id="countdownSeconds">00</strong><small>Secs</small></div>
-      </div>
-      <a class="home-countdown-stream" id="homepageStreamLink" href="" target="_blank" rel="noopener noreferrer" aria-label="Open the Twitch stream" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h18v14l-5 5h-4l-3 3v-3H4V2ZM6 4v15h5v2l2-2h3l4-4V4H6Z"/><path d="M11 8h2v5h-2zm5 0h2v5h-2z"/></svg>
+  <div class="home-mast-copy">
+    <div class="home-mast-copy-main">
+      <span class="home-season-tag" id="homeSeasonTag">Season 2</span>
+      <a class="home-mark" href="/" aria-label="MHL home">
+        <img class="home-mark-logo" src="/logo.webp" alt="MHL">
       </a>
-      <a class="btn home-draft-watch" id="homepageWatchNow" href="" target="_blank" rel="noopener noreferrer" hidden>
-        <span id="homepageWatchLabel">Watch Now</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h18v14l-5 5h-4l-3 3v-3H4V2ZM6 4v15h5v2l2-2h3l4-4V4H6Z"/><path d="M11 8h2v5h-2zm5 0h2v5h-2z"/></svg>
-      </a>
+      <h1><span>Miniature Hockey</span><span>League</span></h1>
+      <p id="season">Smaller rink, faster play. 8 teams to playoffs after every team plays every team in groups stage.</p>
     </div>
-    <div class="home-countdown-matchup" id="nextMatchTeams"></div>
-  </section>
+    <section class="home-countdown home-countdown-left" id="nextMatchCountdown" aria-label="Next match countdown" hidden>
+      <h2 id="countdownTitle">Next Match In</h2>
+      <div class="home-countdown-controls">
+        <div class="home-countdown-clock" id="countdownClock" role="timer" aria-label="Time remaining until next match" aria-live="off">
+          <div><strong id="countdownDays">00</strong><small>Days</small></div>
+          <div><strong id="countdownHours">00</strong><small>Hours</small></div>
+          <div><strong id="countdownMinutes">00</strong><small>Mins</small></div>
+          <div><strong id="countdownSeconds">00</strong><small>Secs</small></div>
+        </div>
+        <span class="home-countdown-date-separator" id="nextMatchDateSeparator" aria-hidden="true" hidden>-</span>
+        <div class="home-countdown-local-time" id="nextMatchLocalTime" hidden>
+          <time id="nextMatchDateTime"></time>
+          <small>your local time</small>
+        </div>
+        <a class="home-countdown-stream" id="homepageStreamLink" href="" target="_blank" rel="noopener noreferrer" aria-label="Open the Twitch stream" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h18v14l-5 5h-4l-3 3v-3H4V2ZM6 4v15h5v2l2-2h3l4-4V4H6Z"/><path d="M11 8h2v5h-2zm5 0h2v5h-2z"/></svg>
+        </a>
+        <a class="btn home-draft-watch" id="homepageWatchNow" href="" target="_blank" rel="noopener noreferrer" hidden>
+          <span id="homepageWatchLabel">Watch Now</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h18v14l-5 5h-4l-3 3v-3H4V2ZM6 4v15h5v2l2-2h3l4-4V4H6Z"/><path d="M11 8h2v5h-2zm5 0h2v5h-2z"/></svg>
+        </a>
+      </div>
+      <div class="home-countdown-matchup" id="nextMatchTeams"></div>
+    </section>
+  </div>
+  <div class="home-mast-right">
+    <div class="home-server-stats" aria-label="Server statistics">
+      <div><b id="fTeams">0</b><small>Teams</small></div>
+      <div><b id="fActivePlayers">0</b><small>Active players</small></div>
+      <div><b id="fGoals">0</b><small>Goals tracked</small></div>
+    </div>
+    <section class="home-podium" aria-labelledby="homePodiumTitle">
+      <div class="home-podium-heading">
+        <h2 id="homePodiumTitle">Top Players</h2>
+        <span id="homePodiumStatLabel">Points</span>
+      </div>
+      <ol class="home-podium-stages" id="homePodium"></ol>
+    </section>
+    <div class="home-mast-actions" aria-label="League links">
+      <a class="btn home-mast-action home-mast-action-discord" id="homeDiscordButton" aria-label="Discord" aria-disabled="true" tabindex="-1">
+        <img src="/discord-logo.png" alt="">
+        <span>Discord</span>
+      </a>
+      <a class="btn home-mast-action home-mast-action-profile" id="homeProfileButton" href="/player-login">
+        <span class="home-mast-action-avatar" aria-hidden="true">
+          <img id="homeProfilePhoto" alt="" hidden>
+          <svg id="homeProfileIcon" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>
+        </span>
+        <span>View Profile</span>
+      </a>
+      <a class="btn home-mast-action home-mast-action-signup" href="/sign-up"><img src="/sign-up-logo.png" alt=""><span>Sign Up</span></a>
+    </div>
+    <button class="btn home-watch-coming-soon" type="button" disabled>Watch pugs Live - Coming Soon</button>
+  </div>
   <span class="season-lights home-title-lights" aria-hidden="true">
     <svg viewBox="0 0 849 40" preserveAspectRatio="none" focusable="false">
       <path class="season-light-wire" d="M0 6 C35 6 35 11 70 11 S105 6 140 6 S175 11 210 11 S245 6 280 6 S315 11 350 11 S385 6 420 6 S455 11 490 11 S525 6 560 6 S595 11 630 11 S665 6 700 6 S735 11 770 11 S805 6 840 6 L849 6"/>
@@ -187,25 +221,162 @@
     return total + (Number(signup.trackedStats && signup.trackedStats.goals) || 0);
   }, 0);
 
+  const podiumStat = MHL.podiumStatOptions.find(option => option.key === D.site.podiumStat)
+    || MHL.podiumStatOptions[0];
+  $('homePodiumStatLabel').textContent = podiumStat.label;
+  const signups = Array.isArray(D.signups) ? D.signups : [];
+  const signupsById = new Map(signups.map(signup => [signup.id, signup]));
+  const playersBySignupId = new Map(D.players
+    .filter(player => player.signupId)
+    .map(player => [player.signupId, player]));
+  const podiumRows = activePlayers.map(player => ({
+    player,
+    signup: signupsById.get(player.signupId) || null,
+  }));
+  for (const signup of signups) {
+    if (!playersBySignupId.has(signup.id)) podiumRows.push({ signup, player: null });
+  }
+  const podiumPlayers = podiumRows.map(({ signup, player }) => {
+    const stats = seasonTwoActive
+      ? (signup && signup.season2TrackedStats) || (player && player.season2TrackedStats)
+      : (signup && signup.trackedStats) || (player && player.trackedStats);
+    let rawValue;
+    if (podiumStat.key === 'points') {
+      rawValue = signup && signup[seasonTwoActive ? 'season2Points' : 'points'];
+      if (!signup || !Number.isFinite(Number(rawValue))) {
+        rawValue = MHL.playerPoints(
+          stats || {},
+          (signup && signup.position) || (player && player.signupPosition) || (player && player.role === 'goalie' ? 'Goalie' : ''),
+          D.site.statsPointRequirements,
+        );
+        if (!signup && player && !rawValue)
+          rawValue = (Number(player.g) || 0) + (Number(player.a) || 0);
+      }
+    } else {
+      rawValue = stats && stats[podiumStat.key];
+      if (!signup && player && podiumStat.key === 'goals')
+        rawValue = Number(player.g) || rawValue;
+      if (!signup && player && podiumStat.key === 'assists')
+        rawValue = Number(player.a) || rawValue;
+    }
+    const value = Number(rawValue);
+    return { signup, player, value: Number.isFinite(value) ? value : 0 };
+  }).sort((a, b) => b.value - a.value
+    || String((a.signup && a.signup.name) || (a.player && a.player.name) || '')
+      .localeCompare(String((b.signup && b.signup.name) || (b.player && b.player.name) || ''), undefined, { sensitivity: 'base' })
+    || String((a.signup && a.signup.id) || (a.player && a.player.id) || '')
+      .localeCompare(String((b.signup && b.signup.id) || (b.player && b.player.id) || '')))
+    .slice(0, 3);
+  const podium = $('homePodium');
+  podium.innerHTML = podiumPlayers.length ? podiumPlayers.map(({ signup, player, value }, index) => {
+    const rank = index + 1;
+    const name = String((signup && signup.name) || (player && player.name) || 'Player');
+    const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
+    const formattedValue = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
+    return `<li class="home-podium-place home-podium-place-${rank}" data-podium-index="${index}">
+      <article class="home-podium-card">
+        <div class="transfer-request-player-banner-frame home-podium-banner-frame" role="img" aria-label="${esc(name)} player banner">
+          <div class="home-podium-banner-fallback" hidden>
+            <span>${esc(initials)}</span>
+            <strong>${esc(name)}</strong>
+            <small>Player banner unavailable</small>
+          </div>
+          <div class="transfer-request-player-banner-canvas home-podium-banner-canvas"></div>
+        </div>
+        <div class="home-podium-base">
+          <span class="home-podium-rank" aria-label="Place ${rank}">${rank}</span>
+          <b class="home-podium-value">${formattedValue}</b>
+          <small>${esc(podiumStat.label)}</small>
+        </div>
+      </article>
+    </li>`;
+  }).join('') : '<li class="home-podium-empty">No player statistics available</li>';
+  podium.querySelectorAll('[data-podium-index]').forEach(element => {
+    const entry = podiumPlayers[Number(element.dataset.podiumIndex)];
+    const bannerData = { ...(entry.signup || {}), ...(entry.player || {}) };
+    const position = (entry.signup && entry.signup.position) || bannerData.signupPosition
+      || (bannerData.role === 'goalie' ? 'Goalie' : '');
+    const skaterValue = Number(
+      (entry.signup && entry.signup.skaterValue) ?? bannerData.skaterValue ?? bannerData.value ?? 0,
+    ) || 0;
+    const goalieValue = Number(
+      (entry.signup && entry.signup.goalieValue) ?? bannerData.goalieValue ?? bannerData.value ?? 0,
+    ) || 0;
+    const bannerPlayer = {
+      ...bannerData,
+      name: (entry.signup && entry.signup.name) || (entry.player && entry.player.name) || 'Player',
+      value: position === 'Goalie' ? goalieValue : skaterValue,
+      bannerConfig: {
+        ...(bannerData.bannerConfig || {}),
+      },
+      bannerDefaults: D.bannerDefaults || {},
+      bannerLayers: D.bannerLayers || [],
+      badges: bannerData.badges || [],
+      badgeSlots: bannerData.badgeSlots || [],
+      statRanks: bannerData.statRanks || {},
+      bannerSprites: D.bannerSprites || [],
+      backgroundSprites: D.backgroundSprites || [],
+      helmetSprites: D.helmetSprites || [],
+      torsoSprites: D.torsoSprites || [],
+      stickSprites: D.stickSprites || [],
+      puckSprites: D.puckSprites || [],
+      borderSprites: D.borderSprites || [],
+    };
+    const frame = element.querySelector('.home-podium-banner-frame');
+    const canvas = element.querySelector('.home-podium-banner-canvas');
+    const fallback = element.querySelector('.home-podium-banner-fallback');
+    if (entry.signup || bannerData.bannerConfig) {
+      window.MHLPlayerBanner.render(frame, canvas, bannerPlayer);
+    } else {
+      canvas.hidden = true;
+      fallback.hidden = false;
+    }
+  });
+  const fitPodiumBanners = () => podium.querySelectorAll('[data-podium-index]').forEach(element => {
+    const canvas = element.querySelector('.home-podium-banner-canvas');
+    if (!canvas.hidden)
+      window.MHLPlayerBanner.fit(element.querySelector('.home-podium-banner-frame'), canvas);
+  });
+  window.addEventListener('resize', fitPodiumBanners);
+  if ('ResizeObserver' in window) new ResizeObserver(fitPodiumBanners).observe(podium);
+
   const countdown = $('nextMatchCountdown');
   const countdownTitle = $('countdownTitle');
   const countdownClock = $('countdownClock');
   const nextMatchTeams = $('nextMatchTeams');
+  const countdownDateSeparator = $('nextMatchDateSeparator');
+  const countdownLocalTime = $('nextMatchLocalTime');
+  const countdownDateTime = $('nextMatchDateTime');
   const homepageStreamLink = $('homepageStreamLink');
   const homepageWatchNow = $('homepageWatchNow');
   const homepageWatchLabel = $('homepageWatchLabel');
   const countdownValue = (id, value) => { $(id).textContent = String(value).padStart(2, '0'); };
-  const countdownDuration = seconds => {
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const remainingSeconds = seconds % 60;
-    return {
-      label: `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(remainingSeconds).padStart(2, '0')}s`,
-      ariaLabel: `${days} days, ${hours} hours, ${minutes} minutes, ${remainingSeconds} seconds until match`,
+  const localMatchDateTimeFormat = new Intl.DateTimeFormat(undefined, {
+    day: '2-digit',
+    month: '2-digit',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  const formatLocalMatchDateTime = date => {
+    const parts = localMatchDateTimeFormat.formatToParts(date);
+    const getPart = type => {
+      const part = parts.find(item => item.type === type);
+      return part ? part.value : '';
     };
+    return `${getPart('day')}/${getPart('month')} ${getPart('hour')}:${getPart('minute')}${getPart('dayPeriod').toUpperCase()}`;
   };
-  const updateNextUpMatchCountdowns = nowTime => {
+  const hideMatchDateTime = () => {
+    countdownDateSeparator.hidden = true;
+    countdownLocalTime.hidden = true;
+  };
+  const showMatchDateTime = date => {
+    countdownDateTime.dateTime = date.toISOString();
+    countdownDateTime.textContent = formatLocalMatchDateTime(date);
+    countdownDateSeparator.hidden = false;
+    countdownLocalTime.hidden = false;
+  };
+  const updateNextUpMatchDates = nowTime => {
     document.querySelectorAll('#next [data-match-countdown]').forEach(element => {
       const startTime = Number(element.dataset.matchCountdown);
       const totalSeconds = Math.floor((startTime - nowTime) / 1000);
@@ -215,19 +386,20 @@
         element.removeAttribute('aria-label');
         return;
       }
-      const duration = countdownDuration(totalSeconds);
-      element.textContent = duration.label;
-      element.setAttribute('aria-label', duration.ariaLabel);
+      const scheduledDate = MHL.fmtDate(element.dataset.matchDate);
+      element.textContent = scheduledDate;
+      element.setAttribute('aria-label', `Match scheduled for ${scheduledDate}`);
     });
   };
   const updateNextMatchCountdown = () => {
     const now = new Date();
     const nowTime = now.getTime();
-    updateNextUpMatchCountdowns(nowTime);
+    updateNextUpMatchDates(nowTime);
     const draftCountdown = D.site && D.site.draftCountdown || {};
     const draftStartsAt = Number(draftCountdown.startsAt) || 0;
     const draftStreamUrl = String(draftCountdown.streamUrl || '');
     if (draftStartsAt > 0 && draftStreamUrl && nowTime < draftStartsAt + 60 * 60 * 1000) {
+      hideMatchDateTime();
       countdown.hidden = false;
       countdown.setAttribute('aria-label', 'Draft countdown');
       nextMatchTeams.hidden = true;
@@ -266,7 +438,13 @@
       .sort((a, b) => a.date - b.date)[0];
     const featuredMatch = activeMatch || nextMatch;
     if (!featuredMatch) {
-      countdown.hidden = true;
+      hideMatchDateTime();
+      countdown.hidden = false;
+      countdown.setAttribute('aria-label', 'Next match status');
+      countdownTitle.textContent = 'Next Match';
+      countdownClock.hidden = true;
+      nextMatchTeams.hidden = false;
+      nextMatchTeams.innerHTML = '<div class="home-countdown-empty">No upcoming games scheduled</div>';
       homepageStreamLink.hidden = true;
       homepageWatchNow.hidden = true;
       return;
@@ -281,10 +459,13 @@
     const A = activeData.T[featuredMatch.match.a], B = activeData.T[featuredMatch.match.b];
     const teamSummary = (team, side) => {
       const color = team && /^#[0-9a-f]{6}$/i.test(team.color || '') ? team.color : '#c8102e';
-      return `<div class="home-countdown-team-card home-countdown-team-${side}" style="--home-countdown-team-color:${esc(color)}">${MHL.badge(team, 'home-countdown-team-badge')}<strong class="home-countdown-team-name">${esc(team ? team.name : 'Unknown team')}</strong></div>`;
+      const tag = team ? 'a' : 'div';
+      const href = team ? ` href="${esc(MHL.teamUrl(team, activeData.seasonKey))}" aria-label="View ${esc(team.name)} team"` : '';
+      return `<${tag} class="home-countdown-team-card home-countdown-team-${side}"${href} style="--home-countdown-team-color:${esc(color)}">${MHL.badge(team, 'home-countdown-team-badge')}<strong class="home-countdown-team-name">${esc(team ? team.name : 'Unknown team')}</strong></${tag}>`;
     };
     nextMatchTeams.innerHTML = `${teamSummary(A, 'a')}<span class="home-countdown-vs"><span class="home-countdown-v">V</span><span class="home-countdown-s">S</span></span>${teamSummary(B, 'b')}`;
     if (activeMatch) {
+      hideMatchDateTime();
       countdownTitle.textContent = 'The Match Is Live';
       countdownClock.hidden = true;
       homepageStreamLink.hidden = true;
@@ -292,6 +473,7 @@
       return;
     }
 
+    showMatchDateTime(featuredMatch.date);
     countdownTitle.textContent = 'Next Match In';
     countdownClock.hidden = false;
     homepageStreamLink.hidden = !draftStreamUrl;

@@ -5,6 +5,27 @@
   const valid = g => g && g.as != null && g.bs != null && g.as !== g.bs;
 
   const playoffStages = ['quarterfinals', 'semifinals', 'finals'];
+  const podiumStatOptions = [
+    { key: 'points', label: 'Points' },
+    { key: 'gamesPlayed', label: 'Games played' },
+    { key: 'wins', label: 'Wins' },
+    { key: 'losses', label: 'Losses' },
+    { key: 'goals', label: 'Goals' },
+    { key: 'assists', label: 'Assists' },
+    { key: 'saves', label: 'Saves' },
+    { key: 'shots', label: 'Shots' },
+    { key: 'blockedShots', label: 'Blocked shots' },
+    { key: 'hits', label: 'Hits' },
+    { key: 'takeaways', label: 'Takeaways' },
+    { key: 'giveaways', label: 'Giveaways' },
+    { key: 'faceoffs', label: 'Faceoffs won' },
+    { key: 'passes', label: 'Passes' },
+    { key: 'timeOnIce', label: 'Time on ice' },
+    { key: 'distanceSkated', label: 'Distance skated' },
+    { key: 'volleyGoals', label: 'Volley goals' },
+    { key: 'gameWinningGoals', label: 'Game-winning goals' },
+    { key: 'goalsAgainst', label: 'Goals against' },
+  ];
   const seasonFor = (data, requested) => requested === 'season1' || requested === 'season2'
     ? requested
     : data && data.site && data.site.activeSeason === 'season2' ? 'season2' : 'season1';
@@ -149,7 +170,7 @@
   }
 
   root.MHL = Object.assign(root.MHL || {}, {
-    gamesOf, valid, state, points, compute, goalsOf, playerTotals, seasonFor,
+    gamesOf, valid, state, points, compute, goalsOf, playerTotals, seasonFor, podiumStatOptions,
     bestOf, isPlayoffMatch, playoffFinish, playoffStageName,
     played: (match, D) => state(match, bestOf(D, match)).decided,
   });

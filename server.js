@@ -57,9 +57,15 @@ const MAX_BANNER_NOTIFICATIONS = 100;
 const MAX_OBSERVED_BANNER_UNLOCKS = 5000;
 const DRAFT_PICK_DURATION_MS = 5 * 60 * 1000;
 const DEFAULT_STATS_POINT_REQUIREMENTS = { goals: 1, assists: 1, saves: 2 };
+const DEFAULT_PODIUM_STAT = 'points';
+const PODIUM_STAT_KEYS = new Set([
+  'points', 'gamesPlayed', 'wins', 'losses', 'goals', 'assists', 'saves', 'shots',
+  'blockedShots', 'hits', 'takeaways', 'giveaways', 'faceoffs', 'passes', 'timeOnIce',
+  'distanceSkated', 'volleyGoals', 'gameWinningGoals', 'goalsAgainst',
+]);
 const MHL_PRO_ADMIN_STEAM_ID = '76561198980566127';
 const MHL_PRO_ADMIN_SESSION_MS = 15 * 60 * 1000;
-const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', iceCap: 0, teamCap: 0, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
+const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', iceCap: 0, teamCap: 0, podiumStat: DEFAULT_PODIUM_STAT, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
 
 const pendingTrackedGameIds = data => new Set(
   (Array.isArray(data.trackedGameReports) ? data.trackedGameReports : [])
@@ -330,7 +336,9 @@ const mhlProAdminPasswordProofs = new Map(); // adminToken -> expiry
 const steamStates = new Map(); // state -> { returnTo, realm, expires }
 const steamNonces = new Map(); // nonce -> expiry
 const steamGameLoginCodes = new Map(); // code -> { steamId, returnPath, expires }
-const PLAYER_SESSION_MS = 12 * 3600 * 1000;
+const PLAYER_SESSION_COOKIE_SECONDS = 400 * 24 * 60 * 60;
+const playerSessionCookie = (token, secure) =>
+  `mhl_player=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PLAYER_SESSION_COOKIE_SECONDS}${secure}`;
 const STEAM_STATE_MS = 5 * 60 * 1000;
 const STEAM_GAME_LOGIN_CODE_MS = 60 * 1000;
 const fails = new Map(); // ip -> {n, until}
@@ -343,7 +351,7 @@ setInterval(() => {
   for (const [t, entry] of mhlProAdminSessions) if (entry.expires < now) mhlProAdminSessions.delete(t);
   for (const [t, proof] of mhlProAdminPasswordProofs)
     if (proof.expires < now) mhlProAdminPasswordProofs.delete(t);
-  prunePlayerSessions(now);
+  prunePlayerSessions();
   for (const [state, entry] of steamStates) if (entry.expires < now) steamStates.delete(state);
   for (const [nonce, exp] of steamNonces) if (exp < now) steamNonces.delete(nonce);
   for (const [code, entry] of steamGameLoginCodes) if (entry.expires < now) steamGameLoginCodes.delete(code);
@@ -401,7 +409,7 @@ const removePlayerSession = token => {
     }
   }
 };
-const prunePlayerSessions = (now = Date.now()) => {
+const prunePlayerSessions = () => {
   let names;
   try {
     names = fs.readdirSync(PLAYER_SESSION_DIR);
@@ -423,12 +431,12 @@ const prunePlayerSessions = (now = Date.now()) => {
       }
       console.error('[player-session] Removing invalid session file:', name, error.message);
     }
-    if (!session || !Number.isFinite(session.expires) || session.expires <= now) {
+    if (!validPlayerSession(session)) {
       try {
         fs.unlinkSync(file);
       } catch (error) {
         if (error.code !== 'ENOENT')
-          console.error('[player-session] Could not remove expired session file:', name, error.message);
+          console.error('[player-session] Could not remove invalid session file:', name, error.message);
       }
     }
   }
@@ -436,6 +444,12 @@ const prunePlayerSessions = (now = Date.now()) => {
 const savePlayerSession = (token, session) => {
   fs.writeFileSync(playerSessionFile(token), JSON.stringify(session), { flag: 'wx', mode: 0o600 });
 };
+const validPlayerSession = session =>
+  !!session &&
+  /^\d{17}$/.test(session.steamId) &&
+  typeof session.profileUrl === 'string' &&
+  typeof session.lookupFailed === 'boolean' &&
+  (session.expires === undefined || session.expires === null || Number.isFinite(session.expires));
 const isAdmin = req => {
   if (currentSandbox() && req.headers['x-mhl-sandbox-actor']) return false;
   const t = getCookie(req, 'mhl_session');
@@ -490,9 +504,7 @@ const playerSession = req => {
     removePlayerSession(token);
     return null;
   }
-  if (!session || !/^\d{17}$/.test(session.steamId) ||
-      typeof session.profileUrl !== 'string' || typeof session.lookupFailed !== 'boolean' ||
-      !Number.isFinite(session.expires) || session.expires <= Date.now()) {
+  if (!validPlayerSession(session)) {
     removePlayerSession(token);
     return null;
   }
@@ -2689,6 +2701,7 @@ const normalizeStatsPointRequirements = value => {
     saves: requirement(raw.saves, DEFAULT_STATS_POINT_REQUIREMENTS.saves),
   };
 };
+const normalizePodiumStat = value => PODIUM_STAT_KEYS.has(value) ? value : DEFAULT_PODIUM_STAT;
 const configuredPointsFor = (data, signup, stats) => {
   const requirements = normalizeStatsPointRequirements(data.site && data.site.statsPointRequirements);
   const primaryPoints = signup.position === 'Goalie'
@@ -3295,6 +3308,7 @@ function sanitize(d) {
     discord: okUrl(s.discord),
     iceCap: num(s.iceCap, Number.MAX_SAFE_INTEGER),
     teamCap: num(s.teamCap, Number.MAX_SAFE_INTEGER),
+    podiumStat: normalizePodiumStat(s.podiumStat),
     statsPointRequirements: normalizeStatsPointRequirements(s.statsPointRequirements),
     draftCountdown: normalizeDraftCountdown(s.draftCountdown),
   };
@@ -5469,7 +5483,7 @@ const handleRequest = async (req, res) => {
       const token = crypto.randomBytes(32).toString('hex');
       const { profileUrl, lookupFailed } = await steamProfileUrl(steamId);
       try {
-        savePlayerSession(token, { steamId, profileUrl, lookupFailed, expires: Date.now() + PLAYER_SESSION_MS });
+        savePlayerSession(token, { steamId, profileUrl, lookupFailed });
       } catch (error) {
         console.error('[player-session] Could not persist Steam sign-in:', error.message);
         return send(res, 500, { error: 'Could not save your Steam sign-in. Please try again.' });
@@ -5478,7 +5492,7 @@ const handleRequest = async (req, res) => {
       return send(res, 303, 'Signed in with Steam', 'text/plain; charset=utf-8', {
         Location: `${pending.returnPath}?steam=connected`,
         'Set-Cookie': [
-          `mhl_player=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PLAYER_SESSION_MS / 1000}${secure}`,
+          playerSessionCookie(token, secure),
           `mhl_steam_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`,
         ],
       });
@@ -5610,7 +5624,6 @@ const handleRequest = async (req, res) => {
           steamId: pending.steamId,
           profileUrl,
           lookupFailed,
-          expires: Date.now() + PLAYER_SESSION_MS,
         });
       } catch (error) {
         console.error('[player-session] Could not persist in-game Steam sign-in:', error.message);
@@ -5618,17 +5631,21 @@ const handleRequest = async (req, res) => {
       }
       const secure = origin.startsWith('https://') ? '; Secure' : '';
       return send(res, 200, { ok: true, returnPath: pending.returnPath }, 'application/json', {
-        'Set-Cookie': `mhl_player=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${PLAYER_SESSION_MS / 1000}${secure}`,
+        'Set-Cookie': playerSessionCookie(token, secure),
       });
     }
     if (p === '/api/player/me' && req.method === 'GET') {
       const player = playerSession(req);
+      const playerToken = currentSandbox() ? null : getCookie(req, 'mhl_player');
+      const sessionCookie = player && playerToken
+        ? { 'Set-Cookie': playerSessionCookie(playerToken, requestOrigin(req).startsWith('https://') ? '; Secure' : '') }
+        : {};
       return send(res, 200, {
         authenticated: !!player,
         steamId: player ? player.steamId : '',
         profileUrl: player ? player.profileUrl : '',
         profileLookupFailed: !!(player && player.lookupFailed),
-      });
+      }, 'application/json', sessionCookie);
     }
     if (p === '/api/mhl-pro' && req.method === 'GET') {
       const data = readData();
@@ -7252,6 +7269,7 @@ const handleRequest = async (req, res) => {
       const data = readData();
       const hasMhlProAdminAccess = isAdmin(req) && !!mhlProAdminSession(req);
       data.site = data.site && typeof data.site === 'object' ? { ...data.site } : { ...EMPTY.site };
+      data.site.podiumStat = normalizePodiumStat(data.site.podiumStat);
       data.site.statsPointRequirements = normalizeStatsPointRequirements(data.site.statsPointRequirements);
       data.site.draftCountdown = normalizeDraftCountdown(data.site.draftCountdown);
       data.rounds = Array.isArray(data.rounds)

@@ -5383,6 +5383,9 @@ const MHLA = (() => {
   function settings() {
     D.site = D.site || { season: '', discord: '' };
     D.site.activeSeason = D.site.activeSeason === 'season2' ? 'season2' : 'season1';
+    D.site.podiumStat = MHL.podiumStatOptions.some(option => option.key === D.site.podiumStat)
+      ? D.site.podiumStat
+      : 'points';
     D.site.statsPointRequirements = D.site.statsPointRequirements || { goals: 1, assists: 1, saves: 2 };
     const requirements = D.site.statsPointRequirements;
     const requirementInput = (key, label) => field(label, h('input', {
@@ -5410,6 +5413,12 @@ const MHLA = (() => {
           h('option', { value: 'season1', selected: D.site.activeSeason === 'season1' }, 'Season 1'),
           h('option', { value: 'season2', selected: D.site.activeSeason === 'season2' }, 'Season 2')),
         'Controls the home-page fixtures, results, standings and top scorers.'),
+        field('Home podium statistic', h('select', {
+          value: D.site.podiumStat,
+          onchange: e => { D.site.podiumStat = e.target.value; touch(); },
+        }, ...MHL.podiumStatOptions.map(option =>
+          h('option', { value: option.key, selected: D.site.podiumStat === option.key }, option.label))),
+        'The homepage podium ranks players by this statistic for the active season. Ties are ordered alphabetically.'),
         field('Season 1 name', text(D.site, 'season', { maxlength: 40, placeholder: 'Season 1' }), 'Shows on the home page when Season 1 is active.'),
         field('Discord invite link', text(D.site, 'discord', { maxlength: 300, placeholder: 'https://discord.gg/...' }), 'Must start with https://. Leave empty to hide the Join the Discord button.'),
         h('div', { class: 'point-requirements' },

@@ -127,6 +127,24 @@
       ? `<img src="${esc(signup.photo)}" alt="">`
       : `<span>${esc(name.trim().charAt(0).toUpperCase() || 'S')}</span>`;
   };
+  const updateHomeProfilePhoto = signup => {
+    const photo = document.getElementById('homeProfilePhoto');
+    const icon = document.getElementById('homeProfileIcon');
+    if (!photo || !icon) return;
+    photo.onerror = () => {
+      photo.hidden = true;
+      icon.hidden = false;
+    };
+    if (signup && signup.photo) {
+      photo.src = signup.photo;
+      photo.hidden = false;
+      icon.hidden = true;
+    } else {
+      photo.removeAttribute('src');
+      photo.hidden = true;
+      icon.hidden = false;
+    }
+  };
   M.refreshPlayerTier = async function () {
     const badge = document.getElementById('playerTierBadge');
     const response = await fetch('/api/mhl-pro', { cache: 'no-store' });
@@ -180,6 +198,7 @@
   M.refreshPlayerButton = async function () {
     const identity = document.getElementById('playerIdentity');
     const tierBadge = document.getElementById('playerTierBadge');
+    updateHomeProfilePhoto(null);
     identity.hidden = true;
     tierBadge.hidden = true;
     tierBadge.textContent = '';
@@ -210,7 +229,7 @@
     const result = await signupResponse.json();
     identity.hidden = false;
     showSteamProfileButton(result.signup);
-    document.querySelector('.top-signup').hidden = true;
+    updateHomeProfilePhoto(result.signup);
     M.refreshPlayerTier().catch(error => console.error('Could not update the MHL tier badge:', error));
     notificationsEnabled = true;
     M.refreshNotifications().catch(error => console.error('Could not load player notifications:', error));
@@ -376,7 +395,7 @@
         <span class="top-brand-title"><span>Miniature</span><span>Hockey League</span></span>
       </a>
       <nav class="top-nav" aria-label="Main">${NAV.map(([h, t]) => `<a href="${h}"${cur(h)}>${t}</a>`).join('')}</nav>
-      <div class="top-actions"><a class="btn top-signup" href="/sign-up">S2 Sign Up</a><span id="discordSlot"></span>
+      <div class="top-actions"><span id="discordSlot"></span>
         <span class="player-identity" id="playerIdentity" hidden>
           <span class="player-tier-badge" id="playerTierBadge" hidden></span>
         </span>
@@ -534,6 +553,14 @@
       if (!document.querySelector('link[rel=icon]')) document.head.insertAdjacentHTML('beforeend', `<link rel="icon" href="${esc(D.logoUrl)}">`);
     }
     const d = D.site && D.site.discord;
+    const homeDiscordButton = document.getElementById('homeDiscordButton');
+    if (homeDiscordButton && d) {
+      homeDiscordButton.href = d;
+      homeDiscordButton.target = '_blank';
+      homeDiscordButton.rel = 'noopener noreferrer';
+      homeDiscordButton.removeAttribute('aria-disabled');
+      homeDiscordButton.removeAttribute('tabindex');
+    }
     if (d) {
       document.getElementById('discordSlot').outerHTML = `<a class="header-icon-link" href="${esc(d)}" target="_blank" rel="noopener" aria-label="Join the Discord" title="Join the Discord"><img class="header-service-logo" src="/discord-logo.png" alt=""></a>`;
     }
@@ -658,7 +685,7 @@
     const la = line(A, tally('a')), lb = line(B, tally('b'));
     const scoring = la || lb ? `<div class="sb-pl">${la}${lb}</div>` : '';
     return `<article class="sb bo${bestOf}${st.started ? '' : ' up'}" aria-label="${esc(A ? A.name : '')} against ${esc(B ? B.name : '')}">
-      <div class="sb-head"><span>${esc(headerLabel)}</span><span class="st ${s.cls}"${countdownDate ? ` data-match-countdown="${countdownDate.getTime()}"` : ''}>${esc(s.label)}</span></div>
+      <div class="sb-head"><span>${esc(headerLabel)}</span><span class="st ${s.cls}"${countdownDate ? ` data-match-countdown="${countdownDate.getTime()}" data-match-date="${esc(m.date)}"` : ''}>${esc(s.label)}</span></div>
       <div class="sb-cols" aria-hidden="true"><span></span><span></span>${Array.from({ length: bestOf }, (_, i) => `<span>G${i + 1}</span>`).join('')}<span>Series</span></div>
       ${row(A, 'a')}${row(B, 'b')}
       ${scoring}<div class="sb-foot">${foot}</div></article>`;
