@@ -225,21 +225,15 @@
     || MHL.podiumStatOptions[0];
   $('homePodiumStatLabel').textContent = podiumStat.label;
   const signups = Array.isArray(D.signups) ? D.signups : [];
-  const signupsById = new Map(signups.map(signup => [signup.id, signup]));
   const playersBySignupId = new Map(D.players
     .filter(player => player.signupId)
     .map(player => [player.signupId, player]));
-  const podiumRows = activePlayers.map(player => ({
-    player,
-    signup: signupsById.get(player.signupId) || null,
+  const podiumRows = signups.map(signup => ({
+    signup,
+    player: playersBySignupId.get(signup.id) || null,
   }));
-  for (const signup of signups) {
-    if (!playersBySignupId.has(signup.id)) podiumRows.push({ signup, player: null });
-  }
   const podiumPlayers = podiumRows.map(({ signup, player }) => {
-    const stats = seasonTwoActive
-      ? (signup && signup.season2TrackedStats) || (player && player.season2TrackedStats)
-      : (signup && signup.trackedStats) || (player && player.trackedStats);
+    const stats = (signup && signup.trackedStats) || (player && player.trackedStats);
     let rawValue;
     if (podiumStat.key === 'points') {
       rawValue = MHL.playerPoints(

@@ -428,7 +428,7 @@ dialog.prompt-dialog::backdrop{background:#000b}
 .home-podium-place-2{grid-column:1;grid-row:1;width:90%;justify-self:center}
 .home-podium-place-3{grid-column:3;grid-row:1;width:80%;justify-self:center}
 .home-podium-card{display:grid;width:100%;min-width:0;gap:8px;text-align:center}
-.home-podium-banner-frame{width:100%;border:0;border-radius:16px 16px 20px 20px;box-shadow:0 10px 24px rgba(0,0,0,.36)}
+.home-podium-banner-frame{width:100%;border:0;border-radius:0;box-shadow:none}
 .home-podium-banner-canvas[hidden]{display:none}
 .home-podium-banner-fallback{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;padding:12px;background:radial-gradient(ellipse at 50% 30%,rgba(58,126,150,.36),transparent 58%),linear-gradient(145deg,#17283a,#0c131d 72%);color:#fff;text-align:center}
 .home-podium-banner-fallback[hidden]{display:none}
