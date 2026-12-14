@@ -270,7 +270,7 @@
         if (badge.isLevelBadge) {
           const levelSize = badgeImageSize * badgeScale;
           const levelBadge = document.createElement('div');
-          levelBadge.className = `player-banner-level-badge level-tier-${badge.levelTier || 'blue-gold'}`;
+          levelBadge.className = `player-banner-level-badge level-tier-${badge.levelTier || 'blue-gold'}${badge.levelBadgeImageIsStage ? ' has-art' : ''}`;
           levelBadge.dataset.layerKey = `badge-slot:${index}`;
           levelBadge.style.zIndex = '200';
           levelBadge.style.left = `${transform.x + (frameSize - levelSize) / 2}px`;
@@ -286,6 +286,15 @@
           }
           const level = document.createElement('span');
           level.textContent = String(Math.max(1, Number(badge.level) || 1));
+          const numberLayout = badge.levelBadgeNumber || {};
+          const numberCoordinate = value => {
+            const number = Number(value);
+            return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : 50;
+          };
+          level.style.left = `${numberCoordinate(numberLayout.x)}%`;
+          level.style.top = `${numberCoordinate(numberLayout.y)}%`;
+          if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
+            level.style.color = numberLayout.color;
           levelBadge.append(level);
           canvas.append(levelBadge);
           continue;

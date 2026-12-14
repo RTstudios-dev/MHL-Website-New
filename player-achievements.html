@@ -16,11 +16,13 @@
 .achievement-level-summary{display:flex;align-items:center;gap:18px;margin:0 0 20px;padding:20px;border:1px solid var(--line);background:var(--card)}
 .achievement-level-circle{position:relative;display:grid;width:68px;height:68px;flex:none;place-items:center;border:4px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);color:#fff;font-size:23px;font-weight:800;text-shadow:0 2px 4px #000}
 .achievement-level-circle img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.achievement-level-circle span{position:relative;z-index:1}
+.achievement-level-circle.has-art{border:0;border-radius:0;background:transparent}
+.achievement-level-circle span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1}
 .achievement-level-circle.level-tier-gold{border-color:#e2bf66;background:#c89526}
 .achievement-level-circle.level-tier-red{border-color:#d5484b;background:#aa2431}
 .achievement-level-circle.level-tier-white{border-color:#f5f2e9;background:#d9dce1;color:#272a31;text-shadow:none}
 .achievement-level-circle.level-tier-purple{border-color:#b66ce0;background:#7135a4}
+.achievement-level-circle.has-art{background:transparent}
 .achievement-level-copy{flex:1;min-width:0}
 .achievement-level-copy strong{display:block;color:var(--gold);font:500 26px var(--disp)}
 .achievement-level-copy small{color:var(--muted)}

@@ -65,7 +65,7 @@
     const level = Math.max(1, Number(achievementData.level) || 1);
     const xpIntoLevel = Number(achievementData.xpIntoLevel) || 0;
     const circle = document.createElement('div');
-    circle.className = `achievement-level-circle level-tier-${achievementData.levelTier || 'blue-gold'}`;
+    circle.className = `achievement-level-circle level-tier-${achievementData.levelTier || 'blue-gold'}${achievementData.levelBadgeImageIsStage ? ' has-art' : ''}`;
     if (achievementData.levelBadgeImage) {
       const border = document.createElement('img');
       border.src = achievementData.levelBadgeImage;
@@ -74,6 +74,15 @@
     }
     const number = document.createElement('span');
     number.textContent = String(level);
+    const numberLayout = achievementData.levelBadgeNumber || {};
+    const numberCoordinate = value => {
+      const numberValue = Number(value);
+      return Number.isFinite(numberValue) ? Math.max(0, Math.min(100, numberValue)) : 50;
+    };
+    number.style.left = `${numberCoordinate(numberLayout.x)}%`;
+    number.style.top = `${numberCoordinate(numberLayout.y)}%`;
+    if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
+      number.style.color = numberLayout.color;
     circle.append(number);
     const copy = document.createElement('div');
     copy.className = 'achievement-level-copy';

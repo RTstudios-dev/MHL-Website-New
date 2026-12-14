@@ -143,6 +143,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 .round-window{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .round-window-status{color:var(--muted);font-size:12px}
 @media(max-width:600px){.round-window{grid-template-columns:1fr}}
+@media(max-width:520px){.level-badge-stage-layout{grid-template-columns:minmax(0,1fr)}.level-badge-stage-preview{width:min(144px,100%)}}
 
 /* goal log inside a match */
 .goals{grid-column:1/-1;border:1px solid var(--line)}
@@ -256,6 +257,18 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 .badge-stages{display:grid;gap:12px}
 .badge-stage{display:grid;gap:12px;padding:12px;border:1px solid var(--line);background:var(--card)}
 .badge-stage-header{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--gold)}
+.level-badge-stage-layout{display:grid;grid-template-columns:144px minmax(0,1fr);align-items:start;gap:14px}
+.level-badge-stage-preview{position:relative;width:144px;aspect-ratio:1;border:5px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);overflow:hidden;touch-action:none}
+.level-badge-stage-preview.level-tier-gold{border-color:#e2bf66;background:#c89526}
+.level-badge-stage-preview.level-tier-red{border-color:#d5484b;background:#aa2431}
+.level-badge-stage-preview.level-tier-white{border-color:#f5f2e9;background:#d9dce1}
+.level-badge-stage-preview.level-tier-purple{border-color:#b66ce0;background:#7135a4}
+.level-badge-stage-preview.has-art{border:0;border-radius:0;background:transparent;overflow:visible}
+.level-badge-stage-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.level-badge-stage-preview span{position:absolute;z-index:1;transform:translate(-50%,-50%);font:800 30px var(--body);text-shadow:0 2px 4px #000;white-space:nowrap;cursor:grab;touch-action:none;user-select:none}
+.level-badge-stage-preview.level-tier-white span{text-shadow:none}
+.level-badge-stage-controls{display:grid;gap:10px}
+.level-badge-number-position{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .banner-scale-control{display:grid;gap:10px}
 .banner-scale-values{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:end}
 .banner-scale-preview{position:relative;box-sizing:border-box;width:min(500px,100%);aspect-ratio:1;outline:1px solid var(--line);background:var(--ice);overflow:hidden}
@@ -870,8 +883,7 @@ const MHLA = (() => {
   }
   async function refreshSeason2ScheduleDates() {
     if (!D || tab !== 'schedule' || matchSeason !== 'season2' || document.hidden ||
-        scheduleRefreshInFlight ||
-        (document.activeElement && document.activeElement.closest('.ed.match'))) return;
+        scheduleRefreshInFlight) return;
     scheduleRefreshInFlight = true;
     try {
       const response = await fetch('/api/admin/schedule-times', { cache: 'no-store' });
@@ -888,12 +900,14 @@ const MHLA = (() => {
       D.season2Matches.forEach(match => {
         if (!latestDates.has(match.id)) return;
         const latestDate = latestDates.get(match.id);
-        if (match.date === season2ScheduleDates.get(match.id) && match.date !== latestDate) {
+        const lastKnownDate = season2ScheduleDates.get(match.id);
+        if (match.date !== lastKnownDate) return;
+        if (match.date !== latestDate) {
           match.date = latestDate;
           changed = true;
         }
+        season2ScheduleDates.set(match.id, latestDate);
       });
-      season2ScheduleDates = latestDates;
       if (changed) draw();
     } catch (error) {
       console.error('Could not refresh scheduled game times:', error);
@@ -957,7 +971,7 @@ const MHLA = (() => {
     D.bannerPoses = Array.isArray(D.bannerPoses) ? D.bannerPoses : [];
     D.badges = Array.isArray(D.badges) ? D.badges : [];
     D.achievementConfig = D.achievementConfig && typeof D.achievementConfig === 'object'
-      ? D.achievementConfig : { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '' };
+      ? D.achievementConfig : { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] };
     for (const category of ['daily', 'weekly', 'base'])
       D.achievementConfig[category] = Array.isArray(D.achievementConfig[category])
         ? D.achievementConfig[category] : [];
@@ -2108,6 +2122,7 @@ const MHLA = (() => {
       h('p', { class: 'help' }, 'Manage fixtures and results separately for each season. Each season has its own teams, rounds, scores and goal logs; Season 1 uses the Players tab and Season 2 uses player signups.'),
       matchSeasonToggle(),
       h('p', { class: 'help' }, 'Set a scheduling window on each Season 2 round to control when captains can choose match times. Captains only see available dates and 15-minute time slots inside that window.'),
+      h('p', { class: 'help' }, "Captain-selected Season 2 match times refresh here automatically while this tab is open. Times are shown in your browser's local time zone."),
       head('Rounds',
         h('button', { class: 'btn line sm', type: 'button', onclick: addRound }, 'Add round'),
         playoffStages.map(stage => h('button', {
@@ -4306,11 +4321,39 @@ const MHLA = (() => {
 
   function achievements() {
     D.achievementConfig = D.achievementConfig && typeof D.achievementConfig === 'object'
-      ? D.achievementConfig : { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '' };
+      ? D.achievementConfig : { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] };
     for (const category of ['daily', 'weekly', 'base'])
       D.achievementConfig[category] = Array.isArray(D.achievementConfig[category])
         ? D.achievementConfig[category] : [];
     D.achievementConfig.statXp = D.achievementConfig.statXp || {};
+    const levelBadgeStageDefinitions = [
+      { tier: 'blue-gold', levels: 'Levels 1-10', previewLevel: 5, numberColor: '#ffffff' },
+      { tier: 'gold', levels: 'Levels 11-25', previewLevel: 18, numberColor: '#ffffff' },
+      { tier: 'red', levels: 'Levels 26-50', previewLevel: 38, numberColor: '#ffffff' },
+      { tier: 'white', levels: 'Levels 51-100', previewLevel: 75, numberColor: '#27272b' },
+      { tier: 'purple', levels: 'Levels 101+', previewLevel: 120, numberColor: '#ffffff' },
+    ];
+    const boundedPercent = (value, fallback = 50) => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : fallback;
+    };
+    const storedLevelBadgeStages = Array.isArray(D.achievementConfig.levelBadgeStages)
+      ? D.achievementConfig.levelBadgeStages : [];
+    D.achievementConfig.levelBadgeStages = levelBadgeStageDefinitions.map(definition => {
+      const stored = storedLevelBadgeStages.find(stage => stage && stage.tier === definition.tier) || {};
+      const storedNumber = stored.number && typeof stored.number === 'object'
+        ? stored.number : {};
+      return {
+        tier: definition.tier,
+        image: stored.image || '',
+        number: {
+          x: boundedPercent(storedNumber.x),
+          y: boundedPercent(storedNumber.y),
+          color: /^#[0-9a-f]{6}$/i.test(storedNumber.color || '')
+            ? storedNumber.color.toLowerCase() : definition.numberColor,
+        },
+      };
+    });
     const categoryLabels = { daily: 'Daily', weekly: 'Weekly', base: 'Base' };
     const componentCollections = [
       ['badges', 'Badge', D.badges, item => item.image],
@@ -4476,7 +4519,7 @@ const MHLA = (() => {
         touch();
       },
     })));
-    const imageInput = h('input', {
+    const sharedLevelBadgeImageInput = h('input', {
       type: 'file',
       accept: 'image/png',
       style: 'display:none',
@@ -4494,6 +4537,126 @@ const MHLA = (() => {
         touch();
         draw();
       },
+    });
+    const levelBadgeStageCards = levelBadgeStageDefinitions.map((definition, index) => {
+      const stage = D.achievementConfig.levelBadgeStages[index];
+      const number = h('span', {}, String(definition.previewLevel));
+      const previewImage = stage.image || D.achievementConfig.levelBadgeImage;
+      const preview = h('div', {
+        class: `level-badge-stage-preview level-tier-${stage.tier}${stage.image ? ' has-art' : ''}`,
+        role: 'img',
+        'aria-label': `${definition.levels} level badge preview. Drag the number to position it.`,
+      }, previewImage ? h('img', { src: previewImage, alt: '' }) : null, number);
+      const syncNumberPreview = () => {
+        number.style.left = `${stage.number.x}%`;
+        number.style.top = `${stage.number.y}%`;
+        number.style.color = stage.number.color;
+      };
+      syncNumberPreview();
+      let draggingPointerId = null;
+      preview.addEventListener('pointerdown', event => {
+        if (event.target !== number) return;
+        event.preventDefault();
+        draggingPointerId = event.pointerId;
+        preview.setPointerCapture(event.pointerId);
+      });
+      preview.addEventListener('pointermove', event => {
+        if (draggingPointerId !== event.pointerId) return;
+        const bounds = preview.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        stage.number.x = boundedPercent((event.clientX - bounds.left) / bounds.width * 100);
+        stage.number.y = boundedPercent((event.clientY - bounds.top) / bounds.height * 100);
+        xInput.value = String(Math.round(stage.number.x * 10) / 10);
+        yInput.value = String(Math.round(stage.number.y * 10) / 10);
+        syncNumberPreview();
+      });
+      const finishNumberDrag = event => {
+        if (draggingPointerId !== event.pointerId) return;
+        draggingPointerId = null;
+        touch();
+      };
+      preview.addEventListener('pointerup', finishNumberDrag);
+      preview.addEventListener('pointercancel', finishNumberDrag);
+      const updatePosition = (axis, event) => {
+        if (!event.target.value) return;
+        const value = Number(event.target.value);
+        if (!Number.isFinite(value) || value < 0 || value > 100) return;
+        stage.number[axis] = value;
+        syncNumberPreview();
+        touch();
+      };
+      const xInput = h('input', {
+        type: 'number', min: 0, max: 100, step: 0.1,
+        value: stage.number.x,
+        'aria-label': `${definition.levels} level number horizontal position`,
+        oninput: event => updatePosition('x', event),
+      });
+      const yInput = h('input', {
+        type: 'number', min: 0, max: 100, step: 0.1,
+        value: stage.number.y,
+        'aria-label': `${definition.levels} level number vertical position`,
+        oninput: event => updatePosition('y', event),
+      });
+      const colorInput = h('input', {
+        type: 'color',
+        value: stage.number.color,
+        'aria-label': `${definition.levels} level number colour`,
+        oninput: event => {
+          stage.number.color = event.target.value;
+          syncNumberPreview();
+          touch();
+        },
+      });
+      const uploadInput = h('input', {
+        type: 'file',
+        accept: 'image/png',
+        style: 'display:none',
+        onchange: async event => {
+          const file = event.target.files && event.target.files[0];
+          event.target.value = '';
+          if (!file) return;
+          if (file.size > 8_000_000) {
+            alert('Level badge image too large (max 8 MB)');
+            return;
+          }
+          const image = await uploadBadge(file);
+          if (!image) return;
+          stage.image = image;
+          touch();
+          draw();
+        },
+      });
+      return h('section', { class: 'badge-stage' },
+        h('div', { class: 'badge-stage-header' },
+          h('strong', {}, definition.levels),
+          h('span', {}, definition.tier)),
+        h('div', { class: 'level-badge-stage-layout' },
+          preview,
+          h('div', { class: 'level-badge-stage-controls' },
+            h('div', { class: 'f' },
+              'Stage PNG',
+              h('small', {}, 'PNG only; maximum 8 MB.'),
+              h('div', { class: 'acts', style: 'justify-content:flex-start' },
+                h('button', {
+                  class: 'btn line sm',
+                  type: 'button',
+                  onclick: () => uploadInput.click(),
+                }, stage.image ? 'Replace PNG' : 'Upload PNG'),
+                stage.image ? h('button', {
+                  class: 'btn del sm',
+                  type: 'button',
+                  onclick: () => {
+                    stage.image = '';
+                    touch();
+                    draw();
+                  },
+                }, 'Remove') : null),
+              uploadInput),
+            h('div', { class: 'level-badge-number-position' },
+              field('Number X (%)', xInput),
+              field('Number Y (%)', yInput)),
+            field('Number colour', colorInput))),
+      );
     });
     return [
       head('Achievements'),
@@ -4515,22 +4678,22 @@ const MHLA = (() => {
       h('p', { class: 'help' },
         'Each rate is multiplied by the player’s PUG lifetime total for that statistic. Changing a rate recalculates PUG stat XP; set a rate of 0 to disable XP for that statistic.'),
       h('div', { class: 'achievement-stat-xp-grid' }, statXpRows),
-      head('Level badge border'),
+      head('Shared level badge border (fallback)'),
       h('p', { class: 'help' },
-        'Players can equip Level in any regular badge slot. The number and tier color update automatically; this PNG is an optional border overlay.'),
+        'Used only for tiers without their own stage PNG. Stage PNGs replace this shared overlay and define the full badge artwork for that tier.'),
       h('div', { class: 'ed' },
         D.achievementConfig.levelBadgeImage
           ? h('img', {
             class: 'achievement-admin-preview',
             src: D.achievementConfig.levelBadgeImage,
-            alt: 'Level badge border preview',
+            alt: 'Shared level badge border preview',
           })
           : h('div', { class: 'achievement-admin-preview' }, 'Level'),
         h('button', {
           class: 'btn sm',
           type: 'button',
-          onclick: () => imageInput.click(),
-        }, D.achievementConfig.levelBadgeImage ? 'Change level badge border PNG' : 'Upload level badge border PNG'),
+          onclick: () => sharedLevelBadgeImageInput.click(),
+        }, D.achievementConfig.levelBadgeImage ? 'Change shared border PNG' : 'Upload shared border PNG'),
         D.achievementConfig.levelBadgeImage
           ? h('button', {
             class: 'btn del sm',
@@ -4540,8 +4703,13 @@ const MHLA = (() => {
               touch();
               draw();
             },
-          }, 'Remove image') : null,
-        imageInput),
+          }, 'Remove shared border') : null,
+        sharedLevelBadgeImageInput),
+      head('Level badge stages'),
+      h('p', { class: 'help' },
+        'Upload artwork for each level tier, drag the number within its preview or set its X/Y position, and choose its colour. The level tiers are fixed to the existing progression: 1-10, 11-25, 26-50, 51-100, and 101+.'),
+      h('p', { class: 'help' }, 'Players can equip Level in any regular badge slot. The selected tier artwork and number layout are used on player banners and the achievements page.'),
+      h('div', { class: 'badge-stages' }, levelBadgeStageCards),
     ];
   }
 

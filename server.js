@@ -59,7 +59,7 @@ const DRAFT_PICK_DURATION_MS = 5 * 60 * 1000;
 const DEFAULT_STATS_POINT_REQUIREMENTS = { goals: 1, assists: 1, saves: 2 };
 const MHL_PRO_ADMIN_STEAM_ID = '76561198980566127';
 const MHL_PRO_ADMIN_SESSION_MS = 15 * 60 * 1000;
-const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', iceCap: 0, teamCap: 0, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '' }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
+const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', iceCap: 0, teamCap: 0, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
 
 const pendingTrackedGameIds = data => new Set(
   (Array.isArray(data.trackedGameReports) ? data.trackedGameReports : [])
@@ -1516,6 +1516,13 @@ const ACHIEVEMENT_COMPONENT_COLLECTIONS = new Set([
   'badges', 'bannerPoses', 'bannerSprites', 'backgroundSprites',
   'helmetSprites', 'torsoSprites', 'stickSprites', 'puckSprites', 'borderSprites',
 ]);
+const LEVEL_BADGE_STAGE_TIERS = [
+  { tier: 'blue-gold', numberColor: '#ffffff' },
+  { tier: 'gold', numberColor: '#ffffff' },
+  { tier: 'red', numberColor: '#ffffff' },
+  { tier: 'white', numberColor: '#27272b' },
+  { tier: 'purple', numberColor: '#ffffff' },
+];
 const normalizeAchievementConfig = (source, validComponents = null) => {
   const config = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
   const componentIsValid = (type, id) => ACHIEVEMENT_COMPONENT_COLLECTIONS.has(type)
@@ -1544,15 +1551,42 @@ const normalizeAchievementConfig = (source, validComponents = null) => {
       ? Math.min(value, 10000) : 0];
   }));
   const imagePath = str(config.levelBadgeImage, 100);
-  const image = BADGE_UPLOAD_RE.test(imagePath)
+  const legacyImage = BADGE_UPLOAD_RE.test(imagePath)
     && uploadExists(imagePath)
     && isBadgePng(uploadFile(imagePath)) ? imagePath : '';
+  const stageSources = Array.isArray(config.levelBadgeStages) ? config.levelBadgeStages : [];
+  const levelBadgeStages = LEVEL_BADGE_STAGE_TIERS.map(definition => {
+    const sourceStage = stageSources.find(stage =>
+      stage && stage.tier === definition.tier) || {};
+    const stageImagePath = str(sourceStage.image, 100);
+    const uploadedStageImage = BADGE_UPLOAD_RE.test(stageImagePath)
+      && uploadExists(stageImagePath)
+      && isBadgePng(uploadFile(stageImagePath)) ? stageImagePath : '';
+    const number = sourceStage.number && typeof sourceStage.number === 'object'
+      && !Array.isArray(sourceStage.number) ? sourceStage.number : {};
+    const percentage = value => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 50;
+    };
+    const numberColor = str(number.color, 7);
+    return {
+      tier: definition.tier,
+      image: uploadedStageImage,
+      number: {
+        x: percentage(number.x),
+        y: percentage(number.y),
+        color: /^#[0-9a-f]{6}$/i.test(numberColor)
+          ? numberColor.toLowerCase() : definition.numberColor,
+      },
+    };
+  });
   return {
     daily: normalizeCollection('daily'),
     weekly: normalizeCollection('weekly'),
     base: normalizeCollection('base'),
     statXp,
-    levelBadgeImage: image,
+    levelBadgeImage: legacyImage,
+    levelBadgeStages,
   };
 };
 const signupValues = signup => ({
@@ -1567,14 +1601,42 @@ const playerAchievementProgressFor = (data, signup) => {
   data.playerAchievementProgress[signup.id] = progress;
   return progress;
 };
+const levelBadgeDisplayFor = (data, tier) => {
+  const stages = LEVEL_BADGE_STAGE_TIERS.map(definition => {
+    const stage = (data.achievementConfig.levelBadgeStages || [])
+      .find(item => item.tier === definition.tier);
+    const hasStageImage = Boolean(stage && stage.image);
+    return {
+      tier: definition.tier,
+      image: hasStageImage
+        ? stage.image : data.achievementConfig.levelBadgeImage || '',
+      imageIsStage: hasStageImage,
+      number: stage && stage.number ? { ...stage.number } : {
+        x: 50,
+        y: 50,
+        color: definition.numberColor,
+      },
+    };
+  });
+  const currentStage = stages.find(stage => stage.tier === tier) || stages[0];
+  return {
+    levelBadgeImage: currentStage.image,
+    levelBadgeImageIsStage: currentStage.imageIsStage,
+    levelBadgeNumber: { ...currentStage.number },
+    levelBadgeStages: stages,
+  };
+};
 const levelBadgeFor = (data, signup) => {
   const progress = playerAchievementProgressFor(data, signup);
   syncProgressXp(progress, trackedStatsFor(data, signup.id), data.achievementConfig);
   const xp = progress.xp;
+  const level = levelForXp(xp);
+  const tier = levelTier(level);
   return {
     xp,
-    level: levelForXp(xp),
-    levelTier: levelTier(levelForXp(xp)),
+    level,
+    levelTier: tier,
+    ...levelBadgeDisplayFor(data, tier),
   };
 };
 const achievementComponentIdsFor = data => Object.fromEntries([
@@ -1631,13 +1693,15 @@ const playerAchievementsPayloadFor = (data, signup, { persist = true } = {}) => 
   );
   data.playerAchievementProgress[signup.id] = reset.progress;
   if (persist && (reset.changed || xpSync.changed)) writeData(data);
+  const level = levelForXp(reset.progress.xp);
+  const tier = levelTier(level);
   return {
     xp: reset.progress.xp,
-    level: levelForXp(reset.progress.xp),
+    level,
     xpIntoLevel: reset.progress.xp % 10000,
     xpToNextLevel: 10000 - (reset.progress.xp % 10000),
-    levelTier: levelTier(levelForXp(reset.progress.xp)),
-    levelBadgeImage: data.achievementConfig.levelBadgeImage,
+    levelTier: tier,
+    ...levelBadgeDisplayFor(data, tier),
     achievements: playerAchievementList(
       data.achievementConfig,
       reset.progress,
@@ -2947,12 +3011,15 @@ const badgeCollectionFor = (data, signup) => {
     id: 'mhl-level',
     name: 'Level',
     description: 'Your current player level.',
-    image: data.achievementConfig.levelBadgeImage || '',
+    image: level.levelBadgeImage,
     scale: 1,
     unlocked: true,
     isLevelBadge: true,
     level: level.level,
     levelTier: level.levelTier,
+    levelBadgeImageIsStage: level.levelBadgeImageIsStage,
+    levelBadgeNumber: level.levelBadgeNumber,
+    levelBadgeStages: level.levelBadgeStages,
     requirements: {},
     requireAllStats: true,
     allPlayers: true,
@@ -7764,6 +7831,7 @@ const handleRequest = async (req, res) => {
             ...(Array.isArray(badge.stages) ? badge.stages.map(stage => stage.image) : []),
           ]),
           clean.achievementConfig.levelBadgeImage,
+          (clean.achievementConfig.levelBadgeStages || []).map(stage => stage.image),
           (clean.bannerPoses || []).map(pose => pose.previewImage),
           (clean.bannerSprites || []).map(sprite => sprite.image),
           (clean.backgroundSprites || []).map(sprite => sprite.image),
