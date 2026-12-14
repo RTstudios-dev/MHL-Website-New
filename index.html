@@ -301,7 +301,9 @@
     return {
       ...player,
       signup,
-      teamInfo: D.T[player.team] || null,
+      teamInfo: seasonTwoActive
+        ? D.T2[signup && signup.team] || null
+        : D.T[player.team] || null,
       displayName: player.name || signup?.name || 'Unnamed player',
       discordUsername: player.discord || signup?.discord || '',
       profilePhoto: player.photo || signup?.photo || '',

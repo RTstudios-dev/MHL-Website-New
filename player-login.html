@@ -41,10 +41,10 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 .player-profile-main{max-width:none}
 .profile-page-header{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,auto) minmax(0,1fr);align-items:center;gap:20px;margin-bottom:28px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .profile-identity-editor{grid-column:1;grid-row:1}
-.profile-team-badge{grid-column:2;grid-row:1;justify-self:center;display:grid;gap:3px;max-width:min(100%,360px);padding:10px 20px;border:1px solid var(--line);border-top:2px solid var(--gold);background:var(--card);text-align:center}
+.profile-team-badge{grid-column:2;grid-row:1;justify-self:center;display:flex;align-items:center;gap:12px;max-width:min(100%,360px)}
 .profile-team-badge[hidden]{display:none}
-.profile-team-badge.is-unassigned{border-top-color:var(--rule)}
-.profile-team-label{color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.profile-team-logo{width:48px;height:48px;flex:none;object-fit:contain}
+.profile-team-logo[hidden]{display:none}
 .profile-team-name{color:var(--gold);font-family:var(--disp);font-size:clamp(18px,2.2vw,28px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
 .profile-team-badge.is-unassigned .profile-team-name{color:var(--muted);font-size:16px}
 .profile-header-actions{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:12px}
@@ -113,7 +113,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       <input class="profile-photo-input" id="photo" form="edit" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Choose profile picture" hidden>
     </div>
     <div class="profile-team-badge" id="profileTeamBadge" aria-label="Player team" hidden>
-      <span class="profile-team-label">Team</span>
+      <img class="profile-team-logo" id="profileTeamLogo" alt="" hidden>
       <strong class="profile-team-name" id="profileTeamName"></strong>
     </div>
     <div class="profile-header-actions">
@@ -217,6 +217,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
   const profileNameInput = document.getElementById('profileNameInput');
   const profileDiscordInput = document.getElementById('profileDiscordInput');
   const profileTeamBadge = document.getElementById('profileTeamBadge');
+  const profileTeamLogo = document.getElementById('profileTeamLogo');
   const profileTeamName = document.getElementById('profileTeamName');
   const profileLink = document.getElementById('steamProfile');
   const profileStats = document.getElementById('profileStats');
@@ -260,6 +261,15 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
     changeProfilePhoto.disabled = !signup;
     const teamName = signup && String(signup.teamName || '').trim();
     profileTeamName.textContent = teamName || 'No team assigned';
+    const teamLogo = signup && String(signup.teamLogo || '').trim();
+    profileTeamLogo.hidden = !teamLogo;
+    if (teamLogo) {
+      profileTeamLogo.src = teamLogo;
+      profileTeamLogo.alt = `${teamName} logo`;
+    } else {
+      profileTeamLogo.removeAttribute('src');
+      profileTeamLogo.alt = '';
+    }
     profileTeamBadge.hidden = !signup;
     profileTeamBadge.classList.toggle('is-unassigned', Boolean(signup && !teamName));
     profileLink.href = session.profileUrl;

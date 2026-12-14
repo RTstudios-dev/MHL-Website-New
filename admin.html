@@ -1828,7 +1828,17 @@ const MHLA = (() => {
         + assignedSpend + pendingBuySpend;
       const captain = h('select', {
         'aria-label': `Season 2 captain for ${t.name}`,
-        onchange: e => { t.captainSignupId = e.target.value; touch(); draw(); },
+        onchange: e => {
+          t.captainSignupId = e.target.value;
+          const signup = D.signups.find(item => item.id === t.captainSignupId);
+          if (signup) {
+            signup.team = t.id;
+            D.draft.picks = D.draft.picks.filter(pick =>
+              pick.signupId !== signup.id || pick.teamId === t.id);
+          }
+          touch();
+          draw();
+        },
       },
         h('option', { value: '', selected: !t.captainSignupId }, 'Choose captain'),
         D.signups.filter(signup => !signup.pugOnly).map(signup => {
@@ -2980,7 +2990,9 @@ const MHLA = (() => {
           h('td', {}, h('select', {
             'aria-label': `Team for ${signup.name}`,
             onchange: e => {
-              signup.team = e.target.value;
+              const captainTeam = D.season2Teams.find(team => team.captainSignupId === signup.id);
+              signup.team = captainTeam ? captainTeam.id : e.target.value;
+              e.target.value = signup.team;
               if (!signup.team || D.draft.picks.some(pick => pick.signupId === signup.id && pick.teamId !== signup.team))
                 D.draft.picks = D.draft.picks.filter(pick => pick.signupId !== signup.id);
               touch();
