@@ -48,7 +48,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4 2h18v14l-5 5h-4l-3 3v-3H4V2ZM6 4v15h5v2l2-2h3l4-4V4H6Z"/><path d="M11 8h2v5h-2zm5 0h2v5h-2z"/></svg>
       </a>
     </div>
-    <p id="nextMatchTeams"></p>
+    <div class="home-countdown-matchup" id="nextMatchTeams"></div>
   </section>
   <span class="season-lights home-title-lights" aria-hidden="true">
     <svg viewBox="0 0 849 40" preserveAspectRatio="none" focusable="false">
@@ -279,7 +279,11 @@
     homepageWatchNow.href = draftStreamUrl;
     homepageWatchLabel.textContent = 'Watch Match Now';
     const A = activeData.T[featuredMatch.match.a], B = activeData.T[featuredMatch.match.b];
-    nextMatchTeams.textContent = `${A ? A.name : 'Unknown team'} vs ${B ? B.name : 'Unknown team'}`;
+    const teamSummary = (team, side) => {
+      const color = team && /^#[0-9a-f]{6}$/i.test(team.color || '') ? team.color : '#c8102e';
+      return `<div class="home-countdown-team-card home-countdown-team-${side}" style="--home-countdown-team-color:${esc(color)}">${MHL.badge(team, 'home-countdown-team-badge')}<strong class="home-countdown-team-name">${esc(team ? team.name : 'Unknown team')}</strong></div>`;
+    };
+    nextMatchTeams.innerHTML = `${teamSummary(A, 'a')}<span class="home-countdown-vs">VS</span>${teamSummary(B, 'b')}`;
     if (activeMatch) {
       countdownTitle.textContent = 'The Match Is Live';
       countdownClock.hidden = true;
