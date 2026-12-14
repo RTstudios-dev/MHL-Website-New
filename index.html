@@ -242,16 +242,13 @@
       : (signup && signup.trackedStats) || (player && player.trackedStats);
     let rawValue;
     if (podiumStat.key === 'points') {
-      rawValue = signup && signup[seasonTwoActive ? 'season2Points' : 'points'];
-      if (!signup || !Number.isFinite(Number(rawValue))) {
-        rawValue = MHL.playerPoints(
-          stats || {},
-          (signup && signup.position) || (player && player.signupPosition) || (player && player.role === 'goalie' ? 'Goalie' : ''),
-          D.site.statsPointRequirements,
-        );
-        if (!signup && player && !rawValue)
-          rawValue = (Number(player.g) || 0) + (Number(player.a) || 0);
-      }
+      rawValue = MHL.playerPoints(
+        stats || {},
+        (signup && signup.position) || (player && player.signupPosition) || (player && player.role === 'goalie' ? 'Goalie' : ''),
+        D.site.statsPointRequirements,
+      );
+      if (!signup && player && !rawValue)
+        rawValue = (Number(player.g) || 0) + (Number(player.a) || 0);
     } else {
       rawValue = stats && stats[podiumStat.key];
       if (!signup && player && podiumStat.key === 'goals')
