@@ -305,8 +305,8 @@
     if (!form) return;
     event.preventDefault();
     const button = form.querySelector('button[type="submit"]');
-    const feedback = form.parentElement.querySelector('.schedule-match-feedback');
     const article = form.closest('.schedule-match');
+    const feedback = article.querySelector('.schedule-match-feedback');
     const state = host.schedulePickerStates.get(article.dataset.matchId);
     if (!state || !state.selectedSlot) return;
     button.disabled = true;
