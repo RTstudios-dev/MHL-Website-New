@@ -282,6 +282,17 @@
             border.src = badge.image;
             border.alt = '';
             border.setAttribute('aria-hidden', 'true');
+            if (badge.levelBadgeImageIsStage) {
+              const imageScale = Number(badge.levelBadgeImageScale);
+              const boundedImageScale = Number.isFinite(imageScale)
+                ? Math.max(25, Math.min(200, imageScale)) : 100;
+              border.style.inset = 'auto';
+              border.style.left = '50%';
+              border.style.top = '50%';
+              border.style.width = `${boundedImageScale}%`;
+              border.style.height = `${boundedImageScale}%`;
+              border.style.transform = 'translate(-50%, -50%)';
+            }
             levelBadge.append(border);
           }
           const level = document.createElement('span');
@@ -293,6 +304,9 @@
           };
           level.style.left = `${numberCoordinate(numberLayout.x)}%`;
           level.style.top = `${numberCoordinate(numberLayout.y)}%`;
+          const numberScale = Number(numberLayout.scale);
+          level.style.fontSize = `${Number.isFinite(numberScale)
+            ? Math.max(25, Math.min(200, numberScale)) : 100}%`;
           if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
             level.style.color = numberLayout.color;
           levelBadge.append(level);

@@ -616,10 +616,13 @@
   M.played = (m, D) => M.state(m, M.bestOf(D, m)).decided;
 
   // box score for one series
-  M.scoreboard = (m, D, { hideDate = false } = {}) => {
+  M.scoreboard = (m, D, { hideDate = false, showCountdown = false } = {}) => {
     const A = D.T[m.a], B = D.T[m.b], bestOf = M.bestOf(D, m);
     const st = M.state(m, bestOf), s = M.status(m, st), pts = M.points(st);
     const round = D.R[m.round];
+    const countdownDate = showCountdown && s.label === 'Upcoming' ? M.parseDate(m.date) : null;
+    const headerLabel = round ? round.name
+      : hideDate && !st.decided && !showCountdown ? 'Upcoming' : M.fmtDate(m.date);
     const counted = new Set(st.counted);
     const games = M.gamesOf(m, bestOf);
     const cell = (g, side) => {
@@ -655,7 +658,7 @@
     const la = line(A, tally('a')), lb = line(B, tally('b'));
     const scoring = la || lb ? `<div class="sb-pl">${la}${lb}</div>` : '';
     return `<article class="sb bo${bestOf}${st.started ? '' : ' up'}" aria-label="${esc(A ? A.name : '')} against ${esc(B ? B.name : '')}">
-      <div class="sb-head"><span>${esc(round ? round.name : hideDate && !st.decided ? 'Upcoming' : M.fmtDate(m.date))}</span><span class="st ${s.cls}">${esc(s.label)}</span></div>
+      <div class="sb-head"><span>${esc(headerLabel)}</span><span class="st ${s.cls}"${countdownDate ? ` data-match-countdown="${countdownDate.getTime()}"` : ''}>${esc(s.label)}</span></div>
       <div class="sb-cols" aria-hidden="true"><span></span><span></span>${Array.from({ length: bestOf }, (_, i) => `<span>G${i + 1}</span>`).join('')}<span>Series</span></div>
       ${row(A, 'a')}${row(B, 'b')}
       ${scoring}<div class="sb-foot">${foot}</div></article>`;

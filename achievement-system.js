@@ -36,10 +36,10 @@ const currentPeriods = (timestamp = Date.now()) => {
 
 const levelForXp = xp => Math.floor(Math.max(0, Number(xp) || 0) / XP_PER_LEVEL) + 1;
 const levelTier = level => {
-  if (level <= 10) return 'blue-gold';
-  if (level <= 25) return 'gold';
-  if (level <= 50) return 'red';
-  if (level <= 100) return 'white';
+  if (level <= 9) return 'blue-gold';
+  if (level <= 24) return 'gold';
+  if (level <= 49) return 'red';
+  if (level <= 99) return 'white';
   return 'purple';
 };
 

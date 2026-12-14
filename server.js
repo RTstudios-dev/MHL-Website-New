@@ -1568,15 +1568,21 @@ const normalizeAchievementConfig = (source, validComponents = null) => {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 50;
     };
+    const scalePercentage = value => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.round(Math.max(25, Math.min(200, parsed))) : 100;
+    };
     const numberColor = str(number.color, 7);
     return {
       tier: definition.tier,
       image: uploadedStageImage,
+      imageScale: scalePercentage(sourceStage.imageScale),
       number: {
         x: percentage(number.x),
         y: percentage(number.y),
         color: /^#[0-9a-f]{6}$/i.test(numberColor)
           ? numberColor.toLowerCase() : definition.numberColor,
+        scale: scalePercentage(number.scale),
       },
     };
   });
@@ -1611,10 +1617,12 @@ const levelBadgeDisplayFor = (data, tier) => {
       image: hasStageImage
         ? stage.image : data.achievementConfig.levelBadgeImage || '',
       imageIsStage: hasStageImage,
+      imageScale: stage && stage.imageScale || 100,
       number: stage && stage.number ? { ...stage.number } : {
         x: 50,
         y: 50,
         color: definition.numberColor,
+        scale: 100,
       },
     };
   });
@@ -1622,6 +1630,7 @@ const levelBadgeDisplayFor = (data, tier) => {
   return {
     levelBadgeImage: currentStage.image,
     levelBadgeImageIsStage: currentStage.imageIsStage,
+    levelBadgeImageScale: currentStage.imageScale,
     levelBadgeNumber: { ...currentStage.number },
     levelBadgeStages: stages,
   };
@@ -3018,6 +3027,7 @@ const badgeCollectionFor = (data, signup) => {
     level: level.level,
     levelTier: level.levelTier,
     levelBadgeImageIsStage: level.levelBadgeImageIsStage,
+    levelBadgeImageScale: level.levelBadgeImageScale,
     levelBadgeNumber: level.levelBadgeNumber,
     levelBadgeStages: level.levelBadgeStages,
     requirements: {},

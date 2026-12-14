@@ -70,6 +70,17 @@
       const border = document.createElement('img');
       border.src = achievementData.levelBadgeImage;
       border.alt = '';
+      if (achievementData.levelBadgeImageIsStage) {
+        const imageScale = Number(achievementData.levelBadgeImageScale);
+        const boundedImageScale = Number.isFinite(imageScale)
+          ? Math.max(25, Math.min(200, imageScale)) : 100;
+        border.style.inset = 'auto';
+        border.style.left = '50%';
+        border.style.top = '50%';
+        border.style.width = `${boundedImageScale}%`;
+        border.style.height = `${boundedImageScale}%`;
+        border.style.transform = 'translate(-50%, -50%)';
+      }
       circle.append(border);
     }
     const number = document.createElement('span');
@@ -81,6 +92,9 @@
     };
     number.style.left = `${numberCoordinate(numberLayout.x)}%`;
     number.style.top = `${numberCoordinate(numberLayout.y)}%`;
+    const numberScale = Number(numberLayout.scale);
+    number.style.fontSize = `${Number.isFinite(numberScale)
+      ? Math.max(25, Math.min(200, numberScale)) : 100}%`;
     if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
       number.style.color = numberLayout.color;
     circle.append(number);

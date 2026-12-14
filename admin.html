@@ -269,6 +269,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 .level-badge-stage-preview.level-tier-white span{text-shadow:none}
 .level-badge-stage-controls{display:grid;gap:10px}
 .level-badge-number-position{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.level-badge-scale-control{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;gap:8px}
+.level-badge-scale-control input[type=range]{width:100%;min-width:0}
+.level-badge-scale-value{color:var(--muted);font-size:12px;text-align:right}
 .banner-scale-control{display:grid;gap:10px}
 .banner-scale-values{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:10px;align-items:end}
 .banner-scale-preview{position:relative;box-sizing:border-box;width:min(500px,100%);aspect-ratio:1;outline:1px solid var(--line);background:var(--ice);overflow:hidden}
@@ -4327,15 +4330,19 @@ const MHLA = (() => {
         ? D.achievementConfig[category] : [];
     D.achievementConfig.statXp = D.achievementConfig.statXp || {};
     const levelBadgeStageDefinitions = [
-      { tier: 'blue-gold', levels: 'Levels 1-10', previewLevel: 5, numberColor: '#ffffff' },
-      { tier: 'gold', levels: 'Levels 11-25', previewLevel: 18, numberColor: '#ffffff' },
-      { tier: 'red', levels: 'Levels 26-50', previewLevel: 38, numberColor: '#ffffff' },
-      { tier: 'white', levels: 'Levels 51-100', previewLevel: 75, numberColor: '#27272b' },
-      { tier: 'purple', levels: 'Levels 101+', previewLevel: 120, numberColor: '#ffffff' },
+      { tier: 'blue-gold', levels: 'Stage 1 · Levels 1-9', previewLevel: 5, numberColor: '#ffffff' },
+      { tier: 'gold', levels: 'Stage 2 · Levels 10-24', previewLevel: 17, numberColor: '#ffffff' },
+      { tier: 'red', levels: 'Stage 3 · Levels 25-49', previewLevel: 37, numberColor: '#ffffff' },
+      { tier: 'white', levels: 'Stage 4 · Levels 50-99', previewLevel: 75, numberColor: '#27272b' },
+      { tier: 'purple', levels: 'Stage 5 · Levels 100+', previewLevel: 120, numberColor: '#ffffff' },
     ];
     const boundedPercent = (value, fallback = 50) => {
       const number = Number(value);
       return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : fallback;
+    };
+    const boundedScale = value => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.round(Math.max(25, Math.min(200, number))) : 100;
     };
     const storedLevelBadgeStages = Array.isArray(D.achievementConfig.levelBadgeStages)
       ? D.achievementConfig.levelBadgeStages : [];
@@ -4346,11 +4353,13 @@ const MHLA = (() => {
       return {
         tier: definition.tier,
         image: stored.image || '',
+        imageScale: boundedScale(stored.imageScale),
         number: {
           x: boundedPercent(storedNumber.x),
           y: boundedPercent(storedNumber.y),
           color: /^#[0-9a-f]{6}$/i.test(storedNumber.color || '')
             ? storedNumber.color.toLowerCase() : definition.numberColor,
+          scale: boundedScale(storedNumber.scale),
         },
       };
     });
@@ -4542,16 +4551,29 @@ const MHLA = (() => {
       const stage = D.achievementConfig.levelBadgeStages[index];
       const number = h('span', {}, String(definition.previewLevel));
       const previewImage = stage.image || D.achievementConfig.levelBadgeImage;
+      const previewImageElement = previewImage ? h('img', { src: previewImage, alt: '' }) : null;
       const preview = h('div', {
         class: `level-badge-stage-preview level-tier-${stage.tier}${stage.image ? ' has-art' : ''}`,
         role: 'img',
         'aria-label': `${definition.levels} level badge preview. Drag the number to position it.`,
-      }, previewImage ? h('img', { src: previewImage, alt: '' }) : null, number);
+      }, previewImageElement, number);
+      const syncImagePreview = () => {
+        if (!previewImageElement) return;
+        const scale = stage.image ? stage.imageScale : 100;
+        previewImageElement.style.inset = 'auto';
+        previewImageElement.style.left = '50%';
+        previewImageElement.style.top = '50%';
+        previewImageElement.style.width = `${scale}%`;
+        previewImageElement.style.height = `${scale}%`;
+        previewImageElement.style.transform = 'translate(-50%, -50%)';
+      };
       const syncNumberPreview = () => {
         number.style.left = `${stage.number.x}%`;
         number.style.top = `${stage.number.y}%`;
         number.style.color = stage.number.color;
+        number.style.fontSize = `${30 * stage.number.scale / 100}px`;
       };
+      syncImagePreview();
       syncNumberPreview();
       let draggingPointerId = null;
       preview.addEventListener('pointerdown', event => {
@@ -4607,6 +4629,37 @@ const MHLA = (() => {
           touch();
         },
       });
+      const imageScaleValue = h('span', {
+        class: 'level-badge-scale-value',
+        'aria-live': 'polite',
+      }, `${stage.imageScale}%`);
+      const imageScaleInput = h('input', {
+        type: 'range', min: 25, max: 200, step: 1,
+        value: stage.imageScale,
+        disabled: !stage.image,
+        'aria-label': `${definition.levels} uploaded PNG scale`,
+        oninput: event => {
+          stage.imageScale = boundedScale(event.target.value);
+          imageScaleValue.textContent = `${stage.imageScale}%`;
+          syncImagePreview();
+          touch();
+        },
+      });
+      const numberScaleValue = h('span', {
+        class: 'level-badge-scale-value',
+        'aria-live': 'polite',
+      }, `${stage.number.scale}%`);
+      const numberScaleInput = h('input', {
+        type: 'range', min: 25, max: 200, step: 1,
+        value: stage.number.scale,
+        'aria-label': `${definition.levels} number scale`,
+        oninput: event => {
+          stage.number.scale = boundedScale(event.target.value);
+          numberScaleValue.textContent = `${stage.number.scale}%`;
+          syncNumberPreview();
+          touch();
+        },
+      });
       const uploadInput = h('input', {
         type: 'file',
         accept: 'image/png',
@@ -4655,7 +4708,11 @@ const MHLA = (() => {
             h('div', { class: 'level-badge-number-position' },
               field('Number X (%)', xInput),
               field('Number Y (%)', yInput)),
-            field('Number colour', colorInput))),
+            field('Uploaded PNG scale', h('div', { class: 'level-badge-scale-control' },
+              imageScaleInput, imageScaleValue)),
+            field('Number colour', colorInput),
+            field('Number scale', h('div', { class: 'level-badge-scale-control' },
+              numberScaleInput, numberScaleValue)))),
       );
     });
     return [
@@ -4707,7 +4764,7 @@ const MHLA = (() => {
         sharedLevelBadgeImageInput),
       head('Level badge stages'),
       h('p', { class: 'help' },
-        'Upload artwork for each level tier, drag the number within its preview or set its X/Y position, and choose its colour. The level tiers are fixed to the existing progression: 1-10, 11-25, 26-50, 51-100, and 101+.'),
+        'Upload artwork for each stage, drag the number or set its X/Y position, choose its colour, and adjust both PNG and number scale from 25% to 200%. The level ranges are Stage 1: 1-9, Stage 2: 10-24, Stage 3: 25-49, Stage 4: 50-99, and Stage 5: 100+.'),
       h('p', { class: 'help' }, 'Players can equip Level in any regular badge slot. The selected tier artwork and number layout are used on player banners and the achievements page.'),
       h('div', { class: 'badge-stages' }, levelBadgeStageCards),
     ];
