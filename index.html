@@ -283,7 +283,7 @@
       const color = team && /^#[0-9a-f]{6}$/i.test(team.color || '') ? team.color : '#c8102e';
       return `<div class="home-countdown-team-card home-countdown-team-${side}" style="--home-countdown-team-color:${esc(color)}">${MHL.badge(team, 'home-countdown-team-badge')}<strong class="home-countdown-team-name">${esc(team ? team.name : 'Unknown team')}</strong></div>`;
     };
-    nextMatchTeams.innerHTML = `${teamSummary(A, 'a')}<span class="home-countdown-vs">VS</span>${teamSummary(B, 'b')}`;
+    nextMatchTeams.innerHTML = `${teamSummary(A, 'a')}<span class="home-countdown-vs"><span class="home-countdown-v">V</span><span class="home-countdown-s">S</span></span>${teamSummary(B, 'b')}`;
     if (activeMatch) {
       countdownTitle.textContent = 'The Match Is Live';
       countdownClock.hidden = true;

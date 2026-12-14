@@ -371,27 +371,31 @@ dialog.prompt-dialog::backdrop{background:#000b}
 .home-mast h1{font-family:var(--disp);font-size:clamp(42px,6vw,76px);font-weight:900;line-height:1}
 .home-mast .facts{justify-content:center;margin-top:8px}
 .home-mast .facts div{min-width:140px}
-.home-countdown{display:grid;justify-items:center;gap:12px;margin-top:8px}
+.home-countdown{display:grid;width:100%;justify-items:center;gap:12px;margin-top:8px}
 .home-countdown[hidden]{display:none}
 .home-countdown h2{color:var(--gold);font-family:var(--disp);font-size:clamp(20px,3vw,28px);font-weight:700}
 .home-countdown-clock{display:grid;grid-template-columns:repeat(4,minmax(58px,76px));gap:8px}
 .home-countdown-clock div{display:grid;gap:3px}
 .home-countdown-clock strong{color:var(--ink);font-family:var(--disp);font-size:clamp(22px,4vw,32px);font-variant-numeric:tabular-nums;line-height:1}
 .home-countdown-clock small{color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
-.home-countdown-matchup{display:grid;width:min(760px,100%);grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:12px}
-.home-countdown-team-card{display:flex;min-width:0;min-height:88px;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--home-countdown-team-color);background-color:var(--card);background-image:linear-gradient(90deg,color-mix(in srgb,var(--home-countdown-team-color) 36%,var(--card)),var(--card));color:var(--ink);text-align:left}
+.home-countdown-matchup{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:stretch;gap:12px}
+.home-countdown-team-card{display:flex;min-width:0;min-height:176px;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--home-countdown-team-color);border-radius:12px;background-color:var(--card);background-image:linear-gradient(90deg,color-mix(in srgb,var(--home-countdown-team-color) 36%,var(--card)),var(--card));color:var(--ink);text-align:left}
 .home-countdown-team-b{flex-direction:row-reverse;background-image:linear-gradient(270deg,color-mix(in srgb,var(--home-countdown-team-color) 36%,var(--card)),var(--card));text-align:right}
 .home-countdown-team-card .badge{width:44px;height:44px;border-radius:50%;font-size:12px}
 .home-countdown-team-card .team-logo-image{width:100%;height:100%}
 .home-countdown-team-name{min-width:0;overflow-wrap:anywhere;font-size:16px;font-weight:800}
-.home-countdown-vs{display:grid;min-width:42px;place-items:center;align-self:center;color:var(--gold);font-family:var(--disp);font-size:16px;font-weight:800;letter-spacing:.08em}
+.home-countdown-vs{position:relative;display:grid;min-width:54px;height:102px;place-items:center;align-self:center;color:#fff;font-family:var(--disp);font-size:30px;font-weight:900;letter-spacing:-.12em;line-height:1}
+.home-countdown-vs>span{display:inline-block}
+.home-countdown-vs::after{position:absolute;top:50%;left:50%;width:5px;height:100px;background:linear-gradient(180deg,transparent,#fff 18%,#fff 82%,transparent);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);content:"";pointer-events:none;transform:translate(-50%,-50%) rotate(23deg)}
+.home-countdown-v{transform:translate(-14px,5px)}
+.home-countdown-s{transform:translate(14px,-5px)}
 .home-countdown-controls{display:flex;align-items:center;justify-content:center;gap:12px;max-width:100%}
 .home-countdown-clock[hidden],.home-countdown-stream[hidden],.home-draft-watch[hidden]{display:none}
 .home-countdown-stream{display:grid;place-items:center;flex:none;width:44px;height:44px;transform:translateY(-8px);border:0;border-radius:50%;background:#9146ff;color:#fff;box-shadow:none;transition:background .2s}
 .home-countdown-stream:hover{background:#772ce8;color:#fff;box-shadow:none}
 .home-countdown-stream svg,.home-draft-watch svg{width:22px;height:22px;fill:currentColor}
 .home-draft-watch{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 18px;font-size:14px}
-@media(max-width:600px){.home-countdown-matchup{grid-template-columns:minmax(0,1fr);gap:8px}.home-countdown-team-card{min-height:72px;padding:10px 14px}.home-countdown-team-card .badge{width:38px;height:38px}.home-countdown-vs{min-height:22px}}
+@media(max-width:600px){.home-countdown-matchup{grid-template-columns:minmax(0,1fr);gap:8px}.home-countdown-team-card{min-height:144px;padding:10px 14px}.home-countdown-team-card .badge{width:38px;height:38px}.home-countdown-vs{height:90px;min-height:90px}.home-countdown-vs::after{height:88px}}
 @media(max-width:420px){.home-countdown-controls{gap:8px}.home-countdown-clock{grid-template-columns:repeat(4,minmax(44px,1fr));gap:5px}.home-countdown-stream{width:40px;height:40px}}
 .home-player-directory{position:relative;z-index:5;width:min(560px,100%);margin:-24px auto 52px}
 .home-player-directory>label{display:block;margin-bottom:8px;color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.14em;text-align:left;text-transform:uppercase}
