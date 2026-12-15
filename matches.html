@@ -29,6 +29,7 @@
   <div class="seg matches-rounds" id="rounds" role="group" aria-label="Round" hidden></div>
 </div>
 <div id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+<div id="games"></div>
 </main>
 </div>
 </div>
@@ -111,6 +112,28 @@
     draw();
   });
   draw();
+
+  try {
+    const response = await fetch('/api/games', { cache: 'no-store' });
+    if (!response.ok) throw new Error('load failed');
+    const games = await response.json();
+    const card = game => {
+      const score = n => n >= 0 ? n : '-';
+      const row = (team, n, other) => `<div class="sb-row${game.completed && n !== other ? (n > other ? ' win' : ' lose') : ''}"><span></span><span class="sb-name">${team}</span><span></span><span class="sb-s">${score(n)}</span></div>`;
+      const line = (label, team) => {
+        const names = game.players.filter(player => player.team === team).map(player => esc(player.name));
+        return names.length ? `<p><b>${label}</b> ${names.join(', ')}</p>` : '';
+      };
+      const date = new Date(game.playedAt);
+      return `<article class="sb" style="--game-count:1;--game-width:0px"><div class="sb-head"><span>${isNaN(date) ? '' : esc(date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }))}</span><span class="st">${game.completed ? 'Final' : 'Unfinished'}</span></div>
+        ${row('Blue', game.blueScore, game.redScore)}${row('Red', game.redScore, game.blueScore)}
+        <div class="sb-pl">${line('Blue', 'Blue')}${line('Red', 'Red')}${line('Other', '')}</div>
+        ${game.possibleLeague ? '<div class="sb-foot"><span><b>Possible league game</b></span></div>' : ''}</article>`;
+    };
+    if (games.length) $('games').innerHTML = `<section class="block"><div class="bh"><h2>Tracked games</h2></div><div class="sbs">${games.map(card).join('')}</div></section>`;
+  } catch {
+    $('games').innerHTML = MHL.empty('Could not load tracked games', 'Check your connection and reload the page.');
+  }
 })();
 </script>
 </body>

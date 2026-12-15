@@ -1,0 +1,5 @@
+1. server.js: every game report from the mod is stored in games.jsonl (in DATA_DIR, next to data.json) before any validation, and is never deleted.
+2. server.js: a report the stats code doesn't accept is still stored and listed; the old "keep only the last 20 pug games" trim is removed.
+3. server.js + matches.html: new public GET /api/games, shown on the Matches page as "Tracked games" in your existing card style.
+4. "Possible league game" tag when at most 2 players have no linked Steam (linked = real signup or has signed in with Steam; auto-created tracker profiles don't count).
+5. Mod: games under 6 players / with no events are sent as listOnly (shown, no stats or XP counted). Updated 4 assertions in test/stats-import.test.js that expected the 20-game trim.

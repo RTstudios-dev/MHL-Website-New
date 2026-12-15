@@ -73,14 +73,81 @@ const pendingTrackedGameIds = data => new Set(
     .map(report => report.gameId),
 );
 const trimTrackedStatGames = (games, pendingGameIds = new Set()) => {
-  let pugGames = 0;
-  return (Array.isArray(games) ? games : []).filter(game => {
-    if (game && (game.target === 'season2' || game.target === 'both')) return true;
-    if (game && pendingGameIds.has(game.id)) return true;
-    if (pugGames >= MAX_TRACKED_STAT_GAMES) return false;
-    pugGames++;
-    return true;
-  });
+  return Array.isArray(games) ? games : [];
+};
+
+// Every game a server reports, one line per report. Append-only: nothing here is ever deleted.
+const GAME_LOG_FILE = path.join(DATA_DIR, 'games.jsonl');
+const logTrackedGame = payload => {
+  const list = value => Array.isArray(value) ? value : [];
+  const score = value => Number.isSafeInteger(value) && value >= 0 ? value : -1;
+  const players = new Map();
+  const add = (id, name, team) => {
+    const steamId = String(id || '');
+    if (!/^\d{17}$/.test(steamId)) return;
+    const player = players.get(steamId) || { steamId, name: '', team: '' };
+    if (name) player.name = String(name).slice(0, 80);
+    if (team === 'Blue' || team === 'Red') player.team = team;
+    players.set(steamId, player);
+  };
+  for (const player of list(payload.players)) if (player) add(player.steamId, player.name, player.team);
+  for (const entry of list(payload.names)) if (entry) add(entry.steamId, entry.name);
+  for (const event of list(payload.events)) if (event)
+    for (const key of ['steamId', 'scorerSteamId', 'assist1SteamId', 'assist2SteamId']) add(event[key]);
+  fs.appendFileSync(GAME_LOG_FILE, JSON.stringify({
+    gameId: String(payload.gameId || 'unknown-' + crypto.randomUUID()).slice(0, 120),
+    playedAt: String(payload.playedAt || '').slice(0, 40),
+    receivedAt: new Date().toISOString(),
+    completed: payload.completed === true,
+    blueScore: score(payload.blueScore),
+    redScore: score(payload.redScore),
+    players: [...players.values()],
+  }) + '\n');
+};
+const linkedSteamIds = data => {
+  // A real signup, or someone who has signed in with Steam. Profiles the tracker creates itself don't count.
+  const ids = new Set((data.signups || [])
+    .filter(signup => !signup.pugOnly || signup.discord).map(signupSteamId).filter(Boolean));
+  try {
+    for (const file of fs.readdirSync(PLAYER_SESSION_DIR)) {
+      try {
+        const session = JSON.parse(fs.readFileSync(path.join(PLAYER_SESSION_DIR, file), 'utf8'));
+        if (session && /^\d{17}$/.test(String(session.steamId))) ids.add(String(session.steamId));
+      } catch {}
+    }
+  } catch {}
+  return ids;
+};
+const trackedGamesList = data => {
+  let text = '';
+  try { text = fs.readFileSync(GAME_LOG_FILE, 'utf8'); } catch {}
+  const games = new Map();
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    let game = games.get(entry.gameId);
+    if (!game) games.set(entry.gameId, game = {
+      playedAt: entry.playedAt || entry.receivedAt, completed: false,
+      blueScore: -1, redScore: -1, players: new Map(),
+    });
+    game.completed = game.completed || entry.completed;
+    if (entry.blueScore >= 0) game.blueScore = entry.blueScore;
+    if (entry.redScore >= 0) game.redScore = entry.redScore;
+    for (const player of entry.players || []) {
+      const old = game.players.get(player.steamId) || {};
+      game.players.set(player.steamId, { name: player.name || old.name || '', team: player.team || old.team || '' });
+    }
+  }
+  const linked = linkedSteamIds(data);
+  return [...games.values()].map(({ players, ...game }) => {
+    const ids = [...players.keys()];
+    return {
+      ...game,
+      players: [...players.values()].map(player => ({ name: player.name || 'Unknown player', team: player.team })),
+      possibleLeague: ids.length > 0 && ids.filter(id => !linked.has(id)).length <= 2,
+    };
+  }).reverse();
 };
 
 // first run: copy the bundled data.json + uploads into DATA_DIR
@@ -7066,6 +7133,11 @@ const handleRequest = async (req, res) => {
       const payload = JSON.parse(await readBody(req, 500_000) || '{}');
       if (!payload || typeof payload !== 'object' || Array.isArray(payload))
         return send(res, 400, { error: 'The stats payload is invalid.' });
+      try { logTrackedGame(payload); } catch (error) {
+        console.error('[games] Could not store a game report:', error);
+        return send(res, 500, { error: 'The game report could not be stored.' });
+      }
+      if (payload.listOnly === true) return send(res, 200, { stored: true });
       const normalized = normalizeStatsReports([{
         gameId: payload.gameId,
         playedAt: payload.playedAt,
@@ -7077,7 +7149,7 @@ const handleRequest = async (req, res) => {
         players: payload.players,
         events: payload.events,
       }]);
-      if (normalized.error) return send(res, 400, { error: normalized.error });
+      if (normalized.error) return send(res, 200, { stored: true, statsError: normalized.error });
 
       const data = readData();
       const report = normalized.reports[0];
@@ -7086,7 +7158,7 @@ const handleRequest = async (req, res) => {
       const result = report.players.length || hasBufferedGame
         ? processLiveTrackedReport(data, report)
         : applyStatsReports(data, normalized.reports);
-      if (result.error) return send(res, 409, { error: result.error });
+      if (result.error) return send(res, 200, { stored: true, statsError: result.error });
       if (result.changed || result.accepted > 0 ||
           result.achievementProgressChanged || result.profilesChanged) writeData(data);
       const { changed, profilesChanged, ...response } = result;
@@ -7262,6 +7334,9 @@ const handleRequest = async (req, res) => {
       }
       writeData(data);
       return send(res, 200, { ok: true, draftCountdown: data.site.draftCountdown });
+    }
+    if (p === '/api/games' && req.method === 'GET') {
+      return send(res, 200, trackedGamesList(readData()));
     }
     if (p === '/api/data' && req.method === 'GET') {
       // logoUrl: pages swap the wordmark for the logo when there is one
