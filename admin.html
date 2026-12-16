@@ -764,7 +764,7 @@ const MHLA = (() => {
     return h('fieldset', { class: 'player-group-requirements' },
       h('legend', {}, 'Auto-grant to Season 2 teams'),
       h('p', { class: 'help', style: 'flex-basis:100%;margin:0' },
-        'Players on selected teams receive this component permanently, even if they later leave the team.'),
+        'Players can access this component only while assigned to one of the selected teams.'),
       teams.length ? teams.map(team => h('label', { class: 'checkline' },
         h('input', {
           type: 'checkbox',
@@ -4514,9 +4514,9 @@ const MHLA = (() => {
       const number = Number(value);
       return Number.isFinite(number) ? Math.max(0, Math.min(100, number)) : fallback;
     };
-    const boundedScale = value => {
+    const scaleValue = value => {
       const number = Number(value);
-      return Number.isFinite(number) ? Math.round(Math.max(25, Math.min(200, number))) : 100;
+      return Number.isFinite(number) ? number : 100;
     };
     const storedLevelBadgeStages = Array.isArray(D.achievementConfig.levelBadgeStages)
       ? D.achievementConfig.levelBadgeStages : [];
@@ -4527,13 +4527,13 @@ const MHLA = (() => {
       return {
         tier: definition.tier,
         image: stored.image || '',
-        imageScale: boundedScale(stored.imageScale),
+        imageScale: scaleValue(stored.imageScale),
         number: {
           x: boundedPercent(storedNumber.x),
           y: boundedPercent(storedNumber.y),
           color: /^#[0-9a-f]{6}$/i.test(storedNumber.color || '')
             ? storedNumber.color.toLowerCase() : definition.numberColor,
-          scale: boundedScale(storedNumber.scale),
+          scale: scaleValue(storedNumber.scale),
         },
       };
     });
@@ -4808,12 +4808,14 @@ const MHLA = (() => {
         'aria-live': 'polite',
       }, `${stage.imageScale}%`);
       const imageScaleInput = h('input', {
-        type: 'range', min: 25, max: 200, step: 1,
+        type: 'number', step: 'any',
         value: stage.imageScale,
         disabled: !stage.image,
         'aria-label': `${definition.levels} uploaded PNG scale`,
         oninput: event => {
-          stage.imageScale = boundedScale(event.target.value);
+          const value = Number(event.target.value);
+          if (!Number.isFinite(value) || event.target.value === '') return;
+          stage.imageScale = value;
           imageScaleValue.textContent = `${stage.imageScale}%`;
           syncImagePreview();
           touch();
@@ -4824,11 +4826,13 @@ const MHLA = (() => {
         'aria-live': 'polite',
       }, `${stage.number.scale}%`);
       const numberScaleInput = h('input', {
-        type: 'range', min: 25, max: 200, step: 1,
+        type: 'number', step: 'any',
         value: stage.number.scale,
         'aria-label': `${definition.levels} number scale`,
         oninput: event => {
-          stage.number.scale = boundedScale(event.target.value);
+          const value = Number(event.target.value);
+          if (!Number.isFinite(value) || event.target.value === '') return;
+          stage.number.scale = value;
           numberScaleValue.textContent = `${stage.number.scale}%`;
           syncNumberPreview();
           touch();
@@ -4882,10 +4886,10 @@ const MHLA = (() => {
             h('div', { class: 'level-badge-number-position' },
               field('Number X (%)', xInput),
               field('Number Y (%)', yInput)),
-            field('Uploaded PNG scale', h('div', { class: 'level-badge-scale-control' },
+            field('Uploaded PNG scale (%)', h('div', { class: 'level-badge-scale-control' },
               imageScaleInput, imageScaleValue)),
             field('Number colour', colorInput),
-            field('Number scale', h('div', { class: 'level-badge-scale-control' },
+            field('Number scale (%)', h('div', { class: 'level-badge-scale-control' },
               numberScaleInput, numberScaleValue)))),
       );
     });

@@ -104,6 +104,9 @@
     const badgeFrameSize = 500;
     const badgeImageSize = 400;
     const badgeScaleRatio = 184 / badgeImageSize;
+    const levelBadgeEditorSize = 144;
+    const levelBadgeEditorBorderWidth = 5;
+    const levelBadgeEditorNumberSize = 30;
     const targeting = ['badges', 'stats'].includes(options.targeting) ? options.targeting : '';
     const onTarget = typeof options.onTarget === 'function' ? options.onTarget : () => {};
     const badgeTargetAreas = [];
@@ -277,6 +280,9 @@
           levelBadge.style.top = `${transform.y + (frameSize - levelSize) / 2}px`;
           levelBadge.style.width = `${levelSize}px`;
           levelBadge.style.height = `${levelSize}px`;
+          if (!badge.levelBadgeImageIsStage)
+            levelBadge.style.borderWidth =
+              `${levelBadgeEditorBorderWidth * levelSize / levelBadgeEditorSize}px`;
           if (badge.image) {
             const border = document.createElement('img');
             border.src = badge.image;
@@ -284,13 +290,12 @@
             border.setAttribute('aria-hidden', 'true');
             if (badge.levelBadgeImageIsStage) {
               const imageScale = Number(badge.levelBadgeImageScale);
-              const boundedImageScale = Number.isFinite(imageScale)
-                ? Math.max(25, Math.min(200, imageScale)) : 100;
+              const renderedImageScale = Number.isFinite(imageScale) ? imageScale : 100;
               border.style.inset = 'auto';
               border.style.left = '50%';
               border.style.top = '50%';
-              border.style.width = `${boundedImageScale}%`;
-              border.style.height = `${boundedImageScale}%`;
+              border.style.width = `${renderedImageScale}%`;
+              border.style.height = `${renderedImageScale}%`;
               border.style.transform = 'translate(-50%, -50%)';
             }
             levelBadge.append(border);
@@ -305,8 +310,11 @@
           level.style.left = `${numberCoordinate(numberLayout.x)}%`;
           level.style.top = `${numberCoordinate(numberLayout.y)}%`;
           const numberScale = Number(numberLayout.scale);
-          level.style.fontSize = `${Number.isFinite(numberScale)
-            ? Math.max(25, Math.min(200, numberScale)) : 100}%`;
+          const renderedNumberScale = Number.isFinite(numberScale) ? numberScale : 100;
+          level.style.fontSize = `${
+            levelBadgeEditorNumberSize * levelSize / levelBadgeEditorSize
+            * renderedNumberScale / 100
+          }px`;
           if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
             level.style.color = numberLayout.color;
           levelBadge.append(level);

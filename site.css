@@ -211,7 +211,7 @@ dialog.prompt-dialog::backdrop{background:#000b}
 .player-banner-border-overlay{position:absolute;left:0;top:0;width:849px;height:1200px;overflow:visible;transform-origin:top left;pointer-events:none;z-index:1}
 .player-banner-border-overlay .player-banner-image{position:absolute;display:block;max-width:none;object-fit:contain;pointer-events:none}
 .player-banner-hover-canvas .player-banner-image{position:absolute;display:block;max-width:none;object-fit:contain;pointer-events:none}
-.player-banner-level-badge{position:absolute;display:grid;place-items:center;overflow:hidden;border:5px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);box-shadow:0 2px 6px #000b;color:#fff;font:800 42% var(--body);text-shadow:0 2px 4px #000;pointer-events:none}
+.player-banner-level-badge{position:absolute;display:grid;place-items:center;overflow:hidden;border:5px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);color:#fff;font:800 42% var(--body);text-shadow:0 2px 4px #000;pointer-events:none}
 .player-banner-level-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .player-banner-level-badge.has-art{overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
 .player-banner-level-badge span{position:absolute;z-index:1;transform:translate(-50%,-50%)}
