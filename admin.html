@@ -440,6 +440,7 @@ const MHLA = (() => {
   const componentRequirementStats = () => [
     ...PLAYER_TRACKED_STATS.filter(stat => D.donationsStatEnabled || stat.key !== 'donations'),
     { key: 'points', label: 'Points' },
+    { key: 'level', label: 'Level' },
   ];
   const componentRequirementDefaults = () =>
     Object.fromEntries(componentRequirementStats().map(stat => [stat.key, 0]));
@@ -2600,7 +2601,9 @@ const MHLA = (() => {
       !D.playerListExclusions.includes(p.signupId) && (!playerFilter || p.team === playerFilter));
     const tot = MHL.playerTotals(D);
     const [selectedStatsSource, selectedStatsKey] = playerStatField.split(':');
-    const selectedStat = PLAYER_TRACKED_STATS.find(stat => stat.key === selectedStatsKey) || PLAYER_TRACKED_STATS[0];
+    const selectedStat = selectedStatsKey === 'level'
+      ? { key: 'level', label: 'Level' }
+      : PLAYER_TRACKED_STATS.find(stat => stat.key === selectedStatsKey) || PLAYER_TRACKED_STATS[0];
     const selectedStatsProperty = selectedStatsSource === 'season2' ? 'season2TrackedStats' : 'trackedStats';
     const signupForPlayer = player => player.signupId && D.signups.find(signup => signup.id === player.signupId);
     const editablePlayerData = player => signupForPlayer(player) || player;
@@ -2622,6 +2625,10 @@ const MHLA = (() => {
     const playerStatCell = player => {
       const signup = signupForPlayer(player);
       if (!signup) return h('td', { class: 'tot' }, '—');
+      if (selectedStat.key === 'level') {
+        const current = playerAchievementState(player);
+        return h('td', { class: 'tot' }, current ? current.edit.level : '—');
+      }
       const stats = signup[selectedStatsProperty] || (signup[selectedStatsProperty] = {});
       if (selectedStat.key === 'goalPercentage') {
         const goals = Number(stats.goals) || 0;
@@ -2796,6 +2803,10 @@ const MHLA = (() => {
           value: `${source}:${stat.key}`,
           selected: playerStatField === `${source}:${stat.key}`,
         }, `${source === 'pug' ? 'Pug' : 'Season 2'} — ${stat.label}`)));
+    statOptions.push(h('option', {
+      value: 'overall:level',
+      selected: playerStatField === 'overall:level',
+    }, 'Overall — Level'));
     if (D.donationsStatEnabled) statOptions.push(h('option', {
       value: 'pug:donations',
       selected: playerStatField === 'pug:donations',

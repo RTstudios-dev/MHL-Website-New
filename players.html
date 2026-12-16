@@ -43,6 +43,7 @@
     <span>Sort by</span>
     <select id="statSelect">
       <option value="p">Points</option>
+      <option value="level">Level</option>
       <option value="gamesPlayed">Games played</option>
       <option value="w">Wins</option>
       <option value="l">Losses</option>
@@ -190,6 +191,7 @@
     const metrics = trackedMetrics(stats);
     return {
       ...player, ...metrics,
+      level: Number(player.level) || 1,
       pugStats: stats,
       seasonTwoStats: player.season2TrackedStats || {},
       p: (player.position === 'Goalie' ? Math.floor(metrics.s / savesPerPoint) : Math.floor(metrics.g / goalsPerPoint))
@@ -270,7 +272,7 @@
       : euroFormat.format(value);
   };
   const NAMES = {
-    p: 'Points', gamesPlayed: 'Games played', w: 'Wins', l: 'Losses', g: 'Goals',
+    p: 'Points', level: 'Level', gamesPlayed: 'Games played', w: 'Wins', l: 'Losses', g: 'Goals',
     vg: 'Volley goals', a: 'Assists', s: 'Saves', stickSaves: 'Stick saves',
     bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots', goalPercentage: 'Goal %',
     gameWinningGoals: 'Game-winning goals', goalsAgainst: 'Goals against',
@@ -288,7 +290,7 @@
     gamesWith30Saves: '30+ save games', donations: 'Donations', value: 'Value',
   };
   const SHORT_NAMES = {
-    p: 'P', gamesPlayed: 'Games', w: 'W', l: 'L', g: 'G', vg: 'VG', a: 'A', s: 'S',
+    p: 'P', level: 'Level', gamesPlayed: 'Games', w: 'W', l: 'L', g: 'G', vg: 'VG', a: 'A', s: 'S',
     stickSaves: 'Stick saves', bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots',
     gameWinningGoals: 'GWG', goalsAgainst: 'GA', blockedShots: 'Blocked shots',
     hits: 'Hits', takeaways: 'Takeaways', giveaways: 'Giveaways', faceoffs: 'Faceoffs won',

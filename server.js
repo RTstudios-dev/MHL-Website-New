@@ -1564,7 +1564,7 @@ const publicTrackedStats = stats => {
 const BADGE_REQUIREMENT_KEYS = [
   'goals', 'volleyGoals', 'assists', 'saves', 'wins', 'losses',
   'stickSaves', 'bodySaves', 'passes', 'gamesPlayed', 'shots',
-  'goalPercentage', 'savePercentage', 'goalieGames', 'skaterGames', 'points', 'donations', 'gamesScoredIn',
+  'goalPercentage', 'savePercentage', 'goalieGames', 'skaterGames', 'points', 'level', 'donations', 'gamesScoredIn',
   'gamesWith3Goals', 'gamesWith5Goals', 'gamesWith10Goals',
   'gamesWith100PercentGoalPercentage', 'gamesWith100PercentSavePercentage',
   'gamesWith10Saves', 'gamesWith20Saves', 'gamesWith30Saves',
@@ -1590,7 +1590,7 @@ const ACHIEVEMENT_STAT_KEYS = [...new Set([
   ...BADGE_REQUIREMENT_KEYS,
   'gameWinningGoals', 'goalsAgainst', 'blockedShots', 'hits', 'takeaways', 'giveaways',
   'faceoffs', 'timeOnIce', 'distanceSkated',
-])].filter(key => key !== 'donations');
+])].filter(key => key !== 'donations' && key !== 'level');
 const ACHIEVEMENT_COMPONENT_COLLECTIONS = new Set([
   'badges', 'bannerPoses', 'bannerSprites', 'backgroundSprites',
   'helmetSprites', 'torsoSprites', 'stickSprites', 'puckSprites', 'borderSprites',
@@ -1685,6 +1685,11 @@ const playerAchievementProgressFor = (data, signup) => {
   const progress = ensureProgress(data.playerAchievementProgress[signup.id]);
   data.playerAchievementProgress[signup.id] = progress;
   return progress;
+};
+const playerLevelFor = (data, signup) => {
+  const progress = playerAchievementProgressFor(data, signup);
+  syncProgressXp(progress, trackedStatsFor(data, signup.id), data.achievementConfig);
+  return levelForXp(progress.xp);
 };
 const levelBadgeDisplayFor = (data, tier) => {
   const stages = LEVEL_BADGE_STAGE_TIERS.map(definition => {
@@ -2675,8 +2680,13 @@ const migrateTrackedStats = data => {
   return true;
 };
 const attachTrackedStats = data => {
+  const levelsBySignupId = new Map(data.signups.map(signup => [
+    signup.id,
+    playerLevelFor(data, signup),
+  ]));
   data.signups = data.signups.map(signup => ({
     ...signup,
+    level: levelsBySignupId.get(signup.id) || 1,
     trackedStats: publicTrackedStats(trackedStatsFor(data, signup.id)),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, signup.id, true)),
   }));
@@ -2686,6 +2696,7 @@ const attachTrackedStats = data => {
   const statsBySignupId = new Map(data.signups.map(signup => [signup.id, signup.trackedStats]));
   data.players = data.players.map(player => ({
     ...player,
+    level: levelsBySignupId.get(player.signupId) || 1,
     trackedStats: publicTrackedStats(statsBySignupId.get(player.signupId) || emptyTrackedStats()),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, player.signupId, true)),
   }));
@@ -2848,6 +2859,7 @@ const matchesSeason2TeamRequirements = (data, signup, item) => {
 const statRequirementsMet = (data, signup, requirements, requireAllStats) => {
   const stats = trackedStatsFor(data, signup.id);
   const available = {
+    level: playerLevelFor(data, signup),
     goals: stats.goals,
     volleyGoals: stats.volleyGoals,
     assists: stats.assists,

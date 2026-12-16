@@ -28,6 +28,18 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 .profile-identity-fields{display:grid;flex:1;min-width:0;gap:8px}
 .profile-identity-fields label{display:grid;gap:4px;color:var(--muted);font-size:12px}
 .profile-identity-fields .profile-name-label{font-size:0}
+.profile-name-with-level{display:flex;align-items:center;gap:12px;min-width:0}
+.profile-name-with-level input{flex:1}
+.profile-level-badge{position:relative;display:grid;place-items:center;flex:none;width:48px;height:48px;overflow:hidden;border:1.67px solid #d5b45f;border-radius:50%;background:linear-gradient(135deg,#d5b45f 0 48%,#4c9bd6 52%);font:800 10px var(--body);text-shadow:0 2px 4px #000;white-space:nowrap}
+.profile-level-badge[hidden]{display:none}
+.profile-level-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.profile-level-badge span{position:absolute;z-index:1;transform:translate(-50%,-50%)}
+.profile-level-badge.level-tier-gold{border-color:#e2bf66;background:#c89526}
+.profile-level-badge.level-tier-red{border-color:#d5484b;background:#aa2431}
+.profile-level-badge.level-tier-white{border-color:#f5f2e9;background:#d9dce1}
+.profile-level-badge.level-tier-white span{text-shadow:none}
+.profile-level-badge.level-tier-purple{border-color:#b66ce0;background:#7135a4}
+.profile-level-badge.has-art{overflow:visible;border:0;border-radius:0;background:transparent}
 .profile-identity-fields input:not([type=checkbox]):not([type=radio]){width:100%;min-width:0;padding:0;border:0;border-bottom:1px solid transparent;border-radius:0;background:transparent;color:var(--ink)}
 .profile-identity-fields input:not([type=checkbox]):not([type=radio]):hover{border-bottom-color:var(--rule)}
 .profile-identity-fields input:not([type=checkbox]):not([type=radio]):focus-visible{outline:0;border-bottom-color:var(--gold);background:transparent}
@@ -103,7 +115,10 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       </button>
       <div class="profile-identity-fields">
         <label class="profile-name-label">In-game name
-          <input id="profileNameInput" name="name" form="edit" type="text" maxlength="40" required title="Click to edit your name">
+          <span class="profile-name-with-level">
+            <input id="profileNameInput" name="name" form="edit" type="text" maxlength="40" required title="Click to edit your name">
+            <span class="profile-level-badge" id="profileLevelBadge" role="img" aria-label="Player level" hidden></span>
+          </span>
         </label>
         <label class="profile-discord-label">Discord username
           <input id="profileDiscordInput" name="discord" form="edit" type="text" maxlength="80" required title="Click to edit your Discord username">
@@ -215,6 +230,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
   const profileAvatarFallback = document.getElementById('profileAvatarFallback');
   const changeProfilePhoto = document.getElementById('changeProfilePhoto');
   const profileNameInput = document.getElementById('profileNameInput');
+  const profileLevelBadge = document.getElementById('profileLevelBadge');
   const profileDiscordInput = document.getElementById('profileDiscordInput');
   const profileTeamBadge = document.getElementById('profileTeamBadge');
   const profileTeamLogo = document.getElementById('profileTeamLogo');
@@ -249,11 +265,63 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
     renderPlayerBanner(signup);
   }
 
+  function renderProfileLevelBadge(signup) {
+    profileLevelBadge.replaceChildren();
+    if (!signup) {
+      profileLevelBadge.hidden = true;
+      return;
+    }
+
+    const level = Math.max(1, Number(signup.level) || 1);
+    const tier = signup.levelTier || 'blue-gold';
+    const hasStageArt = Boolean(signup.levelBadgeImageIsStage);
+    profileLevelBadge.className =
+      `profile-level-badge level-tier-${tier}${hasStageArt ? ' has-art' : ''}`;
+    profileLevelBadge.setAttribute('aria-label', `Level ${level}`);
+    profileLevelBadge.title = `Level ${level}`;
+    profileLevelBadge.hidden = false;
+
+    if (signup.levelBadgeImage) {
+      const image = document.createElement('img');
+      image.src = signup.levelBadgeImage;
+      image.alt = '';
+      image.setAttribute('aria-hidden', 'true');
+      if (hasStageArt) {
+        const imageScale = Number(signup.levelBadgeImageScale);
+        image.style.inset = 'auto';
+        image.style.left = '50%';
+        image.style.top = '50%';
+        image.style.width = `${Number.isFinite(imageScale) ? imageScale : 100}%`;
+        image.style.height = `${Number.isFinite(imageScale) ? imageScale : 100}%`;
+        image.style.transform = 'translate(-50%, -50%)';
+      }
+      profileLevelBadge.append(image);
+    }
+
+    const number = document.createElement('span');
+    const numberLayout = signup.levelBadgeNumber || {};
+    const coordinate = value => {
+      const numberValue = Number(value);
+      return Number.isFinite(numberValue) ? Math.max(0, Math.min(100, numberValue)) : 50;
+    };
+    const numberScale = Number(numberLayout.scale);
+    number.textContent = String(level);
+    number.style.left = `${coordinate(numberLayout.x)}%`;
+    number.style.top = `${coordinate(numberLayout.y)}%`;
+    number.style.fontSize = `${
+      30 * 48 / 144 * (Number.isFinite(numberScale) ? numberScale : 100) / 100
+    }px`;
+    if (/^#[0-9a-f]{6}$/i.test(numberLayout.color || ''))
+      number.style.color = numberLayout.color;
+    profileLevelBadge.append(number);
+  }
+
   function showProfile(signup, session) {
     currentSignup = signup;
     currentSession = session;
     const name = signup && signup.name || 'Steam Player';
     profileNameInput.value = name;
+    renderProfileLevelBadge(signup);
     profileDiscordInput.value = signup && signup.discord || '';
     profileNameInput.disabled = !signup;
     profileDiscordInput.disabled = !signup;

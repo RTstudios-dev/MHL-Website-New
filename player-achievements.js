@@ -30,6 +30,7 @@
     goalieGames: 'Goalie games',
     skaterGames: 'Skater games',
     points: 'Points',
+    level: 'Level',
     gamesScoredIn: 'Games scored in',
     gamesWith3Goals: '3-goal games',
     gamesWith5Goals: '5-goal games',
