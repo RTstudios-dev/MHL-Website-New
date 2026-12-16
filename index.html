@@ -258,7 +258,7 @@
     const formattedValue = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
     return `<li class="home-podium-place home-podium-place-${rank}" data-podium-index="${index}">
       <article class="home-podium-card">
-        <div class="transfer-request-player-banner-frame home-podium-banner-frame" role="img" aria-label="${esc(name)} player banner">
+        <div class="transfer-request-player-banner-frame home-podium-banner-frame" role="button" tabindex="0" aria-label="View ${esc(name)}'s player profile">
           <div class="home-podium-banner-fallback" hidden>
             <span>${esc(initials)}</span>
             <strong>${esc(name)}</strong>
@@ -643,6 +643,43 @@
     fitPlayerBanner();
     $('homePlayerProfileBack').focus();
   };
+  const playerForPodiumEntry = entry => {
+    const player = directoryPlayers.find(item =>
+      (entry.player && item.id === entry.player.id) ||
+      (entry.signup && item.signup && item.signup.id === entry.signup.id));
+    if (player) return player;
+    if (!entry.signup && !entry.player) return null;
+    const signup = entry.signup || {};
+    const sourcePlayer = entry.player || {};
+    const teamInfo = seasonTwoActive
+      ? D.T2[signup.team] || null
+      : D.T[signup.team || sourcePlayer.team] || null;
+    return {
+      ...sourcePlayer,
+      ...signup,
+      signup: entry.signup || null,
+      teamInfo,
+      displayName: signup.name || sourcePlayer.name || 'Unnamed player',
+      displayPosition: signup.position || sourcePlayer.signupPosition
+        || (sourcePlayer.role === 'goalie' ? 'Goalie' : 'Skater'),
+    };
+  };
+  const openPodiumPlayer = event => {
+    const banner = event.target.closest('.home-podium-banner-frame[role="button"]');
+    if (!banner) return;
+    const place = banner.closest('[data-podium-index]');
+    const entry = place && podiumPlayers[Number(place.dataset.podiumIndex)];
+    const player = entry && playerForPodiumEntry(entry);
+    if (player) showPlayerDetails(player);
+  };
+  podium.addEventListener('click', openPodiumPlayer);
+  podium.addEventListener('keydown', event => {
+    const banner = event.target.closest('.home-podium-banner-frame[role="button"]');
+    if (banner && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openPodiumPlayer(event);
+    }
+  });
 
   searchInput.addEventListener('focus', renderPlayerResults);
   searchInput.addEventListener('input', renderPlayerResults);

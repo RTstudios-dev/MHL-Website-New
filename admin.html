@@ -758,6 +758,27 @@ const MHLA = (() => {
       h('p', { class: 'help', style: 'flex-basis:100%;margin:0' },
         'MHL Pro groups update from confirmed subscriptions.'));
   }
+  function season2TeamAutoGrant(item, onChange) {
+    item.season2TeamIds = Array.isArray(item.season2TeamIds) ? item.season2TeamIds : [];
+    const teams = Array.isArray(D.season2Teams) ? D.season2Teams : [];
+    return h('fieldset', { class: 'player-group-requirements' },
+      h('legend', {}, 'Auto-grant to Season 2 teams'),
+      h('p', { class: 'help', style: 'flex-basis:100%;margin:0' },
+        'Players on selected teams receive this component permanently, even if they later leave the team.'),
+      teams.length ? teams.map(team => h('label', { class: 'checkline' },
+        h('input', {
+          type: 'checkbox',
+          checked: item.season2TeamIds.includes(team.id),
+          onchange: event => {
+            item.season2TeamIds = event.target.checked
+              ? [...new Set([...item.season2TeamIds, team.id])]
+              : item.season2TeamIds.filter(id => id !== team.id);
+            if (onChange) onChange();
+            touch();
+          },
+        }), team.name || 'Unnamed team')) : h('span', { class: 'help', style: 'margin:0' },
+        'Create a Season 2 team before adding a team auto-grant.'));
+  }
   const scaleString = value => String(Math.round(Number(value) * 100) / 100);
   const syncBannerScaleInputs = (key, value) => {
     if (!key) return;
@@ -1082,6 +1103,7 @@ const MHLA = (() => {
           item.allPlayers = representative.allPlayers;
           item.season1Players = representative.season1Players;
           item.season2Players = representative.season2Players;
+          item.season2TeamIds = [...representative.season2TeamIds];
           item.playerGroupIds = [...representative.playerGroupIds];
         });
         const fields = componentRequirementEditor(representative.requirements, () => {
@@ -1126,7 +1148,8 @@ const MHLA = (() => {
               },
             }), 'Auto-grant to Season 1 players'),
             h('p', { class: 'help', style: 'margin:0' }, 'Auto-grants bypass stat requirements; other players can still qualify by meeting them.')),
-          playerGroupRequirements(representative, sync));
+          playerGroupRequirements(representative, sync),
+          season2TeamAutoGrant(representative, sync));
       });
       componentSections.push(bannerComponentSection(
         `reskin-requirements:${key}`,
@@ -4070,6 +4093,7 @@ const MHLA = (() => {
       item.requireAllStats = item.requireAllStats !== false;
       item.manualPlayerIds = Array.isArray(item.manualPlayerIds) ? item.manualPlayerIds : [];
       item.playerGroupIds = Array.isArray(item.playerGroupIds) ? item.playerGroupIds : [];
+      item.season2TeamIds = Array.isArray(item.season2TeamIds) ? item.season2TeamIds : [];
       item.transform = item.transform && typeof item.transform === 'object'
         ? item.transform : { x: 334, y: 510, scale: 1 };
       item.transform.scale = Math.max(0.1, Math.min(5, Number(item.transform.scale) || 1));
@@ -4183,6 +4207,7 @@ const MHLA = (() => {
           }), 'Auto-grant to Season 1 players')),
         h('p', { class: 'help', style: 'margin:0' }, 'Auto-grants bypass stat requirements; other players can still qualify by meeting them.'),
         playerGroupRequirements(item),
+        season2TeamAutoGrant(item),
         manualAwards);
     });
     const addButton = pose || options.noAdd ? null : h('button', { class: 'btn sm', type: 'button', onclick: () => {
@@ -4192,7 +4217,7 @@ const MHLA = (() => {
             requirements: { ...requirementDefaults },
             requireAllStats: true,
             allPlayers: false, season1Players: false, season2Players: false, manualPlayerIds: [],
-            playerGroupIds: [],
+            playerGroupIds: [], season2TeamIds: [],
           });
           touch();
           draw();
@@ -4284,7 +4309,7 @@ const MHLA = (() => {
             allPlayers: false,
             season1Players: false, season2Players: false,
             manualPlayerIds: [],
-            playerGroupIds: [],
+            playerGroupIds: [], season2TeamIds: [],
           });
           imported++;
         } catch (error) {
@@ -4329,6 +4354,7 @@ const MHLA = (() => {
       pose.requireAllStats = pose.requireAllStats !== false;
       pose.manualPlayerIds = Array.isArray(pose.manualPlayerIds) ? pose.manualPlayerIds : [];
       pose.playerGroupIds = Array.isArray(pose.playerGroupIds) ? pose.playerGroupIds : [];
+      pose.season2TeamIds = Array.isArray(pose.season2TeamIds) ? pose.season2TeamIds : [];
       const requireAllStats = h('label', { class: 'checkline' }, h('input', {
         type: 'checkbox',
         checked: pose.requireAllStats,
@@ -4438,6 +4464,7 @@ const MHLA = (() => {
           }), 'Auto-grant to Season 1 players')),
         h('p', { class: 'help', style: 'margin:0' }, 'Auto-grants bypass stat requirements; other players can still qualify by meeting them.'),
         playerGroupRequirements(pose),
+        season2TeamAutoGrant(pose),
         manualAwards,
         ...Object.entries(componentMap).map(([componentKey, [collectionKey, title]]) =>
           playerBannerSpriteSection(collectionKey, title, componentKey, pose)));
@@ -4454,6 +4481,7 @@ const MHLA = (() => {
         season1Players: false, season2Players: false,
         manualPlayerIds: [],
         playerGroupIds: [],
+        season2TeamIds: [],
       });
       touch();
       draw();
@@ -4929,6 +4957,7 @@ const MHLA = (() => {
         requirements: { ...badgeRequirementDefaults },
         requireAllStats: true,
         allPlayers: false, season1Players: false, season2Players: false, manualPlayerIds: [], playerGroupIds: [],
+        season2TeamIds: [],
       });
       touch(); draw();
     } }, 'Add badge');
@@ -4961,6 +4990,7 @@ const MHLA = (() => {
       syncFirstStage();
       badge.manualPlayerIds = Array.isArray(badge.manualPlayerIds) ? badge.manualPlayerIds : [];
       badge.playerGroupIds = Array.isArray(badge.playerGroupIds) ? badge.playerGroupIds : [];
+      badge.season2TeamIds = Array.isArray(badge.season2TeamIds) ? badge.season2TeamIds : [];
       badge.scale = Math.max(0.1, Math.min(5, Number(badge.scale) || 1));
       const stageRequirementFields = stage => componentRequirementEditor(
         stage.requirements,
@@ -5108,6 +5138,7 @@ const MHLA = (() => {
           }), 'Auto-grant to Season 1 players')),
         h('p', { class: 'help', style: 'margin:0' }, 'Manual and auto-grants unlock stage 1. Later stages unlock from their lifetime stat requirements.'),
         playerGroupRequirements(badge),
+        season2TeamAutoGrant(badge),
         manualAwards);
     });
     const defaultBadgeSelect = h('select', {

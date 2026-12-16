@@ -2899,8 +2899,12 @@ const automaticallyGranted = (data, signup, item) => {
   const season1 = isSeason1Player(data, signup);
   return (item.season1Players && season1)
     || (item.season2Players && !season1)
+    || (Array.isArray(item.season2TeamIds) && item.season2TeamIds.includes(signup.team))
     || (item.playerGroupIds || []).some(groupId => isInPlayerGroup(data, signup, groupId));
 };
+const hasPermanentBannerComponent = (signup, componentType, componentId) =>
+  Array.isArray(signup.permanentBannerComponentIds)
+  && signup.permanentBannerComponentIds.includes(`${componentType}:${componentId}`);
 const badgeStagesFor = badge => Array.isArray(badge && badge.stages) && badge.stages.length
   ? badge.stages
   : [{
@@ -2920,12 +2924,15 @@ const badgeProgressFor = (data, signup, badge, componentType = 'badges') => {
   const firstStage = stages[0];
   const achievementUnlocked = badge
     && achievementComponentUnlocked(data, signup, componentType, badge.id);
-  if (!badge || !firstStage || (!badgeStageImage(badge, 0) && !achievementUnlocked)
-      || !matchesPlayerGroupRequirements(data, signup, badge))
+  const permanentlyGranted = badge
+    && hasPermanentBannerComponent(signup, componentType, badge.id);
+  if (!badge || !firstStage || (!badgeStageImage(badge, 0) && !achievementUnlocked && !permanentlyGranted)
+      || (!permanentlyGranted && !matchesPlayerGroupRequirements(data, signup, badge)))
     return { unlocked: false, stageIndex: 0 };
   const manuallyGranted = Array.isArray(badge.manualPlayerIds)
     && badge.manualPlayerIds.includes(signup.id);
-  const firstStageUnlocked = achievementUnlocked
+  const firstStageUnlocked = permanentlyGranted
+    || achievementUnlocked
     || manuallyGranted
     || automaticallyGranted(data, signup, badge)
     || statRequirementsMet(data, signup, firstStage.requirements, firstStage.requireAllStats);
@@ -2945,7 +2952,10 @@ const badgeProgressFor = (data, signup, badge, componentType = 'badges') => {
 const badgeIsUnlocked = (data, signup, badge, componentType = 'badges') =>
   badgeProgressFor(data, signup, badge, componentType).unlocked;
 const poseIsUnlocked = (data, signup, pose) => {
-  if (!pose || !matchesPlayerGroupRequirements(data, signup, pose)) return false;
+  const permanentlyGranted = pose
+    && hasPermanentBannerComponent(signup, 'bannerPoses', pose.id);
+  if (!pose || (!permanentlyGranted && !matchesPlayerGroupRequirements(data, signup, pose))) return false;
+  if (permanentlyGranted) return true;
   if (Array.isArray(pose.manualPlayerIds) && pose.manualPlayerIds.includes(signup.id)) return true;
   return automaticallyGranted(data, signup, pose)
     || achievementComponentUnlocked(data, signup, 'bannerPoses', pose.id)
@@ -3398,6 +3408,10 @@ function sanitize(d) {
   normalizeTeamSlugs(season2Teams);
   const ids = new Set(teams.map(t => t.id));
   const season2Ids = new Set(season2Teams.map(team => team.id));
+  const normalizeSeason2TeamIds = value => [...new Set((Array.isArray(value) ? value : [])
+    .slice(0, 100)
+    .map(teamId => str(teamId, 40))
+    .filter(teamId => season2Ids.has(teamId)))];
   const normalizeRounds = source => (Array.isArray(source) ? source : []).slice(0, 100).map(r => {
     const name = str(r.name, 40) || 'Round';
     return {
@@ -3486,6 +3500,11 @@ function sanitize(d) {
     photo: okImage(p.photo) ? p.photo : '',
     cardArtwork: okImage(p.cardArtwork) ? p.cardArtwork : '',
     badgeSlots: Array.isArray(p.badgeSlots) ? p.badgeSlots.slice(0, 3).map(id => str(id, 40)) : [],
+    permanentBannerComponentIds: [...new Set((Array.isArray(p.permanentBannerComponentIds)
+      ? p.permanentBannerComponentIds : [])
+      .slice(0, 10000)
+      .map(value => str(value, 100))
+      .filter(Boolean))],
     bannerConfig: sanitizeBannerConfig({
       ...(p.bannerConfig && typeof p.bannerConfig === 'object' ? p.bannerConfig : {}),
       equippedStats: Array.isArray(p.bannerConfig && p.bannerConfig.equippedStats)
@@ -3580,6 +3599,7 @@ function sanitize(d) {
       allPlayers: !!source.allPlayers,
       season1Players: !!source.season1Players,
       season2Players: !!source.season2Players,
+      season2TeamIds: normalizeSeason2TeamIds(source.season2TeamIds),
       playerGroupIds: normalizePlayerGroupIds(source.playerGroupIds),
       manualPlayerIds,
     };
@@ -3616,6 +3636,7 @@ function sanitize(d) {
       allPlayers: !!source.allPlayers,
       season1Players: !!source.season1Players,
       season2Players: !!source.season2Players,
+      season2TeamIds: normalizeSeason2TeamIds(source.season2TeamIds),
       playerGroupIds: normalizePlayerGroupIds(source.playerGroupIds),
       manualPlayerIds,
     };
@@ -3633,6 +3654,7 @@ function sanitize(d) {
       allPlayers: true,
       season1Players: false,
       season2Players: false,
+      season2TeamIds: [],
       playerGroupIds: [],
       manualPlayerIds: [],
     };
@@ -3672,6 +3694,7 @@ function sanitize(d) {
         allPlayers: !!source.allPlayers,
         season1Players: !!source.season1Players,
         season2Players: !!source.season2Players,
+        season2TeamIds: normalizeSeason2TeamIds(source.season2TeamIds),
         playerGroupIds: normalizePlayerGroupIds(source.playerGroupIds),
         manualPlayerIds,
       };
@@ -3846,8 +3869,30 @@ function teamPageHtml(req, team, season = 'season1') {
 }
 
 const cloneSandboxData = data => JSON.parse(JSON.stringify(data));
+const TEAM_GRANT_COMPONENT_COLLECTIONS = [
+  'badges', 'bannerPoses', 'bannerSprites', 'backgroundSprites',
+  'helmetSprites', 'torsoSprites', 'stickSprites', 'puckSprites', 'borderSprites',
+];
+const recordSeason2TeamComponentAwards = data => {
+  const teamIds = new Set((data.season2Teams || []).map(team => team.id));
+  for (const signup of data.signups || []) {
+    if (signup.pugOnly || !teamIds.has(signup.team)) continue;
+    const awards = new Set(Array.isArray(signup.permanentBannerComponentIds)
+      ? signup.permanentBannerComponentIds : []);
+    for (const collection of TEAM_GRANT_COMPONENT_COLLECTIONS) {
+      for (const component of data[collection] || []) {
+        if (Array.isArray(component.season2TeamIds) &&
+            component.season2TeamIds.includes(signup.team) &&
+            matchesPlayerGroupRequirements(data, signup, component))
+          awards.add(`${collection}:${component.id}`);
+      }
+    }
+    signup.permanentBannerComponentIds = [...awards].slice(0, 10000);
+  }
+};
 const writeData = d => {
   assignCaptainTeamMemberships(d);
+  recordSeason2TeamComponentAwards(d);
   const sandbox = currentSandbox();
   if (sandbox) {
     sandbox.data = cloneSandboxData(d);
@@ -8098,6 +8143,8 @@ const handleRequest = async (req, res) => {
           signup.bannerConfig = previous.bannerConfig || sanitizeBannerConfig(null);
         if (previous)
           signup.bannerNotificationState = sanitizeBannerNotificationState(previous.bannerNotificationState);
+        if (previous)
+          signup.permanentBannerComponentIds = previous.permanentBannerComponentIds || [];
       });
       clean.signups = clean.signups.slice(0, 5000);
       const remainingSignupIds = new Set(clean.signups.map(signup => signup.id));
