@@ -65,7 +65,7 @@ const PODIUM_STAT_KEYS = new Set([
 ]);
 const MHL_PRO_ADMIN_STEAM_ID = '76561198980566127';
 const MHL_PRO_ADMIN_SESSION_MS = 15 * 60 * 1000;
-const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', iceCap: 0, teamCap: 0, podiumStat: DEFAULT_PODIUM_STAT, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
+const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', twitchUrl: '', iceCap: 0, teamCap: 0, podiumStat: DEFAULT_PODIUM_STAT, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], hiddenTrackedGameIds: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
 
 const pendingTrackedGameIds = data => new Set(
   (Array.isArray(data.trackedGameReports) ? data.trackedGameReports : [])
@@ -3373,6 +3373,7 @@ function sanitize(d) {
     season: str(s.season, 40),
     activeSeason: s.activeSeason === 'season2' ? 'season2' : 'season1',
     discord: okUrl(s.discord),
+    twitchUrl: normalizeTwitchUrl(s.twitchUrl),
     iceCap: num(s.iceCap, Number.MAX_SAFE_INTEGER),
     teamCap: num(s.teamCap, Number.MAX_SAFE_INTEGER),
     podiumStat: normalizePodiumStat(s.podiumStat),
@@ -4899,6 +4900,118 @@ const fillScheduledSeason2Result = (data, trackedMatch) => {
   trackedMatch.scheduleMatchId = match.id;
   trackedMatch.scheduleGameIndex = gameIndex;
   return match;
+};
+
+const trackedGameScoreForTeams = (data, game, blueTeamId, redTeamId) => {
+  const signupById = new Map((data.signups || []).map(signup => [signup.id, signup]));
+  const score = { blue: 0, red: 0, players: [] };
+  for (const [signupId, stats] of Object.entries(game.playerStats || {})) {
+    const signup = signupById.get(signupId);
+    if (!signup || !stats || typeof stats !== 'object') continue;
+    const teamId = signup.team;
+    if (teamId !== blueTeamId && teamId !== redTeamId) continue;
+    const goals = num(stats.goals, Number.MAX_SAFE_INTEGER);
+    if (teamId === blueTeamId) score.blue = Math.min(Number.MAX_SAFE_INTEGER, score.blue + goals);
+    else score.red = Math.min(Number.MAX_SAFE_INTEGER, score.red + goals);
+    const steamId = signupSteamId(signup);
+    if (steamId) score.players.push({ steamId, team: teamId === blueTeamId ? 'Blue' : 'Red' });
+  }
+  return score;
+};
+
+const addTrackedGameToSeason2Stats = (data, game) => {
+  data.season2PlayerStats = data.season2PlayerStats &&
+    typeof data.season2PlayerStats === 'object' && !Array.isArray(data.season2PlayerStats)
+    ? data.season2PlayerStats
+    : {};
+  for (const [signupId, gameStats] of Object.entries(game.playerStats || {})) {
+    if (!gameStats || typeof gameStats !== 'object' || Array.isArray(gameStats)) continue;
+    const totals = data.season2PlayerStats[signupId] &&
+      typeof data.season2PlayerStats[signupId] === 'object'
+      ? data.season2PlayerStats[signupId]
+      : emptyTrackedStats();
+    for (const key of TRACKED_STAT_KEYS) {
+      if (!Object.prototype.hasOwnProperty.call(gameStats, key)) continue;
+      const current = trackedStatValue(key, totals[key]);
+      const amount = trackedStatValue(key, gameStats[key]);
+      totals[key] = key === 'timeOnIce' || key === 'distanceSkated'
+        ? Math.min(Number.MAX_SAFE_INTEGER, current + amount)
+        : increaseTrackedStat(current, amount);
+    }
+    data.season2PlayerStats[signupId] = totals;
+  }
+};
+
+const fillScheduledSeason2TrackedGameScore = (data, trackedMatch, score) => {
+  const slot = findScheduledSeason2Slot(data, trackedMatch);
+  if (!slot) return null;
+  const { match, gameIndex } = slot;
+  const blueIsA = match.a === trackedMatch.blueTeamId;
+  const games = Array.isArray(match.games) ? match.games : [];
+  while (games.length <= gameIndex) games.push({ as: null, bs: null });
+  games[gameIndex] = {
+    as: blueIsA ? score.blue : score.red,
+    bs: blueIsA ? score.red : score.blue,
+  };
+  match.games = games;
+  trackedMatch.scheduleMatchId = match.id;
+  trackedMatch.scheduleGameIndex = gameIndex;
+  return match;
+};
+
+const autoClassifyTrackedStatGames = data => {
+  const existingMatchIds = new Set((data.season2TrackedMatches || []).map(match => match.id));
+  const hiddenGameIds = new Set(Array.isArray(data.hiddenTrackedGameIds)
+    ? data.hiddenTrackedGameIds
+    : []);
+  let changed = false;
+  for (const game of Array.isArray(data.trackedStatGames) ? data.trackedStatGames : []) {
+    if (!game || game.target !== 'pug' || existingMatchIds.has(game.id) ||
+        hiddenGameIds.has(game.id)) continue;
+    const outcomes = [];
+    let canClassify = true;
+    for (const [signupId, stats] of Object.entries(game.playerStats || {})) {
+      if (!stats || typeof stats !== 'object') continue;
+      const hasStats = [...TRACKED_STAT_KEYS].some(key => trackedStatValue(key, stats[key]) > 0);
+      if (!hasStats) continue;
+      const signup = (data.signups || []).find(item => item.id === signupId);
+      const team = (data.season2Teams || []).find(item => item.id === (signup && signup.team));
+      const won = num(stats.wins, Number.MAX_SAFE_INTEGER) > 0;
+      const lost = num(stats.losses, Number.MAX_SAFE_INTEGER) > 0;
+      if (!signup || !team || won === lost) {
+        canClassify = false;
+        break;
+      }
+      outcomes.push({ teamId: team.id, won });
+    }
+    if (!canClassify || outcomes.length < 2) continue;
+    const winners = new Set(outcomes.filter(item => item.won).map(item => item.teamId));
+    const losers = new Set(outcomes.filter(item => !item.won).map(item => item.teamId));
+    if (winners.size !== 1 || losers.size !== 1 || [...winners][0] === [...losers][0]) continue;
+
+    const trackedMatch = {
+      id: game.id,
+      matchNumber: game.matchNumber,
+      status: 'accepted',
+      playedAt: game.playedAt || '',
+      recordedAt: game.recordedAt || new Date().toISOString(),
+      acceptedAt: new Date().toISOString(),
+      blueTeamId: [...winners][0],
+      redTeamId: [...losers][0],
+      source: 'auto-team-results',
+    };
+    const score = trackedGameScoreForTeams(data, game, trackedMatch.blueTeamId, trackedMatch.redTeamId);
+    trackedMatch.blueScore = score.blue;
+    trackedMatch.redScore = score.red;
+    trackedMatch.playerCount = outcomes.length;
+    addTrackedGameToSeason2Stats(data, game);
+    game.target = 'both';
+    fillScheduledSeason2TrackedGameScore(data, trackedMatch, score);
+    data.season2TrackedMatches.unshift(trackedMatch);
+    existingMatchIds.add(game.id);
+    changed = true;
+  }
+  return changed;
 };
 
 const importStatsReports = (rawReports, logContext = null) => {
@@ -7164,6 +7277,94 @@ const handleRequest = async (req, res) => {
       const { changed, profilesChanged, ...response } = result;
       return send(res, 200, response);
     }
+    if (p === '/api/admin/tracked-match/dismiss' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+      const payload = JSON.parse(await readBody(req, 2_000) || '{}');
+      const gameId = str(payload && payload.gameId, 120);
+      if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(gameId))
+        return send(res, 400, { error: 'Choose a valid tracked match.' });
+
+      const data = readData();
+      const exists = (data.trackedStatGames || []).some(game => game && game.id === gameId) ||
+        (data.season2TrackedMatches || []).some(match => match && match.id === gameId);
+      if (!exists) return send(res, 404, { error: 'That tracked match was not found.' });
+      data.hiddenTrackedGameIds = Array.isArray(data.hiddenTrackedGameIds)
+        ? data.hiddenTrackedGameIds
+        : [];
+      if (!data.hiddenTrackedGameIds.includes(gameId))
+        data.hiddenTrackedGameIds.push(gameId);
+      writeData(data);
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/tracked-match/move-to-season2' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+      const payload = JSON.parse(await readBody(req, 2_000) || '{}');
+      const gameId = str(payload && payload.gameId, 120);
+      const blueTeamId = str(payload && payload.blueTeamId, 80);
+      const redTeamId = str(payload && payload.redTeamId, 80);
+      if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(gameId))
+        return send(res, 400, { error: 'Choose a valid tracked match.' });
+
+      const data = readData();
+      const game = (data.trackedStatGames || []).find(item => item && item.id === gameId);
+      if (!game) return send(res, 404, { error: 'That tracked match was not found.' });
+      const existing = (data.season2TrackedMatches || []).find(match => match.id === gameId);
+      if (existing) return send(res, 409, { error: 'That match is already in Season 2.' });
+      if (game.target !== 'pug')
+        return send(res, 409, { error: 'That match is already tracked in Season 2.' });
+      const validTeams = new Set((data.season2Teams || []).map(team => team.id));
+      if (!validTeams.has(blueTeamId) || !validTeams.has(redTeamId) || blueTeamId === redTeamId)
+        return send(res, 400, { error: 'Choose two different Season 2 teams.' });
+
+      const score = trackedGameScoreForTeams(data, game, blueTeamId, redTeamId);
+      if (!score.players.some(player => player.team === 'Blue') ||
+          !score.players.some(player => player.team === 'Red'))
+        return send(res, 409, { error: 'The tracked game has no linked players on both selected teams.' });
+      const trackedMatch = {
+        id: game.id,
+        matchNumber: game.matchNumber,
+        status: 'accepted',
+        playedAt: game.playedAt || '',
+        recordedAt: game.recordedAt || new Date().toISOString(),
+        acceptedAt: new Date().toISOString(),
+        blueTeamId,
+        redTeamId,
+        blueScore: score.blue,
+        redScore: score.red,
+        playerCount: score.players.length,
+        source: 'admin-transfer',
+      };
+      data.season2TrackedMatches = Array.isArray(data.season2TrackedMatches)
+        ? data.season2TrackedMatches
+        : [];
+      addTrackedGameToSeason2Stats(data, game);
+      game.target = 'both';
+      fillScheduledSeason2TrackedGameScore(data, trackedMatch, score);
+      data.season2TrackedMatches.unshift(trackedMatch);
+      writeData(data);
+      return send(res, 200, { ok: true, trackedMatch });
+    }
+    if (p === '/api/admin/season2-tracked-match/teams' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+      const payload = JSON.parse(await readBody(req, 2_000) || '{}');
+      const gameId = str(payload && payload.gameId, 120);
+      const blueTeamId = str(payload && payload.blueTeamId, 80);
+      const redTeamId = str(payload && payload.redTeamId, 80);
+      const data = readData();
+      const trackedMatch = (data.season2TrackedMatches || [])
+        .find(match => match && match.id === gameId);
+      if (!trackedMatch)
+        return send(res, 404, { error: 'That Season 2 tracked match was not found.' });
+      if (trackedMatch.status === 'accepted')
+        return send(res, 409, { error: 'Accepted Season 2 matches cannot change teams.' });
+      const validTeams = new Set((data.season2Teams || []).map(team => team.id));
+      if (!validTeams.has(blueTeamId) || !validTeams.has(redTeamId) || blueTeamId === redTeamId)
+        return send(res, 400, { error: 'Choose two different Season 2 teams.' });
+      trackedMatch.blueTeamId = blueTeamId;
+      trackedMatch.redTeamId = redTeamId;
+      writeData(data);
+      return send(res, 200, { ok: true, trackedMatch });
+    }
     if (p === '/api/admin/season2-tracked-match/accept' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
       const payload = JSON.parse(await readBody(req, 2_000) || '{}');
@@ -7181,6 +7382,12 @@ const handleRequest = async (req, res) => {
         const fixture = (data.season2Matches || [])
           .find(match => match.id === trackedMatch.scheduleMatchId) || null;
         return send(res, 200, { ok: true, trackedMatch: acceptedMatch, fixture });
+      }
+      const validTeams = new Set((data.season2Teams || []).map(team => team.id));
+      if (!validTeams.has(trackedMatch.blueTeamId) ||
+          !validTeams.has(trackedMatch.redTeamId) ||
+          trackedMatch.blueTeamId === trackedMatch.redTeamId) {
+        return send(res, 409, { error: 'Choose two different Season 2 teams before accepting this match.' });
       }
 
       const normalized = normalizeStatsReports(Array.isArray(trackedMatch.reports)
@@ -7342,10 +7549,12 @@ const handleRequest = async (req, res) => {
       // logoUrl: pages swap the wordmark for the logo when there is one
       const logo = findLogo();
       const data = readData();
+      if (isAdmin(req) && autoClassifyTrackedStatGames(data)) writeData(data);
       const hasMhlProAdminAccess = isAdmin(req) && !!mhlProAdminSession(req);
       data.site = data.site && typeof data.site === 'object' ? { ...data.site } : { ...EMPTY.site };
       data.site.podiumStat = normalizePodiumStat(data.site.podiumStat);
       data.site.statsPointRequirements = normalizeStatsPointRequirements(data.site.statsPointRequirements);
+      data.site.twitchUrl = normalizeTwitchUrl(data.site.twitchUrl);
       data.site.draftCountdown = normalizeDraftCountdown(data.site.draftCountdown);
       data.rounds = Array.isArray(data.rounds)
         ? data.rounds.map(round => ({ ...round, playoffStage: normalizePlayoffStage(round) }))
@@ -7397,6 +7606,7 @@ const handleRequest = async (req, res) => {
         delete data.playerGroups;
         delete data.bannedSteamIds;
         delete data.playerListExclusions;
+        delete data.hiddenTrackedGameIds;
         delete data.playerAchievementProgress;
         delete data.trackedStatGames;
         delete data.season2TrackedMatches;
@@ -7657,6 +7867,14 @@ const handleRequest = async (req, res) => {
         }
       }
       const current = readData();
+      const incomingSite = incoming && incoming.site && typeof incoming.site === 'object'
+        ? incoming.site
+        : {};
+      const hasIncomingTwitchUrl = Object.prototype.hasOwnProperty.call(incomingSite, 'twitchUrl');
+      if (hasIncomingTwitchUrl && String(incomingSite.twitchUrl || '').trim() &&
+          !normalizeTwitchUrl(incomingSite.twitchUrl)) {
+        return send(res, 400, { error: 'Enter a valid HTTPS Twitch channel link.' });
+      }
       const hasMhlProAdminAccess = !!mhlProAdminSession(req);
       if (!hasMhlProAdminAccess && incoming.mhlPro &&
           typeof incoming.mhlPro === 'object' && !Array.isArray(incoming.mhlPro)) {
@@ -7704,6 +7922,11 @@ const handleRequest = async (req, res) => {
       const preservedPlayerIds = new Set(preservedPlayers.map(player => player.id));
       const clean = sanitize({
         ...incoming,
+        site: {
+          ...current.site,
+          ...incomingSite,
+          twitchUrl: hasIncomingTwitchUrl ? incomingSite.twitchUrl : current.site.twitchUrl,
+        },
         achievementConfig: incoming.achievementConfig || current.achievementConfig,
         signups: requestedSignups,
         players: [
@@ -7767,6 +7990,9 @@ const handleRequest = async (req, res) => {
         : 0;
       clean.season2TrackedMatches = Array.isArray(current.season2TrackedMatches)
         ? current.season2TrackedMatches
+        : [];
+      clean.hiddenTrackedGameIds = Array.isArray(current.hiddenTrackedGameIds)
+        ? current.hiddenTrackedGameIds
         : [];
       clean.season2Teams.forEach(team => {
         if (clean.signups.some(signup => signup.id === team.captainSignupId && signup.pugOnly))

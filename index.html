@@ -381,13 +381,14 @@
     const draftCountdown = D.site && D.site.draftCountdown || {};
     const draftStartsAt = Number(draftCountdown.startsAt) || 0;
     const draftStreamUrl = String(draftCountdown.streamUrl || '');
+    const twitchUrl = String(D.site && D.site.twitchUrl || draftStreamUrl);
     if (draftStartsAt > 0 && draftStreamUrl && nowTime < draftStartsAt + 60 * 60 * 1000) {
       hideMatchDateTime();
       countdown.hidden = false;
       countdown.setAttribute('aria-label', 'Draft countdown');
       nextMatchTeams.hidden = true;
-      homepageStreamLink.href = draftStreamUrl;
-      homepageWatchNow.href = draftStreamUrl;
+      homepageStreamLink.href = twitchUrl;
+      homepageWatchNow.href = twitchUrl;
       if (nowTime < draftStartsAt) {
         countdownTitle.textContent = 'Draft Starts In';
         countdownClock.hidden = false;
@@ -436,8 +437,8 @@
     countdown.hidden = false;
     countdown.setAttribute('aria-label', activeMatch ? 'Live match' : 'Next match countdown');
     nextMatchTeams.hidden = false;
-    homepageStreamLink.href = draftStreamUrl;
-    homepageWatchNow.href = draftStreamUrl;
+    homepageStreamLink.href = twitchUrl;
+    homepageWatchNow.href = twitchUrl;
     homepageWatchLabel.textContent = 'Watch Match Now';
     const A = activeData.T[featuredMatch.match.a], B = activeData.T[featuredMatch.match.b];
     const teamSummary = (team, side) => {
@@ -452,14 +453,14 @@
       countdownTitle.textContent = 'The Match Is Live';
       countdownClock.hidden = true;
       homepageStreamLink.hidden = true;
-      homepageWatchNow.hidden = !draftStreamUrl;
+      homepageWatchNow.hidden = !twitchUrl;
       return;
     }
 
     showMatchDateTime(featuredMatch.date);
     countdownTitle.textContent = 'Next Match In';
     countdownClock.hidden = false;
-    homepageStreamLink.hidden = !draftStreamUrl;
+    homepageStreamLink.hidden = !twitchUrl;
     homepageWatchNow.hidden = true;
     const totalSeconds = Math.floor((featuredMatch.date.getTime() - nowTime) / 1000);
     countdownValue('countdownDays', Math.floor(totalSeconds / 86400));

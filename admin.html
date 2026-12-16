@@ -192,6 +192,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 .tracked-match-review-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}
 .tracked-match-review-row strong{font-weight:700}
 .tracked-match-review-row .help{max-width:none}
+.tracked-match-actions,.tracked-match-review-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.tracked-game-move,.tracked-match-team-edit{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.tracked-game-move .f,.tracked-match-team{min-width:170px;margin:0}
 .tracked-game-player{max-width:520px}
 .tracked-game-editor{display:grid;gap:10px}
 .tracked-game-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -339,6 +342,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
    .badge-requirement-row{grid-template-columns:1fr;align-items:stretch}
   .match{grid-template-columns:1fr}
   .tracked-match-review-row{grid-template-columns:1fr}
+  .tracked-match-review-actions{justify-content:flex-start}
   .bar .right{margin-left:0}
 }
 @media (max-width:560px){
@@ -386,6 +390,9 @@ const MHLA = (() => {
   const bannerCardOpen = new Map();
   const trackedGamePlayerSelections = new Map();
   const trackedGameOpenStates = new Map();
+  const trackedGameMoveTeamSelections = new Map();
+  const trackedMatchTeamSelections = new Map();
+  let trackedMatchActionId = '';
   let statsImportLogs = null, statsImportLogsLoading = false, statsImportLogsError = '';
   const playoffMatchLimits = { quarterfinals: 4, semifinals: 2, finals: 1 };
   const PLAYER_TRACKED_STATS = [
@@ -1796,14 +1803,14 @@ const MHLA = (() => {
           disabled: draftCountdownSaving,
           oninput: event => { draftCountdownDateTime = event.target.value; },
         })),
-        field('Twitch stream link', h('input', {
+        field('Countdown Twitch link', h('input', {
           type: 'url',
           value: draftCountdownStreamUrl,
           placeholder: 'https://www.twitch.tv/channel',
           required: true,
           disabled: draftCountdownSaving,
           oninput: event => { draftCountdownStreamUrl = event.target.value; },
-        })),
+        }), 'The global Twitch link in Settings takes precedence for website buttons.'),
         h('div', { class: 'draft-countdown-actions' },
           h('button', { class: 'btn sm', type: 'submit', disabled: draftCountdownSaving },
             countdownIsActive ? 'Update countdown' : 'Start countdown'),
@@ -2153,9 +2160,12 @@ const MHLA = (() => {
     D.trackedStatGames = Array.isArray(D.trackedStatGames) ? D.trackedStatGames : [];
     D.season2TrackedMatches = Array.isArray(D.season2TrackedMatches)
       ? D.season2TrackedMatches : [];
+    const hiddenTrackedGameIds = new Set(Array.isArray(D.hiddenTrackedGameIds)
+      ? D.hiddenTrackedGameIds
+      : []);
     const filteredGames = D.trackedStatGames.filter(game => trackedMatchSeason === 'season2'
       ? game.target === 'season2' || game.target === 'both'
-      : game.target !== 'season2');
+      : game.target !== 'season2').filter(game => !hiddenTrackedGameIds.has(game.id));
     const unresolvedGameIds = new Set(D.trackedGameReports
       .filter(report => report.status !== 'resolved')
       .map(report => report.gameId));
@@ -2233,6 +2243,19 @@ const MHLA = (() => {
         h('p', { class: 'help', style: 'margin:0' },
           'Goal percentage changes the shot count to keep it consistent with goals. Save percentage is the tracked average.'));
     };
+    const suggestedTeamsForGame = game => {
+      const byOutcome = { wins: new Set(), losses: new Set() };
+      for (const [signupId, stats] of Object.entries(game.playerStats || {})) {
+        const signup = D.signups.find(item => item.id === signupId);
+        if (!signup || !D.season2Teams.some(team => team.id === signup.team)) continue;
+        if (Number(stats && stats.wins) > 0) byOutcome.wins.add(signup.team);
+        if (Number(stats && stats.losses) > 0) byOutcome.losses.add(signup.team);
+      }
+      return {
+        blueTeamId: byOutcome.wins.size === 1 ? [...byOutcome.wins][0] : '',
+        redTeamId: byOutcome.losses.size === 1 ? [...byOutcome.losses][0] : '',
+      };
+    };
     const gameRows = games.map((game, index) => {
       const playerStats = game.playerStats && typeof game.playerStats === 'object'
         ? game.playerStats
@@ -2252,6 +2275,27 @@ const MHLA = (() => {
           ? `Stats recorded ${new Date(recordedAt).toLocaleString()}`
           : 'Game time unavailable';
       const targetLabel = game.target === 'season2' ? 'Season 2' : game.target === 'both' ? 'Pug + Season 2' : 'Pug';
+      if (!trackedGameMoveTeamSelections.has(game.id))
+        trackedGameMoveTeamSelections.set(game.id, suggestedTeamsForGame(game));
+      const moveTeams = trackedGameMoveTeamSelections.get(game.id);
+      const teamSelect = (side, label) => h('label', { class: 'f' }, label,
+        h('select', {
+          'aria-label': `${label} for game ${game.matchNumber || index + 1}`,
+          value: moveTeams[side],
+          onchange: event => {
+            trackedGameMoveTeamSelections.set(game.id, {
+              ...moveTeams,
+              [side]: event.target.value,
+            });
+            draw();
+          },
+        }, [
+          h('option', { value: '' }, 'Select a team'),
+          ...D.season2Teams.map(team => h('option', {
+            value: team.id,
+            selected: team.id === moveTeams[side],
+          }, team.name)),
+        ]));
       return h('details', {
         class: 'ed tracked-game-row',
         open: trackedGameOpenStates.get(game.id) === true,
@@ -2272,7 +2316,31 @@ const MHLA = (() => {
                 return h('option', { value: signupId, selected: signupId === selectedId }, name);
               })))
             : h('p', { class: 'help', style: 'margin:0' }, 'No linked player stats are available for this game.'),
-          selectedId ? playerEditor(game, selectedId) : null));
+          selectedId ? playerEditor(game, selectedId) : null,
+          h('div', { class: 'tracked-match-actions' },
+            h('button', {
+              class: 'btn del sm',
+              type: 'button',
+              disabled: dirty || trackedMatchActionId === game.id,
+              onclick: () => runTrackedMatchAction('/api/admin/tracked-match/dismiss', game.id),
+            }, trackedMatchActionId === game.id ? 'Updating...' : 'Delete'),
+            game.target === 'pug'
+              ? h('div', { class: 'tracked-game-move' },
+                teamSelect('blueTeamId', 'Blue team'),
+                teamSelect('redTeamId', 'Red team'),
+                h('button', {
+                  class: 'btn sm',
+                  type: 'button',
+                  disabled: dirty || !!trackedMatchActionId ||
+                    !moveTeams.blueTeamId || !moveTeams.redTeamId ||
+                    moveTeams.blueTeamId === moveTeams.redTeamId,
+                  onclick: () => runTrackedMatchAction(
+                    '/api/admin/tracked-match/move-to-season2',
+                    game.id,
+                    moveTeams,
+                  ),
+                }, trackedMatchActionId === game.id ? 'Moving...' : 'Move to S2'))
+              : h('span', { class: 'log-status imported', role: 'status' }, 'In Season 2'))));
     });
     const acceptTrackedMatch = async gameId => {
       if (dirty || acceptingTrackedMatchId) return;
@@ -2299,13 +2367,65 @@ const MHLA = (() => {
         draw();
       }
     };
+    const runTrackedMatchAction = async (path, gameId, payload) => {
+      if (dirty || trackedMatchActionId) return;
+      trackedMatchActionId = gameId;
+      trackedMatchError = '';
+      draw();
+      try {
+        const response = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gameId, ...payload }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 401) {
+          trackedMatchActionId = '';
+          dirty = false;
+          return login('Your admin session ended. Log in again to update tracked matches.');
+        }
+        if (!response.ok) throw new Error(result.error || 'Could not update this tracked match.');
+        trackedMatchActionId = '';
+        trackedGameMoveTeamSelections.delete(gameId);
+        trackedMatchTeamSelections.delete(gameId);
+        await start();
+      } catch (error) {
+        trackedMatchActionId = '';
+        trackedMatchError = error.message || 'Could not update this tracked match.';
+        draw();
+      }
+    };
     const matchReviewRows = trackedMatchSeason === 'season2'
-      ? D.season2TrackedMatches.map(record => {
+      ? D.season2TrackedMatches.filter(record => !hiddenTrackedGameIds.has(record.id)).map(record => {
         const playedAt = Date.parse(record.playedAt || '');
         const dateLabel = Number.isFinite(playedAt)
           ? new Date(playedAt).toLocaleString()
           : 'Game time unavailable';
         const accepted = record.status === 'accepted';
+        if (!trackedMatchTeamSelections.has(record.id))
+          trackedMatchTeamSelections.set(record.id, {
+            blueTeamId: record.blueTeamId || '',
+            redTeamId: record.redTeamId || '',
+          });
+        const selectedTeams = trackedMatchTeamSelections.get(record.id);
+        const teamSelect = (side, label) => h('label', { class: 'f tracked-match-team' }, label,
+          h('select', {
+            'aria-label': `${label} for tracked match ${record.matchNumber || record.id}`,
+            value: selectedTeams[side],
+            onchange: event => {
+              trackedMatchTeamSelections.set(record.id, {
+                ...selectedTeams,
+                [side]: event.target.value,
+              });
+              draw();
+            },
+          }, [
+            h('option', { value: '' }, 'Select a team'),
+            ...D.season2Teams.map(team => h('option', {
+              value: team.id,
+              selected: team.id === selectedTeams[side],
+            }, team.name)),
+          ]));
         const slotLabel = accepted
           ? record.scheduleMatchId
             ? `Accepted · result added to scheduled match${Number.isInteger(record.scheduleGameIndex)
@@ -2316,16 +2436,42 @@ const MHLA = (() => {
           h('div', {},
             h('strong', {}, `${teamName(record.blueTeamId, 'season2')} vs ${teamName(record.redTeamId, 'season2')}`),
             h('p', { class: 'help', style: 'margin:4px 0 0' },
-              `${dateLabel} · ${Number(record.blueScore) || 0} – ${Number(record.redScore) || 0} · ${slotLabel}`)),
-          accepted
-            ? h('span', { class: 'log-status imported', role: 'status' }, 'Accepted')
-            : h('button', {
-              class: 'btn sm',
+              `${dateLabel} · ${Number(record.blueScore) || 0} – ${Number(record.redScore) || 0} · ${slotLabel}`),
+            !accepted ? h('div', { class: 'tracked-match-team-edit' },
+              teamSelect('blueTeamId', 'Blue team'),
+              teamSelect('redTeamId', 'Red team'),
+              h('button', {
+                class: 'btn line sm',
+                type: 'button',
+                disabled: dirty || trackedMatchActionId === record.id ||
+                  !selectedTeams.blueTeamId || !selectedTeams.redTeamId ||
+                  selectedTeams.blueTeamId === selectedTeams.redTeamId,
+                onclick: () => runTrackedMatchAction(
+                  '/api/admin/season2-tracked-match/teams',
+                  record.id,
+                  selectedTeams,
+                ),
+              }, 'Save teams')) : null),
+          h('div', { class: 'tracked-match-review-actions' },
+            accepted
+              ? h('span', { class: 'log-status imported', role: 'status' }, 'Accepted')
+              : h('button', {
+                class: 'btn sm',
+                type: 'button',
+                disabled: dirty || !!acceptingTrackedMatchId || !!trackedMatchActionId ||
+                  !selectedTeams.blueTeamId || !selectedTeams.redTeamId ||
+                  selectedTeams.blueTeamId === selectedTeams.redTeamId ||
+                  selectedTeams.blueTeamId !== (record.blueTeamId || '') ||
+                  selectedTeams.redTeamId !== (record.redTeamId || ''),
+                'aria-label': `Accept ${teamName(record.blueTeamId, 'season2')} versus ${teamName(record.redTeamId, 'season2')}`,
+                onclick: () => acceptTrackedMatch(record.id),
+              }, acceptingTrackedMatchId === record.id ? 'Accepting...' : 'Accept'),
+            h('button', {
+              class: 'btn del sm',
               type: 'button',
-              disabled: dirty || acceptingTrackedMatchId === record.id,
-              'aria-label': `Accept ${teamName(record.blueTeamId, 'season2')} versus ${teamName(record.redTeamId, 'season2')}`,
-              onclick: () => acceptTrackedMatch(record.id),
-            }, acceptingTrackedMatchId === record.id ? 'Accepting...' : 'Accept'));
+              disabled: dirty || trackedMatchActionId === record.id,
+              onclick: () => runTrackedMatchAction('/api/admin/tracked-match/dismiss', record.id),
+            }, trackedMatchActionId === record.id ? 'Updating...' : 'Delete')));
       })
       : [];
     const matchSeasonToggle = h('div', { class: 'seg', role: 'group', 'aria-label': 'Tracked match category' },
@@ -2340,8 +2486,8 @@ const MHLA = (() => {
       matchSeasonToggle,
       trackedMatchError ? h('p', { class: 'err', role: 'alert' }, trackedMatchError) : null,
       trackedMatchSeason === 'season2'
-        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. Accepting a match publishes its player stats and fills the closest unique scheduled slot for those teams.')
-        : h('p', { class: 'help' }, 'Pug history keeps the newest 20 games, plus any older games with unresolved reports. Editing a match updates the corresponding Pug totals.'),
+        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. Set teams for unassigned matches, then accept to publish player stats and fill a unique scheduled slot.')
+        : h('p', { class: 'help' }, 'Pug history keeps the newest 20 games, plus any older games with unresolved reports. Delete hides a match here without changing its stats. Move to S2 copies its stats into Season 2 and publishes the selected teams’ score.'),
       trackedMatchSeason === 'season2'
         ? matchReviewRows.length
           ? h('div', { class: 'tracked-game-list' }, matchReviewRows)
@@ -5382,6 +5528,7 @@ const MHLA = (() => {
   // settings
   function settings() {
     D.site = D.site || { season: '', discord: '' };
+    D.site.twitchUrl = D.site.twitchUrl || '';
     D.site.activeSeason = D.site.activeSeason === 'season2' ? 'season2' : 'season1';
     D.site.podiumStat = MHL.podiumStatOptions.some(option => option.key === D.site.podiumStat)
       ? D.site.podiumStat
@@ -5421,6 +5568,14 @@ const MHLA = (() => {
         'The homepage podium ranks players by this statistic for the active season. Ties are ordered alphabetically.'),
         field('Season 1 name', text(D.site, 'season', { maxlength: 40, placeholder: 'Season 1' }), 'Shows on the home page when Season 1 is active.'),
         field('Discord invite link', text(D.site, 'discord', { maxlength: 300, placeholder: 'https://discord.gg/...' }), 'Must start with https://. Leave empty to hide the Join the Discord button.'),
+        field('Twitch link for website buttons', h('input', {
+          type: 'url',
+          maxlength: 300,
+          value: D.site.twitchUrl,
+          placeholder: 'https://www.twitch.tv/channel',
+          'aria-label': 'Twitch link for website buttons',
+          oninput: event => { D.site.twitchUrl = event.target.value; touch(); },
+        }), 'Used for all Twitch buttons, including both buttons on the home page. It overrides the countdown-specific link.'),
         h('div', { class: 'point-requirements' },
           requirementInput('goals', 'Goals per point'),
           requirementInput('assists', 'Assists per point'),
