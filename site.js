@@ -105,6 +105,19 @@
     elite: 'MHL Elite',
   });
   let checkingDraftTurn = false;
+  // One /api/draft request at a time per page: the captain-link check and the draft-turn
+  // poll share it instead of fetching the same thing twice on every page load.
+  let draftRequest = null;
+  let draftWatching = false; // signed-in captain: poll quickly so their turn is noticed
+  let draftCaptain = false;
+  M.fetchDraft = function () {
+    if (!draftRequest) {
+      draftRequest = fetch('/api/draft', { cache: 'no-cache' })
+        .then(async response => ({ response, result: await response.json() }))
+        .finally(() => { draftRequest = null; });
+    }
+    return draftRequest;
+  };
   let notificationsEnabled = false;
   let notificationAnimationTimer = 0;
   let playerAccountRoot;
@@ -147,7 +160,7 @@
   };
   M.refreshPlayerTier = async function () {
     const badge = document.getElementById('playerTierBadge');
-    const response = await fetch('/api/mhl-pro', { cache: 'no-store' });
+    const response = await fetch('/api/mhl-pro', { cache: 'no-cache' });
     if (!response.ok) throw new Error('Could not load your MHL tier.');
     const result = await response.json();
     const tierLabel = result.player && MHL_TIER_LABELS[result.player.tierKey];
@@ -164,8 +177,7 @@
     badge.hidden = false;
   };
   const addCaptainScheduleLink = async () => {
-    const response = await fetch('/api/draft', { cache: 'no-store' });
-    const result = await response.json();
+    const { response, result } = await M.fetchDraft();
     if (!response.ok) throw new Error(result.error || 'Could not check team captain status.');
     if (!result.captainPanelTeamId && !result.captainTeamId) return;
     const nav = document.querySelector('.top-nav');
@@ -202,7 +214,7 @@
     identity.hidden = true;
     tierBadge.hidden = true;
     tierBadge.textContent = '';
-    const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+    const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
     if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
     const session = await sessionResponse.json();
     if (!session.authenticated) {
@@ -218,7 +230,7 @@
       return;
     }
     showSteamProfileButton(null);
-    const signupResponse = await fetch('/api/player/signup', { cache: 'no-store' });
+    const signupResponse = await fetch('/api/player/signup', { cache: 'no-cache' });
     if (signupResponse.status === 404) {
       notificationsEnabled = false;
       stopNotificationAnimation();
@@ -236,7 +248,7 @@
     addCaptainScheduleLink().catch(error => console.error('Could not check team captain status:', error));
   };
   M.refreshMhlProPanelLink = async function () {
-    const response = await fetch('/api/mhl-pro/panel', { cache: 'no-store' });
+    const response = await fetch('/api/mhl-pro/panel', { cache: 'no-cache' });
     if (!response.ok) throw new Error('Could not check MHL Pro Panel access.');
     const data = await response.json();
     const nav = document.querySelector('.top-nav');
@@ -261,7 +273,7 @@
     const list = document.getElementById('notificationList');
     const count = document.getElementById('notificationCount');
     const markAll = document.getElementById('markAllNotificationsRead');
-    const response = await fetch('/api/player/notifications', { cache: 'no-store' });
+    const response = await fetch('/api/player/notifications', { cache: 'no-cache' });
     const result = await response.json();
     if (response.status === 401 || response.status === 404) {
       notificationsEnabled = false;
@@ -372,9 +384,10 @@
     if (current === draftBoard || current === '/schedule' || document.hidden || checkingDraftTurn) return;
     checkingDraftTurn = true;
     try {
-      const response = await fetch('/api/draft', { cache: 'no-store' });
-      const result = await response.json();
+      const { response, result } = await M.fetchDraft();
       if (!response.ok) throw new Error(result.error || 'Could not check the draft turn.');
+      draftCaptain = !!result.captainTeamId;
+      draftWatching = draftCaptain && !!result.active;
       if (result.active && result.captainTeamId && result.currentTeamId === result.captainTeamId) {
         location.replace(sandboxUrl(draftBoard));
       }
@@ -511,8 +524,13 @@
     });
     if (current !== draftBoard) {
       const checkDraftTurn = () => M.checkDraftTurn().catch(error => console.error('Could not check the draft turn:', error));
-      checkDraftTurn();
-      window.setInterval(checkDraftTurn, 3000);
+      // Poll every 3 s only for a captain during an active draft; a captain waiting for the
+      // draft to start checks every 10 s, and everyone else only every 2 minutes.
+      const scheduleDraftCheck = async () => {
+        await checkDraftTurn();
+        window.setTimeout(scheduleDraftCheck, draftWatching ? 3000 : draftCaptain ? 10000 : 120000);
+      };
+      scheduleDraftCheck();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDraftTurn(); });
     }
     const main = document.getElementById('main');
@@ -567,7 +585,7 @@
   }
 
   M.load = async function () {
-    const r = await fetch('/api/data', { cache: 'no-store' });
+    const r = await fetch('/api/data', { cache: 'no-cache' });
     if (!r.ok) throw new Error('load failed');
     const D = await r.json();
     D.T = Object.fromEntries(D.teams.map(t => [t.id, t]));

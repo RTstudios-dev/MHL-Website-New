@@ -733,7 +733,7 @@
   };
 
   try {
-    const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+    const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
     if (!sessionResponse.ok) throw new Error('Could not check player sign-in.');
     const session = await sessionResponse.json();
     if (!session.authenticated) {
@@ -741,7 +741,7 @@
       return;
     }
 
-    const signupResponse = await fetch('/api/player/signup', { cache: 'no-store' });
+    const signupResponse = await fetch('/api/player/signup', { cache: 'no-cache' });
     const result = await signupResponse.json();
     if (signupResponse.status === 401) {
       showSignIn();

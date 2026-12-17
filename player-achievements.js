@@ -246,7 +246,7 @@
     if (!response.ok) throw new Error('Achievements loaded, but notifications could not be marked as read.');
   };
   const refresh = async showNotifications => {
-    const response = await fetch('/api/player/achievements', { cache: 'no-store' });
+    const response = await fetch('/api/player/achievements', { cache: 'no-cache' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not load achievements.');
     achievementData = result;
@@ -275,11 +275,16 @@
       status.append(link);
     }
   });
-  window.setInterval(() => {
+  // Background tabs don't refresh; the visible page checks once a minute (and right away
+  // when the tab comes back into view).
+  const refreshVisible = () => {
+    if (document.hidden) return;
     refresh(true).catch(error => {
       console.error('Achievement refresh failed:', error);
       if (achievementData)
         setStatus(error.message || 'Could not refresh achievements.', true);
     });
-  }, 30000);
+  };
+  window.setInterval(refreshVisible, 60000);
+  document.addEventListener('visibilitychange', refreshVisible);
 })();

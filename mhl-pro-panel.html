@@ -270,7 +270,7 @@ body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba
     element.style.left = `${Math.max(0, Math.min(rowWidth - labelWidth, left))}px`;
   };
   const request = async (url, options = {}) => {
-    const response = await fetch(url, { cache: 'no-store', ...options });
+    const response = await fetch(url, { cache: 'no-cache', ...options });
     const result = response.headers.get('content-type')?.includes('application/json')
       ? await response.json() : {};
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');

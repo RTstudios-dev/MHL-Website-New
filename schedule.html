@@ -220,7 +220,7 @@
     };
   };
   const loadSchedule = async () => {
-    const response = await fetch('/api/captain/schedule', { cache: 'no-store' });
+    const response = await fetch('/api/captain/schedule', { cache: 'no-cache' });
     const result = await response.json();
     if (response.status === 401) {
       host.innerHTML = MHL.empty('Sign-in required', 'Sign in with the Steam account assigned as captain or assistant captain to manage your team schedule.');

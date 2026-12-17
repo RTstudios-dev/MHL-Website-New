@@ -625,7 +625,7 @@
 
   const loadBanner = async () => {
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
       if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
       const session = await sessionResponse.json();
       if (!session.authenticated) {
@@ -633,7 +633,7 @@
         loginPrompt.hidden = false;
         return;
       }
-      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const response = await fetch('/api/player/signup', { cache: 'no-cache' });
       const result = await response.json();
       if (response.status === 404) {
         pageStatus.textContent = result.error || 'No signup was found for this Steam profile.';

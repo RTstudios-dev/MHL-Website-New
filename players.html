@@ -262,7 +262,7 @@
   const donationFormat = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' });
   const compactEuroFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1 });
   const playerAvatar = (player, className = '') => player.photo
-    ? `<img class="${className}" src="${esc(player.photo)}" alt="">`
+    ? `<img class="${className}" src="${esc(player.photo)}" alt="" loading="lazy" decoding="async">`
     : `<span class="${className} leader-avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`;
   const formatValue = raw => {
     const value = Number(raw) || 0;
@@ -398,7 +398,7 @@
         <th class="l" scope="col">Team</th>${statColumns.map(stat =>
           `<th scope="col">${esc(SHORT_NAMES[stat])}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((player, index) => `<tr data-player-id="${esc(player.id)}"><td class="player-standing-cell" data-label="Standing">${index + 1}.</td><td class="l player-name-cell" data-label="Player"><span class="signup-person">${player.photo
-        ? `<img src="${esc(player.photo)}" alt="">`
+        ? `<img src="${esc(player.photo)}" alt="" loading="lazy" decoding="async">`
         : `<span class="avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
         <b>${esc(player.name)}</b></span></td>
         <td class="l" data-label="Discord username">${esc(player.discord || '—')}</td>

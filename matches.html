@@ -114,7 +114,7 @@
   draw();
 
   try {
-    const response = await fetch('/api/games', { cache: 'no-store' });
+    const response = await fetch('/api/games', { cache: 'no-cache' });
     if (!response.ok) throw new Error('load failed');
     const games = await response.json();
     const card = game => {

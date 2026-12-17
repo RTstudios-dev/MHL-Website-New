@@ -384,6 +384,7 @@ const readStatic = file => {
 const notModified = (req, res, entry, headers) => {
   const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//, ''));
   if (!tags.includes(entry.etag)) return false;
+  countEgress(req, 0, true);
   res.writeHead(304, { ETag: entry.etag, ...headers });
   res.end();
   return true;
@@ -1182,17 +1183,75 @@ const sendSandboxHtml = (res, code, body, extra = {}) => {
     ...extra,
   });
 };
-// Text responses (HTML, CSS, JS, JSON) are gzipped when the browser accepts it.
+// Text responses (HTML, CSS, JS, JSON) are compressed: Brotli when the client accepts it
+// (about 15-25% smaller than gzip for this site's JSON), otherwise gzip.
 const COMPRESSIBLE_TYPE = /^(text\/|application\/(json|javascript))/;
-const gzipCache = new WeakMap(); // Buffer body -> gzipped copy, so cached static files compress once
-const gzipBody = payload => {
-  if (!Buffer.isBuffer(payload)) return zlib.gzipSync(payload);
-  let gz = gzipCache.get(payload);
-  if (!gz) gzipCache.set(payload, gz = zlib.gzipSync(payload));
-  return gz;
+// Buffer body -> compressed copy, so cached static files compress once (and at maximum quality).
+const compressedCache = { br: new WeakMap(), gzip: new WeakMap() };
+const compressBody = (payload, encoding) => {
+  const cached = Buffer.isBuffer(payload);
+  if (cached) {
+    const hit = compressedCache[encoding].get(payload);
+    if (hit) return hit;
+  }
+  const out = encoding === 'br'
+    ? zlib.brotliCompressSync(payload, { params: {
+      [zlib.constants.BROTLI_PARAM_QUALITY]: cached ? 11 : 5,
+      [zlib.constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(payload),
+    } })
+    : zlib.gzipSync(payload, { level: cached ? 9 : 6 });
+  if (cached) compressedCache[encoding].set(payload, out);
+  return out;
 };
+const pickEncoding = req => {
+  const accepted = String(req && req.headers['accept-encoding'] || '');
+  if (/\bbr\b/.test(accepted)) return 'br';
+  if (/\bgzip\b/.test(accepted)) return 'gzip';
+  return '';
+};
+
+// Egress accounting: bytes sent per route group, logged hourly, so the host's bandwidth bill
+// can be traced to the routes that cause it. Only counts bodies sent through send().
+const EGRESS_LOG_MS = 60 * 60 * 1000;
+const egressStats = new Map(); // route group -> { requests, bytes, notModified }
+const egressRouteGroup = req => {
+  const pathname = String(req && req.url || '').split('?')[0];
+  return pathname
+    .replace(/^\/uploads\/.*/, '/uploads/*')
+    .replace(/^\/team\/.*/, '/team/*')
+    .replace(/\/\d{17}(?=\/|$)/g, '/:steamId')
+    .replace(/\/[a-f0-9]{16}(?=\/|$)/g, '/:id') || '/';
+};
+const countEgress = (req, bytes, notModified = false) => {
+  const key = (req && req.method || 'GET') + ' ' + egressRouteGroup(req);
+  const entry = egressStats.get(key) || { requests: 0, bytes: 0, notModified: 0 };
+  entry.requests++;
+  entry.bytes += bytes;
+  if (notModified) entry.notModified++;
+  egressStats.set(key, entry);
+};
+setInterval(() => {
+  if (!egressStats.size) return;
+  const rows = [...egressStats].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 15);
+  const total = [...egressStats.values()].reduce((sum, entry) => sum + entry.bytes, 0);
+  console.log('[egress] Last hour: ' + (total / 1048576).toFixed(1) + ' MB in response bodies. Top routes:\n'
+    + rows.map(([key, entry]) => '  ' + (entry.bytes / 1048576).toFixed(2).padStart(9) + ' MB  '
+      + String(entry.requests).padStart(7) + ' req  ' + String(entry.notModified).padStart(6) + ' 304  ' + key).join('\n'));
+  egressStats.clear();
+}, EGRESS_LOG_MS).unref();
+
+// Public JSON API responses carry an ETag and revalidate instead of being re-sent in full:
+// a client that already has the same body gets an empty 304. Polled endpoints (draft,
+// notifications, achievements) and /api/data are the ones this saves the most on.
+// Admin endpoints, admin sessions and the testing sandbox keep 'no-store'.
+const revalidatableJson = req => !!req && (req.method === 'GET' || req.method === 'HEAD')
+  && String(req.url || '').startsWith('/api/')
+  && !String(req.url).startsWith('/api/admin')
+  && !currentSandbox()
+  && !getCookie(req, 'mhl_session');
 const send = (res, code, body, type = 'application/json', extra = {}) => {
   let payload = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  const req = res.req;
   const headers = {
     'Content-Type': type, 'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -1201,21 +1260,52 @@ const send = (res, code, body, type = 'application/json', extra = {}) => {
     'Content-Security-Policy': CSP,
     ...extra,
   };
-  if (COMPRESSIBLE_TYPE.test(type) && !headers['Content-Length'] && !headers['Content-Encoding']) {
-    headers.Vary = 'Accept-Encoding';
-    const acceptsGzip = /\bgzip\b/.test(String(res.req && res.req.headers['accept-encoding'] || ''));
-    if (acceptsGzip && Buffer.byteLength(payload) > 1024) {
-      payload = gzipBody(payload);
-      headers['Content-Encoding'] = 'gzip';
+  const compressible = COMPRESSIBLE_TYPE.test(type) && !headers['Content-Length'] && !headers['Content-Encoding'];
+  if (compressible) headers.Vary = 'Accept-Encoding';
+  if (code === 200 && type === 'application/json' && !extra['Cache-Control'] && !headers.ETag
+      && revalidatableJson(req)) {
+    headers['Cache-Control'] = 'private, no-cache';
+    headers.ETag = 'W/"' + crypto.createHash('sha1').update(payload).digest('base64url') + '"';
+    const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim());
+    if (tags.includes(headers.ETag) || tags.includes(headers.ETag.slice(2))) {
+      countEgress(req, 0, true);
+      res.writeHead(304, {
+        ETag: headers.ETag, 'Cache-Control': headers['Cache-Control'], Vary: headers.Vary,
+      });
+      return res.end();
     }
   }
+  if (compressible) {
+    const encoding = pickEncoding(req);
+    if (encoding && Buffer.byteLength(payload) > 1024) {
+      payload = compressBody(payload, encoding);
+      headers['Content-Encoding'] = encoding;
+    }
+  }
+  countEgress(req, req && req.method === 'HEAD' ? 0 : Buffer.byteLength(payload));
   res.writeHead(code, headers);
   res.end(payload);
 };
-const sendMp4Buffer = (req, res, buffer) => {
+// Anthem files are stored under a random name per upload, so the name identifies the content.
+// It is used as the ETag: a player or game client that already has the clip revalidates
+// and gets an empty 304 instead of downloading up to 20 MB again.
+const anthemEtag = file => '"' + String(file) + '"';
+const anthemNotModified = (req, res, file) => {
+  const etag = anthemEtag(file);
+  const tags = String(req.headers['if-none-match'] || '').split(',')
+    .map(tag => tag.trim().replace(/^W\//, ''));
+  if (!tags.includes(etag)) return false;
+  countEgress(req, 0, true);
+  res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, no-cache' });
+  res.end();
+  return true;
+};
+const sendMp4Buffer = (req, res, buffer, file) => {
+  if (file && anthemNotModified(req, res, file)) return;
   const baseHeaders = {
     'Accept-Ranges': 'bytes',
-    'Cache-Control': 'private, no-store',
+    'Cache-Control': file ? 'private, no-cache' : 'private, no-store',
+    ...(file ? { ETag: anthemEtag(file) } : {}),
   };
   const range = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/);
   if (req.headers.range && !range)
@@ -6228,12 +6318,14 @@ const handleRequest = async (req, res) => {
         ? !PLAYER_ANTHEM_FILE_RE.test(file)
         : !PLAYER_ANTHEM_PREVIEW_FILE_RE.test(file)))
         return send(res, 404, { error: 'Player anthem asset not found.' });
+      if (anthemNotModified(req, res, file)) return;
       const buffer = readPlayerAnthemAsset(file);
       if (!buffer) return send(res, 404, { error: 'Player anthem asset not found.' });
-      if (assetType === 'media') return sendMp4Buffer(req, res, buffer);
+      if (assetType === 'media') return sendMp4Buffer(req, res, buffer, file);
       const ext = path.extname(file).slice(1);
       return send(res, 200, buffer, IMG_TYPES[ext], {
-        'Cache-Control': 'private, no-store',
+        'Cache-Control': 'private, no-cache',
+        ETag: anthemEtag(file),
         'Content-Length': buffer.length,
       });
     }
@@ -6272,9 +6364,10 @@ const handleRequest = async (req, res) => {
       if (!isPlayerLookup && anthem.visibility !== 'public' &&
           (!signup || !canUsePlayerAnthems(data, signup, req)))
         return send(res, 404, { error: 'Player anthem not found.' });
+      if (anthemNotModified(req, res, anthem.file)) return;
       const buffer = readPlayerAnthemAsset(anthem.file);
       if (!buffer) return send(res, 404, { error: 'Player anthem not found.' });
-      return sendMp4Buffer(req, res, buffer);
+      return sendMp4Buffer(req, res, buffer, anthem.file);
     }
     if (p === '/api/mhl-pro/panel/groups' && req.method === 'POST') {
       const sandboxPreview = isSandboxFeaturePreview(req);
@@ -7670,8 +7763,9 @@ const handleRequest = async (req, res) => {
         adminAccess: isAdmin(req),
         mhlProAdminAccess: hasMhlProAdminAccess,
         donationsStatEnabled: DONATIONS_STAT_ENABLED,
-        // when this copy was taken; the admin page sends it back on save
-        loadedAt: Date.now(),
+        // when this copy was taken; the admin page sends it back on save. Public visitors
+        // don't get it, so their copy stays byte-identical between loads and revalidates (304).
+        ...(isAdmin(req) ? { loadedAt: Date.now() } : {}),
       });
     }
     if (p === '/api/me') return send(res, 200, { admin: isAdmin(req) });

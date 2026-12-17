@@ -30,7 +30,7 @@
   fetch('/api/player/game-login/consume', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store',
+    cache: 'no-cache',
     credentials: 'same-origin',
     body: JSON.stringify({ code }),
   }).then(async response => {

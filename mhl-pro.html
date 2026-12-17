@@ -381,7 +381,7 @@ body.mhl-pro-page::before{background:radial-gradient(ellipse at 50% 0,rgba(197,1
     }
   };
   $('manageSubscription').addEventListener('click', event => startPortal(event.currentTarget));
-  fetch('/api/mhl-pro', { cache: 'no-store' })
+  fetch('/api/mhl-pro', { cache: 'no-cache' })
     .then(async response => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'MHL Pro could not be loaded.');

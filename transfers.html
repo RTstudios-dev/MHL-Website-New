@@ -43,7 +43,7 @@
 
   const esc = MHL.esc;
   const api = async (url, options = {}) => {
-    const response = await fetch(url, { ...options, cache: 'no-store', headers: options.body ? { 'Content-Type': 'application/json', ...(options.headers || {}) } : options.headers });
+    const response = await fetch(url, { ...options, cache: 'no-cache', headers: options.body ? { 'Content-Type': 'application/json', ...(options.headers || {}) } : options.headers });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
     return result;

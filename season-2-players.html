@@ -435,7 +435,7 @@
       </section>` : ''}`;
   }
   async function loadDraftState() {
-    const response = await fetch('/api/draft', { cache: 'no-store' });
+    const response = await fetch('/api/draft', { cache: 'no-cache' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not load draft status.');
     const turnKey = JSON.stringify(result.pickedSignupIds || []);
@@ -451,7 +451,7 @@
     draftNotice.hidden = !draftNotice.textContent;
   }
   async function loadPublicData() {
-    const response = await fetch('/api/data', { cache: 'no-store' });
+    const response = await fetch('/api/data', { cache: 'no-cache' });
     if (!response.ok) throw new Error('Could not refresh the Season 2 players.');
     const data = await response.json();
     window.seasonSignups = Array.isArray(data.signups) ? data.signups : [];
@@ -588,14 +588,14 @@
   }
   async function loadOwnEntry() {
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
       if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
       const session = await sessionResponse.json();
       if (!session.authenticated) {
         ownHost.innerHTML = '<a class="btn sign-in-entry" href="/player-login">Sign in to edit entry</a>';
         return;
       }
-      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const response = await fetch('/api/player/signup', { cache: 'no-cache' });
       const result = await response.json();
       if (response.status === 404) {
         ownHost.innerHTML = '<a class="btn sign-in-entry" href="/sign-up">Sign Up for season 2</a>';
@@ -662,7 +662,14 @@
   await loadOwnEntry();
   draw();
   window.setInterval(updateDraftCountdown, 1000);
-  window.setInterval(refreshDraftState, 1000);
+  // Live during a draft (every 2 s); otherwise picks can't happen, so check slowly:
+  // every 5 s for a captain waiting for the draft to open, every 30 s for everyone else.
+  const scheduleDraftRefresh = async () => {
+    await refreshDraftState();
+    const delay = draftState && draftState.active ? 2000 : draftState && draftState.captainTeamId ? 5000 : 30000;
+    window.setTimeout(scheduleDraftRefresh, delay);
+  };
+  window.setTimeout(scheduleDraftRefresh, 1000);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshDraftState();
   });

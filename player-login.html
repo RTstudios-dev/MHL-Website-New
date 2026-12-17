@@ -216,6 +216,64 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 <script>
 (() => {
   const form = document.getElementById('edit');
+  // Downscale large profile photos in the browser before upload (keeps originals for GIFs or when shrinking fails).
+  async function shrinkPhoto(file) {
+    const MAX_SIDE = 512;
+    const MAX_BYTES = 300 * 1024;
+    if (!file) return file;
+    let cleanup = () => {};
+    try {
+      if (file.type === 'image/gif') return file;
+      const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+      if (head[0] === 0x47 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x38) return file;
+      let source = null;
+      let width = 0;
+      let height = 0;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bitmap = await createImageBitmap(file);
+          source = bitmap;
+          width = bitmap.width;
+          height = bitmap.height;
+          cleanup = () => { if (bitmap.close) bitmap.close(); };
+        } catch (error) {
+          source = null;
+        }
+      }
+      if (!source) {
+        const url = URL.createObjectURL(file);
+        cleanup = () => URL.revokeObjectURL(url);
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Could not decode image.'));
+          el.src = url;
+        });
+        source = img;
+        width = img.naturalWidth;
+        height = img.naturalHeight;
+      }
+      if (!width || !height) return file;
+      const longest = Math.max(width, height);
+      if (longest <= MAX_SIDE && file.size <= MAX_BYTES) return file;
+      const scale = Math.min(1, MAX_SIDE / longest);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.85));
+      if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file;
+      return blob;
+    } catch (error) {
+      return file;
+    } finally {
+      cleanup();
+    }
+  }
   const pugLinkForm = document.getElementById('pugLinkForm');
   const pugLinkStatus = document.getElementById('pugLinkStatus');
   const steamStatus = document.getElementById('steamStatus');
@@ -388,7 +446,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 
   async function loadSignup() {
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-store' });
+      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
       if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
       const session = await sessionResponse.json();
       if (!session.authenticated) {
@@ -408,7 +466,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       loginPanel.hidden = true;
       login.hidden = true;
       showProfile(null, session);
-      const response = await fetch('/api/player/signup', { cache: 'no-store' });
+      const response = await fetch('/api/player/signup', { cache: 'no-cache' });
       const result = await response.json();
       if (response.status === 404) {
         form.hidden = true;
@@ -534,7 +592,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       let photo = currentPhoto;
       const file = photoInput.files[0];
       if (file) {
-        const upload = await fetch('/api/sign-up-upload', { method: 'POST', body: file });
+        const upload = await fetch('/api/sign-up-upload', { method: 'POST', body: await shrinkPhoto(file) });
         const uploaded = await upload.json();
         if (!upload.ok) throw new Error(uploaded.error || 'Could not upload the profile picture.');
         photo = uploaded.url;
