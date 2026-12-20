@@ -2135,12 +2135,14 @@ const normalizeDraft = (raw, teams, signups) => {
     picks,
   };
 };
-const draftBudget = (data, draft, teamId) => Math.max(0,
+const draftBudget = (data, teamId) => Math.max(0,
   num(data.site && data.site.teamCap, Number.MAX_SAFE_INTEGER) -
-  draftTeamSpend(data, draft, teamId));
+  teamRosterValue(data, teamId));
 const pendingBuySpend = (data, teamId) => (data.leagueTransferRequests || [])
   .filter(request => request.type === 'buy' && request.fromTeamId === teamId && request.status === 'pending_admin')
   .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
+const draftAvailableBudget = (data, teamId) =>
+  Math.max(0, draftBudget(data, teamId) - pendingBuySpend(data, teamId));
 const captainSignupIdForTeam = (data, teamId) =>
   data.season2Teams.find(team => team.id === teamId)?.captainSignupId || '';
 const teamRosterValue = (data, teamId, signupIds) => {
@@ -2152,24 +2154,6 @@ const teamRosterValue = (data, teamId, signupIds) => {
     teamSignups.push(captain);
 
   return teamSignups.reduce((sum, signup) => sum + draftPrice(signup), 0);
-};
-const draftTeamSpend = (data, draft, teamId) => {
-  const pickedIds = new Set();
-  const pickedSpend = draft.picks.filter(pick => pick.teamId === teamId).reduce((sum, pick) => {
-    pickedIds.add(pick.signupId);
-    return sum + pick.price;
-  }, 0);
-  const assignedIds = new Set(data.signups
-    .filter(signup => signup.team === teamId && !pickedIds.has(signup.id))
-    .map(signup => signup.id));
-  const captainSignupId = captainSignupIdForTeam(data, teamId);
-  const captain = data.signups.find(signup => signup.id === captainSignupId);
-  if (captain && !captain.team && !pickedIds.has(captain.id))
-    assignedIds.add(captain.id);
-  const assignedSpend = data.signups
-    .filter(signup => assignedIds.has(signup.id))
-    .reduce((sum, signup) => sum + draftPrice(signup), 0);
-  return pickedSpend + assignedSpend + pendingBuySpend(data, teamId);
 };
 const transferRosterValue = (data, teamId) => teamRosterValue(data, teamId);
 const transferRemainingBudget = (data, teamId) =>
@@ -2227,7 +2211,7 @@ const eligibleDraftTurnIndexes = (data, draft) => {
   const cheapest = Math.min(...available.map(draftPrice));
   return draft.order.map((teamId, index) => {
     const team = data.season2Teams.find(item => item.id === teamId);
-    return team && team.captainSignupId && draftBudget(data, draft, team.id) >= cheapest
+    return team && team.captainSignupId && draftAvailableBudget(data, team.id) >= cheapest
       ? index
       : -1;
   }).filter(index => index >= 0);
@@ -6762,7 +6746,7 @@ const handleRequest = async (req, res) => {
       const price = draftPrice(signup);
       if (price <= 0)
         return send(res, 409, { error: 'Players must have a value above 0 to be bought.' });
-      if (price > draftBudget(data, draft, team.id))
+      if (price > draftAvailableBudget(data, team.id))
         return send(res, 409, { error: 'That player costs more than your team’s remaining budget.' });
       const captainSignup = signupForPlayer(data, player);
       const now = new Date().toISOString();
@@ -6947,7 +6931,7 @@ const handleRequest = async (req, res) => {
         id: team.id,
         name: team.name,
         logo: team.logo || '',
-        remainingBudget: draftBudget(data, draft, team.id),
+        remainingBudget: draftBudget(data, team.id),
         captain: publicSignup(data.signups.find(item => item.id === team.captainSignupId) || {
           id: '', name: '', photo: '', skaterValue: 0, goalieValue: 0,
         }),
@@ -6979,7 +6963,7 @@ const handleRequest = async (req, res) => {
         captainSignupIds: data.season2Teams.map(team => team.captainSignupId).filter(Boolean),
         pendingBuySignupIds: [...pendingBuys],
         pickedSignupIds: draft.picks.map(pick => pick.signupId),
-        teamBudgets: Object.fromEntries(teams.map(team => [team.id, team.remainingBudget])),
+        teamBudgets: Object.fromEntries(teams.map(team => [team.id, draftAvailableBudget(data, team.id)])),
         teams,
         picks,
         complete,
@@ -7037,7 +7021,7 @@ const handleRequest = async (req, res) => {
       if (signup.team) return send(res, 409, { error: 'That player is already assigned to a team.' });
       if (data.season2Teams.some(team => team.captainSignupId === signup.id)) return send(res, 409, { error: 'Team captains cannot be drafted.' });
       if (draft.picks.some(pick => pick.signupId === signup.id)) return send(res, 409, { error: 'That player has already been drafted.' });
-      const price = draftPrice(signup), budget = draftBudget(data, draft, captainTeam.id);
+      const price = draftPrice(signup), budget = draftAvailableBudget(data, captainTeam.id);
       if (price <= 0)
         return send(res, 409, { error: 'Players must have a value above 0 to be drafted.' });
       if (price > budget) return send(res, 409, { error: 'That player costs more than your team’s remaining budget.' });
@@ -7862,7 +7846,7 @@ const handleRequest = async (req, res) => {
                 && item.signupId === signup.id && item.status === 'pending_admin'))
             return send(res, 409, { error: 'The player is no longer available to buy.' });
           const draft = normalizeDraft(data.draft, data.season2Teams, data.signups);
-          const availableBeforeReservation = draftBudget(data, draft, team.id) + request.price;
+          const availableBeforeReservation = draftAvailableBudget(data, team.id) + request.price;
           if (draftPrice(signup) > availableBeforeReservation)
             return send(res, 409, { error: 'The team no longer has enough budget for this player.' });
           signup.team = team.id;

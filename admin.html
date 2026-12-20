@@ -1862,18 +1862,12 @@ const MHLA = (() => {
     const teamCards = D.season2Teams.length ? D.season2Teams.map(t => {
       const teamPicks = D.draft.picks.filter(pick => pick.teamId === t.id);
       const assigned = D.signups.filter(signup => signup.team === t.id);
-      const pickedIds = new Set(teamPicks.map(pick => pick.signupId));
-      const assignedForBudget = assigned.filter(signup => !pickedIds.has(signup.id));
       const captainSignup = D.signups.find(signup => signup.id === t.captainSignupId);
-      if (captainSignup && !captainSignup.team && !pickedIds.has(captainSignup.id))
+      const assignedForBudget = [...assigned];
+      if (captainSignup && !captainSignup.team && !assignedForBudget.some(signup => signup.id === captainSignup.id))
         assignedForBudget.push(captainSignup);
-      const assignedSpend = assignedForBudget
+      const teamValue = assignedForBudget
         .reduce((sum, signup) => sum + draftPrice(signup), 0);
-      const pendingBuySpend = D.leagueTransferRequests
-        .filter(request => request.type === 'buy' && request.fromTeamId === t.id && request.status === 'pending_admin')
-        .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
-      const spent = teamPicks.reduce((sum, pick) => sum + (Number(pick.price) || 0), 0)
-        + assignedSpend + pendingBuySpend;
       const captain = h('select', {
         'aria-label': `Season 2 captain for ${t.name}`,
         onchange: e => {
@@ -1906,7 +1900,7 @@ const MHLA = (() => {
           field('Page address', text(t, 'slug', { maxlength: 40, placeholder: 'made from the name' }))),
         h('div', { class: 'team-draft-settings' },
           field('Season 2 captain', captain),
-          h('div', { class: 'team-budget' }, 'Draft budget remaining', h('b', {}, formatEuro.format(Math.max(0, teamCap - spent))))),
+          h('div', { class: 'team-budget' }, 'Draft budget remaining', h('b', {}, formatEuro.format(Math.max(0, teamCap - teamValue))))),
         h('div', { class: 'team-drafted-players' },
           h('h4', {}, 'Season 2 players'),
           assigned.length ? h('ul', {}, assigned.map(signup => {
