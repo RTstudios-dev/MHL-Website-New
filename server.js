@@ -1249,6 +1249,12 @@ const revalidatableJson = req => !!req && (req.method === 'GET' || req.method ==
   && !String(req.url).startsWith('/api/admin')
   && !currentSandbox()
   && !getCookie(req, 'mhl_session');
+const publicJsonMaxAge = req => {
+  if (!req || !['GET', 'HEAD'].includes(req.method) || currentSandbox() || getCookie(req, 'mhl_session'))
+    return 0;
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  return pathname === '/api/data' || pathname === '/api/games' ? 30 : 0;
+};
 const send = (res, code, body, type = 'application/json', extra = {}) => {
   let payload = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   const req = res.req;
@@ -1264,7 +1270,8 @@ const send = (res, code, body, type = 'application/json', extra = {}) => {
   if (compressible) headers.Vary = 'Accept-Encoding';
   if (code === 200 && type === 'application/json' && !extra['Cache-Control'] && !headers.ETag
       && revalidatableJson(req)) {
-    headers['Cache-Control'] = 'private, no-cache';
+    const maxAge = publicJsonMaxAge(req);
+    headers['Cache-Control'] = maxAge ? `private, max-age=${maxAge}` : 'private, no-cache';
     headers.ETag = 'W/"' + crypto.createHash('sha1').update(payload).digest('base64url') + '"';
     const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim());
     if (tags.includes(headers.ETag) || tags.includes(headers.ETag.slice(2))) {

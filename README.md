@@ -96,6 +96,10 @@ The logo is `logo.webp`. It shows in the menu, as the browser tab icon and in li
 
 The faded rink picture behind the pages is `bg.webp`. Swap the file to change it, or change how strong it is with the `opacity` on `body::before` in `site.css`.
 
+### Caching
+
+Static assets and uploaded images are cached by the browser. Public site data and tracked games are cached for 30 seconds, then revalidated with ETags; sign-in, player-specific, admin, draft, notification, and write requests are not given a freshness window.
+
 ## Files
 
 - `server.js` - the server (data, login, uploads)

@@ -451,7 +451,7 @@
     draftNotice.hidden = !draftNotice.textContent;
   }
   async function loadPublicData() {
-    const response = await fetch('/api/data', { cache: 'no-cache' });
+    const response = await fetch('/api/data');
     if (!response.ok) throw new Error('Could not refresh the Season 2 players.');
     const data = await response.json();
     window.seasonSignups = Array.isArray(data.signups) ? data.signups : [];

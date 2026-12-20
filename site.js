@@ -397,6 +397,175 @@
   };
   function shell() {
     const header = document.getElementById('mtop');
+    const side = document.getElementById('side');
+    if (side && document.body.classList.contains('public-site')) {
+      const railCurrent = href => href === here ? ' aria-current="page"' : '';
+      side.innerHTML = `
+        <a class="site-rail-logo" href="/" aria-label="MHL home"><img src="/logo.webp" alt="MHL"></a>
+        <nav class="site-rail-nav" aria-label="Main">
+          <ul>
+            <li><a class="site-rail-link site-rail-search" href="/players" aria-label="Search players" title="Search players">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span class="sr">Search players</span>
+            </a></li>
+            <li><a class="site-rail-link" href="/"${railCurrent('/')} aria-label="Home" title="Home">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span class="sr">Home</span>
+            </a></li>
+            <li><a class="site-rail-link" href="/standings"${railCurrent('/standings')} aria-label="Standings" title="Standings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v4a4 4 0 0 1-8 0zM8 6H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 12v5m-4 4h8m-7-4h6"/></svg><span class="sr">Standings</span>
+            </a></li>
+            <li><a class="site-rail-link" href="/matches"${railCurrent('/matches')} aria-label="Matches" title="Matches">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span class="sr">Matches</span>
+            </a></li>
+            <li><a class="site-rail-link" href="/players"${railCurrent('/players')} aria-label="Players" title="Players">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1zm13-15a3.5 3.5 0 0 1 0 6.8m2 2a5.5 5.5 0 0 1 4 5.2v1h-3"/></svg><span class="sr">Players</span>
+            </a></li>
+            <li class="site-rail-profile-slot" id="railProfileSlot"></li>
+          </ul>
+        </nav>`;
+      const searchLink = side.querySelector('.site-rail-search');
+      searchLink.addEventListener('click', event => {
+        const panel = document.querySelector('.home-player-directory');
+        const input = document.getElementById('homePlayerSearch');
+        if (!panel || !input) return;
+        event.preventDefault();
+        panel.hidden = false;
+        if (input.disabled) {
+          const results = document.getElementById('homePlayerSearchResults');
+          results.innerHTML = '<div class="home-player-search-empty">No players are available yet.</div>';
+          results.hidden = false;
+        } else {
+          input.focus();
+        }
+        panel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+      });
+      side.ownerDocument.addEventListener('keydown', event => {
+        const target = event.target;
+        const typing = target.isContentEditable || target.matches('input, textarea, select, [role="textbox"]');
+        if (event.key === 'Escape') {
+          const searchPanel = document.querySelector('.home-player-directory:not([hidden])');
+          if (searchPanel && searchPanel.contains(target)) {
+            searchPanel.hidden = true;
+            const results = document.getElementById('homePlayerSearchResults');
+            if (results) results.hidden = true;
+            searchLink.focus();
+            event.preventDefault();
+            return;
+          }
+          if (!typing && target.closest('.media-card') && history.length > 1) {
+            history.back();
+            event.preventDefault();
+          }
+          return;
+        }
+        if (typing || event.altKey || event.ctrlKey || event.metaKey
+            || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        const card = target.closest('.media-card');
+        if (!card) return;
+        const rows = [...document.querySelectorAll('.media-row')]
+          .map(row => [...row.querySelectorAll('.media-card')].filter(item => item.getClientRects().length));
+        const rowIndex = rows.findIndex(row => row.includes(card));
+        if (rowIndex < 0) return;
+        const currentRow = rows[rowIndex];
+        const cardIndex = currentRow.indexOf(card);
+        let next;
+        if (event.key === 'ArrowLeft' && cardIndex > 0) next = currentRow[cardIndex - 1];
+        if (event.key === 'ArrowRight' && cardIndex < currentRow.length - 1) next = currentRow[cardIndex + 1];
+        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+          const step = event.key === 'ArrowUp' ? -1 : 1;
+          const nextRow = rows[rowIndex + step];
+          if (nextRow && nextRow.length) {
+            const left = card.getBoundingClientRect().left;
+            next = nextRow.reduce((closest, candidate) =>
+              Math.abs(candidate.getBoundingClientRect().left - left)
+                < Math.abs(closest.getBoundingClientRect().left - left) ? candidate : closest);
+          }
+        }
+        if (next) {
+          event.preventDefault();
+          next.focus();
+          next.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest', inline: 'nearest' });
+        }
+      });
+    }
+    const homeShowcaseCards = document.getElementById('homeShowcaseCards');
+    if (homeShowcaseCards) {
+      const showcase = homeShowcaseCards.closest('.home-showcase');
+      const previous = showcase.querySelector('.home-showcase-arrow-prev');
+      const next = showcase.querySelector('.home-showcase-arrow-next');
+      const updateShowcaseArrows = () => {
+        const maxScroll = Math.max(0, homeShowcaseCards.scrollWidth - homeShowcaseCards.clientWidth);
+        previous.hidden = maxScroll < 2 || homeShowcaseCards.scrollLeft < 2;
+        next.hidden = maxScroll < 2 || homeShowcaseCards.scrollLeft >= maxScroll - 2;
+      };
+      const scrollShowcase = direction => {
+        const firstCard = homeShowcaseCards.querySelector('.media-card');
+        const gap = parseFloat(getComputedStyle(homeShowcaseCards).columnGap) || 0;
+        const distance = firstCard
+          ? firstCard.getBoundingClientRect().width + gap
+          : homeShowcaseCards.clientWidth * 0.8;
+        homeShowcaseCards.scrollBy({
+          left: direction * distance,
+          behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      };
+      const handleShowcaseArrowClick = direction => event => {
+        if (event.detail !== 0) {
+          const bounds = event.currentTarget.querySelector('.home-showcase-arrow-visual').getBoundingClientRect();
+          const dx = Math.max(bounds.left - event.clientX, 0, event.clientX - bounds.right);
+          const dy = Math.max(bounds.top - event.clientY, 0, event.clientY - bounds.bottom);
+          if (dx * dx + dy * dy > 625) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+        }
+        scrollShowcase(direction);
+      };
+      previous.addEventListener('click', handleShowcaseArrowClick(-1));
+      next.addEventListener('click', handleShowcaseArrowClick(1));
+      document.addEventListener('click', event => {
+        const target = event.target;
+        if (event.detail === 0 && target && target.closest && target.closest('.home-showcase-arrow')) return;
+        const point = { x: event.clientX, y: event.clientY };
+        const hoverShieldEnabled = matchMedia('(hover:hover)').matches;
+        let activateArrow = false;
+        const clickedArrow = [previous, next].find(arrow => {
+          if (arrow.hidden) return false;
+          const parentBounds = arrow.offsetParent.getBoundingClientRect();
+          const hitBounds = {
+            left: parentBounds.left + arrow.offsetLeft,
+            top: parentBounds.top + arrow.offsetTop - arrow.offsetHeight / 2,
+            right: parentBounds.left + arrow.offsetLeft + arrow.offsetWidth,
+            bottom: parentBounds.top + arrow.offsetTop + arrow.offsetHeight / 2,
+          };
+          const visualBounds = arrow.querySelector('.home-showcase-arrow-visual').getBoundingClientRect();
+          const dx = Math.max(visualBounds.left - point.x, 0, point.x - visualBounds.right);
+          const dy = Math.max(visualBounds.top - point.y, 0, point.y - visualBounds.bottom);
+          const distanceSquared = dx * dx + dy * dy;
+          const withinHitBounds = point.x >= hitBounds.left && point.x <= hitBounds.right
+            && point.y >= hitBounds.top && point.y <= hitBounds.bottom;
+          const withinArrowZone = hoverShieldEnabled
+            ? distanceSquared <= 22500
+            : withinHitBounds;
+          if (!withinArrowZone) return false;
+          activateArrow = distanceSquared <= 625 || (!hoverShieldEnabled && withinHitBounds);
+          return true;
+        });
+        if (clickedArrow) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (activateArrow) clickedArrow.click();
+        }
+      }, true);
+      homeShowcaseCards.addEventListener('scroll', updateShowcaseArrows, { passive: true });
+      window.addEventListener('resize', updateShowcaseArrows);
+      if ('ResizeObserver' in window) {
+        const showcaseObserver = new ResizeObserver(updateShowcaseArrows);
+        showcaseObserver.observe(homeShowcaseCards);
+        homeShowcaseCards.querySelectorAll('.media-card').forEach(card => showcaseObserver.observe(card));
+      }
+      updateShowcaseArrows();
+    }
     header.innerHTML = `
       <a class="top-brand" href="/" aria-label="MHL home">
         <span class="top-brand-mark">
@@ -456,7 +625,9 @@
       <a href="/player-login"${current === '/player-login' ? ' aria-current="page"' : ''}>Profile</a>
       <a href="/player-achievements"${current === '/player-achievements' ? ' aria-current="page"' : ''}>Achievements</a>`;
     playerAccountRoot.append(steamLoginButton, playerAccountMenu);
-    document.querySelector('.top-actions').appendChild(playerAccountRoot);
+    const profileSlot = document.getElementById('railProfileSlot');
+    if (profileSlot) profileSlot.appendChild(playerAccountRoot);
+    else document.querySelector('.top-actions').appendChild(playerAccountRoot);
     steamLoginButton.addEventListener('click', () => {
       if (!steamLoginButton.classList.contains('is-profile')) {
         location.href = '/player-login';
@@ -547,6 +718,7 @@
     const brandWordmark = document.querySelector('.top-brand-mark .wm');
     const homeLogo = document.querySelector('.home-mark-logo');
     const homeWordmark = document.querySelector('.home-mark .wm');
+    const railLogo = document.querySelector('.site-rail-logo img');
     if (brandLogo) {
       if (D.hasLogo) {
         brandLogo.hidden = false;
@@ -567,6 +739,7 @@
         if (homeWordmark) homeWordmark.hidden = false;
       }
     }
+    if (railLogo && D.hasLogo) railLogo.src = D.logoUrl;
     if (D.hasLogo) {
       if (!document.querySelector('link[rel=icon]')) document.head.insertAdjacentHTML('beforeend', `<link rel="icon" href="${esc(D.logoUrl)}">`);
     }
@@ -585,7 +758,7 @@
   }
 
   M.load = async function () {
-    const r = await fetch('/api/data', { cache: 'no-cache' });
+    const r = await fetch('/api/data');
     if (!r.ok) throw new Error('load failed');
     const D = await r.json();
     D.T = Object.fromEntries(D.teams.map(t => [t.id, t]));
