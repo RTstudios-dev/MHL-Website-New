@@ -384,7 +384,6 @@ const readStatic = file => {
 const notModified = (req, res, entry, headers) => {
   const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim().replace(/^W\//, ''));
   if (!tags.includes(entry.etag)) return false;
-  countEgress(req, 0, true);
   res.writeHead(304, { ETag: entry.etag, ...headers });
   res.end();
   return true;
@@ -1183,81 +1182,17 @@ const sendSandboxHtml = (res, code, body, extra = {}) => {
     ...extra,
   });
 };
-// Text responses (HTML, CSS, JS, JSON) are compressed: Brotli when the client accepts it
-// (about 15-25% smaller than gzip for this site's JSON), otherwise gzip.
+// Text responses (HTML, CSS, JS, JSON) are gzipped when the browser accepts it.
 const COMPRESSIBLE_TYPE = /^(text\/|application\/(json|javascript))/;
-// Buffer body -> compressed copy, so cached static files compress once (and at maximum quality).
-const compressedCache = { br: new WeakMap(), gzip: new WeakMap() };
-const compressBody = (payload, encoding) => {
-  const cached = Buffer.isBuffer(payload);
-  if (cached) {
-    const hit = compressedCache[encoding].get(payload);
-    if (hit) return hit;
-  }
-  const out = encoding === 'br'
-    ? zlib.brotliCompressSync(payload, { params: {
-      [zlib.constants.BROTLI_PARAM_QUALITY]: cached ? 11 : 5,
-      [zlib.constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(payload),
-    } })
-    : zlib.gzipSync(payload, { level: cached ? 9 : 6 });
-  if (cached) compressedCache[encoding].set(payload, out);
-  return out;
-};
-const pickEncoding = req => {
-  const accepted = String(req && req.headers['accept-encoding'] || '');
-  if (/\bbr\b/.test(accepted)) return 'br';
-  if (/\bgzip\b/.test(accepted)) return 'gzip';
-  return '';
-};
-
-// Egress accounting: bytes sent per route group, logged hourly, so the host's bandwidth bill
-// can be traced to the routes that cause it. Only counts bodies sent through send().
-const EGRESS_LOG_MS = 60 * 60 * 1000;
-const egressStats = new Map(); // route group -> { requests, bytes, notModified }
-const egressRouteGroup = req => {
-  const pathname = String(req && req.url || '').split('?')[0];
-  return pathname
-    .replace(/^\/uploads\/.*/, '/uploads/*')
-    .replace(/^\/team\/.*/, '/team/*')
-    .replace(/\/\d{17}(?=\/|$)/g, '/:steamId')
-    .replace(/\/[a-f0-9]{16}(?=\/|$)/g, '/:id') || '/';
-};
-const countEgress = (req, bytes, notModified = false) => {
-  const key = (req && req.method || 'GET') + ' ' + egressRouteGroup(req);
-  const entry = egressStats.get(key) || { requests: 0, bytes: 0, notModified: 0 };
-  entry.requests++;
-  entry.bytes += bytes;
-  if (notModified) entry.notModified++;
-  egressStats.set(key, entry);
-};
-setInterval(() => {
-  if (!egressStats.size) return;
-  const rows = [...egressStats].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 15);
-  const total = [...egressStats.values()].reduce((sum, entry) => sum + entry.bytes, 0);
-  console.log('[egress] Last hour: ' + (total / 1048576).toFixed(1) + ' MB in response bodies. Top routes:\n'
-    + rows.map(([key, entry]) => '  ' + (entry.bytes / 1048576).toFixed(2).padStart(9) + ' MB  '
-      + String(entry.requests).padStart(7) + ' req  ' + String(entry.notModified).padStart(6) + ' 304  ' + key).join('\n'));
-  egressStats.clear();
-}, EGRESS_LOG_MS).unref();
-
-// Public JSON API responses carry an ETag and revalidate instead of being re-sent in full:
-// a client that already has the same body gets an empty 304. Polled endpoints (draft,
-// notifications, achievements) and /api/data are the ones this saves the most on.
-// Admin endpoints, admin sessions and the testing sandbox keep 'no-store'.
-const revalidatableJson = req => !!req && (req.method === 'GET' || req.method === 'HEAD')
-  && String(req.url || '').startsWith('/api/')
-  && !String(req.url).startsWith('/api/admin')
-  && !currentSandbox()
-  && !getCookie(req, 'mhl_session');
-const publicJsonMaxAge = req => {
-  if (!req || !['GET', 'HEAD'].includes(req.method) || currentSandbox() || getCookie(req, 'mhl_session'))
-    return 0;
-  const pathname = new URL(req.url, 'http://localhost').pathname;
-  return pathname === '/api/data' || pathname === '/api/games' ? 30 : 0;
+const gzipCache = new WeakMap(); // Buffer body -> gzipped copy, so cached static files compress once
+const gzipBody = payload => {
+  if (!Buffer.isBuffer(payload)) return zlib.gzipSync(payload);
+  let gz = gzipCache.get(payload);
+  if (!gz) gzipCache.set(payload, gz = zlib.gzipSync(payload));
+  return gz;
 };
 const send = (res, code, body, type = 'application/json', extra = {}) => {
   let payload = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
-  const req = res.req;
   const headers = {
     'Content-Type': type, 'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
@@ -1266,53 +1201,21 @@ const send = (res, code, body, type = 'application/json', extra = {}) => {
     'Content-Security-Policy': CSP,
     ...extra,
   };
-  const compressible = COMPRESSIBLE_TYPE.test(type) && !headers['Content-Length'] && !headers['Content-Encoding'];
-  if (compressible) headers.Vary = 'Accept-Encoding';
-  if (code === 200 && type === 'application/json' && !extra['Cache-Control'] && !headers.ETag
-      && revalidatableJson(req)) {
-    const maxAge = publicJsonMaxAge(req);
-    headers['Cache-Control'] = maxAge ? `private, max-age=${maxAge}` : 'private, no-cache';
-    headers.ETag = 'W/"' + crypto.createHash('sha1').update(payload).digest('base64url') + '"';
-    const tags = String(req.headers['if-none-match'] || '').split(',').map(tag => tag.trim());
-    if (tags.includes(headers.ETag) || tags.includes(headers.ETag.slice(2))) {
-      countEgress(req, 0, true);
-      res.writeHead(304, {
-        ETag: headers.ETag, 'Cache-Control': headers['Cache-Control'], Vary: headers.Vary,
-      });
-      return res.end();
+  if (COMPRESSIBLE_TYPE.test(type) && !headers['Content-Length'] && !headers['Content-Encoding']) {
+    headers.Vary = 'Accept-Encoding';
+    const acceptsGzip = /\bgzip\b/.test(String(res.req && res.req.headers['accept-encoding'] || ''));
+    if (acceptsGzip && Buffer.byteLength(payload) > 1024) {
+      payload = gzipBody(payload);
+      headers['Content-Encoding'] = 'gzip';
     }
   }
-  if (compressible) {
-    const encoding = pickEncoding(req);
-    if (encoding && Buffer.byteLength(payload) > 1024) {
-      payload = compressBody(payload, encoding);
-      headers['Content-Encoding'] = encoding;
-    }
-  }
-  countEgress(req, req && req.method === 'HEAD' ? 0 : Buffer.byteLength(payload));
   res.writeHead(code, headers);
   res.end(payload);
 };
-// Anthem files are stored under a random name per upload, so the name identifies the content.
-// It is used as the ETag: a player or game client that already has the clip revalidates
-// and gets an empty 304 instead of downloading up to 20 MB again.
-const anthemEtag = file => '"' + String(file) + '"';
-const anthemNotModified = (req, res, file) => {
-  const etag = anthemEtag(file);
-  const tags = String(req.headers['if-none-match'] || '').split(',')
-    .map(tag => tag.trim().replace(/^W\//, ''));
-  if (!tags.includes(etag)) return false;
-  countEgress(req, 0, true);
-  res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, no-cache' });
-  res.end();
-  return true;
-};
-const sendMp4Buffer = (req, res, buffer, file) => {
-  if (file && anthemNotModified(req, res, file)) return;
+const sendMp4Buffer = (req, res, buffer) => {
   const baseHeaders = {
     'Accept-Ranges': 'bytes',
-    'Cache-Control': file ? 'private, no-cache' : 'private, no-store',
-    ...(file ? { ETag: anthemEtag(file) } : {}),
+    'Cache-Control': 'private, no-store',
   };
   const range = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/);
   if (req.headers.range && !range)
@@ -2142,14 +2045,12 @@ const normalizeDraft = (raw, teams, signups) => {
     picks,
   };
 };
-const draftBudget = (data, teamId) => Math.max(0,
+const draftBudget = (data, draft, teamId) => Math.max(0,
   num(data.site && data.site.teamCap, Number.MAX_SAFE_INTEGER) -
-  teamRosterValue(data, teamId));
+  draftTeamSpend(data, draft, teamId));
 const pendingBuySpend = (data, teamId) => (data.leagueTransferRequests || [])
   .filter(request => request.type === 'buy' && request.fromTeamId === teamId && request.status === 'pending_admin')
   .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
-const draftAvailableBudget = (data, teamId) =>
-  Math.max(0, draftBudget(data, teamId) - pendingBuySpend(data, teamId));
 const captainSignupIdForTeam = (data, teamId) =>
   data.season2Teams.find(team => team.id === teamId)?.captainSignupId || '';
 const teamRosterValue = (data, teamId, signupIds) => {
@@ -2161,6 +2062,24 @@ const teamRosterValue = (data, teamId, signupIds) => {
     teamSignups.push(captain);
 
   return teamSignups.reduce((sum, signup) => sum + draftPrice(signup), 0);
+};
+const draftTeamSpend = (data, draft, teamId) => {
+  const pickedIds = new Set();
+  const pickedSpend = draft.picks.filter(pick => pick.teamId === teamId).reduce((sum, pick) => {
+    pickedIds.add(pick.signupId);
+    return sum + pick.price;
+  }, 0);
+  const assignedIds = new Set(data.signups
+    .filter(signup => signup.team === teamId && !pickedIds.has(signup.id))
+    .map(signup => signup.id));
+  const captainSignupId = captainSignupIdForTeam(data, teamId);
+  const captain = data.signups.find(signup => signup.id === captainSignupId);
+  if (captain && !captain.team && !pickedIds.has(captain.id))
+    assignedIds.add(captain.id);
+  const assignedSpend = data.signups
+    .filter(signup => assignedIds.has(signup.id))
+    .reduce((sum, signup) => sum + draftPrice(signup), 0);
+  return pickedSpend + assignedSpend + pendingBuySpend(data, teamId);
 };
 const transferRosterValue = (data, teamId) => teamRosterValue(data, teamId);
 const transferRemainingBudget = (data, teamId) =>
@@ -2218,7 +2137,7 @@ const eligibleDraftTurnIndexes = (data, draft) => {
   const cheapest = Math.min(...available.map(draftPrice));
   return draft.order.map((teamId, index) => {
     const team = data.season2Teams.find(item => item.id === teamId);
-    return team && team.captainSignupId && draftAvailableBudget(data, team.id) >= cheapest
+    return team && team.captainSignupId && draftBudget(data, draft, team.id) >= cheapest
       ? index
       : -1;
   }).filter(index => index >= 0);
@@ -3488,6 +3407,10 @@ function sanitize(d) {
     color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#c8102e',
     logo: okImage(t.logo) ? t.logo : '',
     photo: okImage(t.photo) ? t.photo : '',
+    standingsPointsAdjustment: Number.isSafeInteger(t.standingsPointsAdjustment) &&
+      Math.abs(t.standingsPointsAdjustment) <= 1000000
+      ? t.standingsPointsAdjustment
+      : 0,
     captainSignupId: str(t.captainSignupId, 40),
     assistantCaptainSignupId: str(t.assistantCaptainSignupId, 40),
     slug: str(t.slug, 40),
@@ -3560,6 +3483,12 @@ function sanitize(d) {
         date: str(m.date, 25), a: m.a, b: m.b,
         round: roundIds.has(m.round) ? m.round : '',
         games, goals,
+        ...(Number.isSafeInteger(m.pointsA) && m.pointsA >= 0 && m.pointsA <= 1000
+          ? { pointsA: m.pointsA }
+          : {}),
+        ...(Number.isSafeInteger(m.pointsB) && m.pointsB >= 0 && m.pointsB <= 1000
+          ? { pointsB: m.pointsB }
+          : {}),
       };
     });
   };
@@ -4846,7 +4775,11 @@ const processLiveTrackedReport = (data, report) => {
   // A declared match type decides; only without one do the rosters. A league game whose rosters do
   // not name two teams still waits for review as Season 2, with the teams unknown.
   const rosterTeams = season2TeamsForPlayers(data, game.players);
-  const leagueGame = report.matchType ? report.matchType === 'league' : !!rosterTeams;
+  const linkedPlayerCount = new Set(game.players
+    .map(player => player && player.steamId)
+    .filter(steamId => /^\d{17}$/.test(String(steamId || '')))).size;
+  const leagueGame = linkedPlayerCount > 6 ||
+    (report.matchType ? report.matchType === 'league' : !!rosterTeams);
   const teams = leagueGame ? rosterTeams || { blueTeamId: '', redTeamId: '' } : null;
   const trackedTarget = teams ? 'season2' : 'pug';
   recordTrackedGameReports(data, {
@@ -4916,7 +4849,6 @@ const processLiveTrackedReport = (data, report) => {
 
 const findScheduledSeason2Slot = (data, trackedMatch) => {
   const playedAt = Date.parse(trackedMatch.playedAt || '');
-  if (!Number.isFinite(playedAt)) return null;
   const roundsById = new Map((data.season2Rounds || []).map(round => [round.id, round]));
   const gameSlotFor = match => {
     const stage = normalizePlayoffStage(roundsById.get(match.round));
@@ -4930,8 +4862,12 @@ const findScheduledSeason2Slot = (data, trackedMatch) => {
   const priorFixtureIds = new Set((data.season2TrackedMatches || [])
     .filter(previous => previous.status === 'accepted' && previous.scheduleMatchId &&
       ((previous.blueTeamId === trackedMatch.blueTeamId && previous.redTeamId === trackedMatch.redTeamId) ||
-       (previous.blueTeamId === trackedMatch.redTeamId && previous.redTeamId === trackedMatch.blueTeamId)) &&
-      Math.abs(Date.parse(previous.playedAt || '') - playedAt) <= 6 * 60 * 60 * 1000)
+       (previous.blueTeamId === trackedMatch.redTeamId && previous.redTeamId === trackedMatch.blueTeamId)))
+    .filter(previous => {
+      const fixture = (data.season2Matches || [])
+        .find(match => match.id === previous.scheduleMatchId);
+      return fixture && !matchSeriesComplete(fixture, data.season2Rounds);
+    })
     .map(previous => previous.scheduleMatchId));
   if (priorFixtureIds.size === 1) {
     const priorMatch = (data.season2Matches || [])
@@ -4943,20 +4879,21 @@ const findScheduledSeason2Slot = (data, trackedMatch) => {
   }
 
   const candidates = [];
-  for (const match of data.season2Matches || []) {
+  for (const [index, match] of (data.season2Matches || []).entries()) {
     const sameTeams = (match.a === trackedMatch.blueTeamId && match.b === trackedMatch.redTeamId) ||
       (match.a === trackedMatch.redTeamId && match.b === trackedMatch.blueTeamId);
-    if (!sameTeams || !validScheduleDate(match.date) || !match.date ||
-        matchSeriesComplete(match, data.season2Rounds)) continue;
-    const distance = Math.abs(Date.parse(match.date) - playedAt);
-    if (distance > 6 * 60 * 60 * 1000) continue;
+    if (!sameTeams || matchSeriesComplete(match, data.season2Rounds)) continue;
+    const scheduledAt = Date.parse(match.date || '');
+    const distance = Number.isFinite(playedAt) && validScheduleDate(match.date) &&
+      Number.isFinite(scheduledAt)
+      ? Math.abs(scheduledAt - playedAt)
+      : Number.POSITIVE_INFINITY;
 
     const slot = gameSlotFor(match);
-    if (slot) candidates.push({ ...slot, distance });
+    if (slot) candidates.push({ ...slot, distance, index });
   }
-  candidates.sort((a, b) => a.distance - b.distance);
-  if (!candidates.length || (candidates.length > 1 &&
-      candidates[0].distance === candidates[1].distance)) return null;
+  candidates.sort((a, b) => a.distance - b.distance || a.index - b.index);
+  if (!candidates.length) return null;
   return candidates[0];
 };
 
@@ -6309,14 +6246,12 @@ const handleRequest = async (req, res) => {
         ? !PLAYER_ANTHEM_FILE_RE.test(file)
         : !PLAYER_ANTHEM_PREVIEW_FILE_RE.test(file)))
         return send(res, 404, { error: 'Player anthem asset not found.' });
-      if (anthemNotModified(req, res, file)) return;
       const buffer = readPlayerAnthemAsset(file);
       if (!buffer) return send(res, 404, { error: 'Player anthem asset not found.' });
-      if (assetType === 'media') return sendMp4Buffer(req, res, buffer, file);
+      if (assetType === 'media') return sendMp4Buffer(req, res, buffer);
       const ext = path.extname(file).slice(1);
       return send(res, 200, buffer, IMG_TYPES[ext], {
-        'Cache-Control': 'private, no-cache',
-        ETag: anthemEtag(file),
+        'Cache-Control': 'private, no-store',
         'Content-Length': buffer.length,
       });
     }
@@ -6355,10 +6290,9 @@ const handleRequest = async (req, res) => {
       if (!isPlayerLookup && anthem.visibility !== 'public' &&
           (!signup || !canUsePlayerAnthems(data, signup, req)))
         return send(res, 404, { error: 'Player anthem not found.' });
-      if (anthemNotModified(req, res, anthem.file)) return;
       const buffer = readPlayerAnthemAsset(anthem.file);
       if (!buffer) return send(res, 404, { error: 'Player anthem not found.' });
-      return sendMp4Buffer(req, res, buffer, anthem.file);
+      return sendMp4Buffer(req, res, buffer);
     }
     if (p === '/api/mhl-pro/panel/groups' && req.method === 'POST') {
       const sandboxPreview = isSandboxFeaturePreview(req);
@@ -6753,7 +6687,7 @@ const handleRequest = async (req, res) => {
       const price = draftPrice(signup);
       if (price <= 0)
         return send(res, 409, { error: 'Players must have a value above 0 to be bought.' });
-      if (price > draftAvailableBudget(data, team.id))
+      if (price > draftBudget(data, draft, team.id))
         return send(res, 409, { error: 'That player costs more than your team’s remaining budget.' });
       const captainSignup = signupForPlayer(data, player);
       const now = new Date().toISOString();
@@ -6938,7 +6872,7 @@ const handleRequest = async (req, res) => {
         id: team.id,
         name: team.name,
         logo: team.logo || '',
-        remainingBudget: draftBudget(data, team.id),
+        remainingBudget: draftBudget(data, draft, team.id),
         captain: publicSignup(data.signups.find(item => item.id === team.captainSignupId) || {
           id: '', name: '', photo: '', skaterValue: 0, goalieValue: 0,
         }),
@@ -6970,7 +6904,7 @@ const handleRequest = async (req, res) => {
         captainSignupIds: data.season2Teams.map(team => team.captainSignupId).filter(Boolean),
         pendingBuySignupIds: [...pendingBuys],
         pickedSignupIds: draft.picks.map(pick => pick.signupId),
-        teamBudgets: Object.fromEntries(teams.map(team => [team.id, draftAvailableBudget(data, team.id)])),
+        teamBudgets: Object.fromEntries(teams.map(team => [team.id, team.remainingBudget])),
         teams,
         picks,
         complete,
@@ -7028,7 +6962,7 @@ const handleRequest = async (req, res) => {
       if (signup.team) return send(res, 409, { error: 'That player is already assigned to a team.' });
       if (data.season2Teams.some(team => team.captainSignupId === signup.id)) return send(res, 409, { error: 'Team captains cannot be drafted.' });
       if (draft.picks.some(pick => pick.signupId === signup.id)) return send(res, 409, { error: 'That player has already been drafted.' });
-      const price = draftPrice(signup), budget = draftAvailableBudget(data, captainTeam.id);
+      const price = draftPrice(signup), budget = draftBudget(data, draft, captainTeam.id);
       if (price <= 0)
         return send(res, 409, { error: 'Players must have a value above 0 to be drafted.' });
       if (price > budget) return send(res, 409, { error: 'That player costs more than your team’s remaining budget.' });
@@ -7754,9 +7688,8 @@ const handleRequest = async (req, res) => {
         adminAccess: isAdmin(req),
         mhlProAdminAccess: hasMhlProAdminAccess,
         donationsStatEnabled: DONATIONS_STAT_ENABLED,
-        // when this copy was taken; the admin page sends it back on save. Public visitors
-        // don't get it, so their copy stays byte-identical between loads and revalidates (304).
-        ...(isAdmin(req) ? { loadedAt: Date.now() } : {}),
+        // when this copy was taken; the admin page sends it back on save
+        loadedAt: Date.now(),
       });
     }
     if (p === '/api/me') return send(res, 200, { admin: isAdmin(req) });
@@ -7853,7 +7786,7 @@ const handleRequest = async (req, res) => {
                 && item.signupId === signup.id && item.status === 'pending_admin'))
             return send(res, 409, { error: 'The player is no longer available to buy.' });
           const draft = normalizeDraft(data.draft, data.season2Teams, data.signups);
-          const availableBeforeReservation = draftAvailableBudget(data, team.id) + request.price;
+          const availableBeforeReservation = draftBudget(data, draft, team.id) + request.price;
           if (draftPrice(signup) > availableBeforeReservation)
             return send(res, 409, { error: 'The team no longer has enough budget for this player.' });
           signup.team = team.id;
@@ -7965,6 +7898,26 @@ const handleRequest = async (req, res) => {
           .filter(team => team && typeof team === 'object')
           .map(team => team.id)),
       ];
+      const validTeamPointAdjustment = team => !Object.prototype.hasOwnProperty.call(
+        team, 'standingsPointsAdjustment',
+      ) || (Number.isSafeInteger(team.standingsPointsAdjustment) &&
+        Math.abs(team.standingsPointsAdjustment) <= 1000000);
+      for (const teams of [incoming && incoming.teams, incoming && incoming.season2Teams]) {
+        if (!Array.isArray(teams)) continue;
+        if (teams.some(team => team && typeof team === 'object' &&
+            !validTeamPointAdjustment(team))) {
+          return send(res, 400, { error: 'Team standings point adjustments must be whole numbers from -1,000,000 to 1,000,000.' });
+        }
+      }
+      const validPointOverride = value => value == null ||
+        (Number.isSafeInteger(value) && value >= 0 && value <= 1000);
+      for (const matches of [incoming && incoming.matches, incoming && incoming.season2Matches]) {
+        if (!Array.isArray(matches)) continue;
+        if (matches.some(match => match && typeof match === 'object' &&
+            (!validPointOverride(match.pointsA) || !validPointOverride(match.pointsB)))) {
+          return send(res, 400, { error: 'Standings point overrides must be whole numbers from 0 to 1,000.' });
+        }
+      }
       const matchSeasons = [
         [incoming && incoming.rounds, incoming && incoming.matches, incomingTeamSets[0]],
         [incoming && incoming.season2Rounds, incoming && incoming.season2Matches, incomingTeamSets[1]],

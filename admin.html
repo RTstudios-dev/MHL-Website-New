@@ -1730,6 +1730,22 @@ const MHLA = (() => {
   }
   function teams() {
     D.season2Teams = Array.isArray(D.season2Teams) ? D.season2Teams : D.teams.map(team => ({ ...team }));
+    const standingsPointsAdjustment = team => field('Standings points adjustment', h('input', {
+      type: 'number', min: -1000000, max: 1000000, step: 1, inputmode: 'numeric',
+      value: team.standingsPointsAdjustment ?? 0,
+      'aria-label': `Standings points adjustment for ${team.name}`,
+      oninput: event => {
+        const value = Number(event.target.value);
+        if (!Number.isSafeInteger(value) || Math.abs(value) > 1000000) return;
+        team.standingsPointsAdjustment = value;
+        touch();
+      },
+      onchange: event => {
+        const value = Number(event.target.value);
+        if (!Number.isSafeInteger(value) || Math.abs(value) > 1000000)
+          event.target.value = team.standingsPointsAdjustment ?? 0;
+      },
+    }), 'Added to the team’s total standings points. Use a negative number to deduct points.');
     const seasonToggle = h('div', { class: 'seg', role: 'group', 'aria-label': 'Team season' },
       [['season1', 'Season 1 Teams'], ['season2', 'Season 2 Teams']].map(([value, label]) =>
         h('button', { type: 'button', 'aria-pressed': String(teamSeason === value), onclick: () => {
@@ -1738,7 +1754,7 @@ const MHLA = (() => {
         } }, label)));
     if (teamSeason === 'season1') {
       const addSeason1Team = h('button', { class: 'btn sm', type: 'button', onclick: () => {
-        D.teams.push({ id: uid(), name: 'New team', short: '', color: '#c8102e', logo: '', photo: '', slug: '', captainSignupId: '' });
+        D.teams.push({ id: uid(), name: 'New team', short: '', color: '#c8102e', logo: '', photo: '', slug: '', captainSignupId: '', standingsPointsAdjustment: 0 });
         touch(); draw();
       } }, 'Add team');
       const cards = D.teams.length ? D.teams.map(team => h('div', { class: 'ed' },
@@ -1747,6 +1763,7 @@ const MHLA = (() => {
           field('Short code', text(team, 'short', { maxlength: 4, style: 'text-transform:uppercase' })),
           field('Colour', h('input', { type: 'color', value: team.color, oninput: e => { team.color = e.target.value; touch(); } })),
           field('Page address', text(team, 'slug', { maxlength: 40, placeholder: 'made from the name' }))),
+        standingsPointsAdjustment(team),
         h('div', { class: 'imgs' }, imgPicker(team, 'logo', 'Logo'), imgPicker(team, 'photo', 'Team photo (landscape)'),
           h('div', { class: 'acts', style: 'margin-left:auto' }, h('button', {
             class: 'btn del sm', type: 'button',
@@ -1785,7 +1802,7 @@ const MHLA = (() => {
       return !team || !team.captainSignupId;
     });
     const add = h('button', { class: 'btn sm', type: 'button', disabled: D.draft.active, onclick: () => {
-      const team = { id: uid(), name: 'New team', short: '', color: '#c8102e', logo: '', photo: '', slug: '', captainSignupId: '' };
+      const team = { id: uid(), name: 'New team', short: '', color: '#c8102e', logo: '', photo: '', slug: '', captainSignupId: '', standingsPointsAdjustment: 0 };
       D.season2Teams.push(team); D.draft.order.push(''); touch(); draw();
     } }, 'Add team');
     const toggleDraft = h('button', {
@@ -1862,12 +1879,18 @@ const MHLA = (() => {
     const teamCards = D.season2Teams.length ? D.season2Teams.map(t => {
       const teamPicks = D.draft.picks.filter(pick => pick.teamId === t.id);
       const assigned = D.signups.filter(signup => signup.team === t.id);
+      const pickedIds = new Set(teamPicks.map(pick => pick.signupId));
+      const assignedForBudget = assigned.filter(signup => !pickedIds.has(signup.id));
       const captainSignup = D.signups.find(signup => signup.id === t.captainSignupId);
-      const assignedForBudget = [...assigned];
-      if (captainSignup && !captainSignup.team && !assignedForBudget.some(signup => signup.id === captainSignup.id))
+      if (captainSignup && !captainSignup.team && !pickedIds.has(captainSignup.id))
         assignedForBudget.push(captainSignup);
-      const teamValue = assignedForBudget
+      const assignedSpend = assignedForBudget
         .reduce((sum, signup) => sum + draftPrice(signup), 0);
+      const pendingBuySpend = D.leagueTransferRequests
+        .filter(request => request.type === 'buy' && request.fromTeamId === t.id && request.status === 'pending_admin')
+        .reduce((sum, request) => sum + (Number(request.price) || 0), 0);
+      const spent = teamPicks.reduce((sum, pick) => sum + (Number(pick.price) || 0), 0)
+        + assignedSpend + pendingBuySpend;
       const captain = h('select', {
         'aria-label': `Season 2 captain for ${t.name}`,
         onchange: e => {
@@ -1900,7 +1923,8 @@ const MHLA = (() => {
           field('Page address', text(t, 'slug', { maxlength: 40, placeholder: 'made from the name' }))),
         h('div', { class: 'team-draft-settings' },
           field('Season 2 captain', captain),
-          h('div', { class: 'team-budget' }, 'Draft budget remaining', h('b', {}, formatEuro.format(Math.max(0, teamCap - teamValue))))),
+          standingsPointsAdjustment(t),
+          h('div', { class: 'team-budget' }, 'Draft budget remaining', h('b', {}, formatEuro.format(Math.max(0, teamCap - spent))))),
         h('div', { class: 'team-drafted-players' },
           h('h4', {}, 'Season 2 players'),
           assigned.length ? h('ul', {}, assigned.map(signup => {
@@ -1953,7 +1977,7 @@ const MHLA = (() => {
     const data = matchData();
     const round = data.rounds.find(item => item.id === m.round);
     const bestOf = MHL.bestOf(data, m);
-    const st = MHL.state(m, bestOf), pts = MHL.points(st), g = MHL.gamesOf(m, bestOf);
+    const st = MHL.state(m, bestOf), pts = MHL.pointsFor(m, st), g = MHL.gamesOf(m, bestOf);
     const A = teamName(m.a, matchSeason), B = teamName(m.b, matchSeason);
     const ties = g.filter(x => x && x.as != null && x.bs != null && x.as === x.bs).length;
     const extra = st.decidedAt >= 0 && g.slice(st.decidedAt + 1).some(game => game && (game.as != null || game.bs != null));
@@ -1986,12 +2010,35 @@ const MHLA = (() => {
       teamsForMatchSeason().map(t => h('option', { value: t.id, selected: t.id === m[key] }, t.name)));
   }
   function matchEd(m) {
-    const bestOf = MHL.bestOf(matchData(), m);
+    const data = matchData();
+    const bestOf = MHL.bestOf(data, m);
+    const round = data.rounds.find(item => item.id === m.round);
     while (m.games.length < bestOf) m.games.push({ as: null, bs: null });
     const pv = h('div', { class: 'preview' });
     const upd = () => { const p = preview(m); pv.className = 'preview ' + p.cls; pv.innerHTML = p.html; };
     const scoreIn = (g, k, label) => h('input', { type: 'number', min: 0, max: 99, inputmode: 'numeric', 'aria-label': label, value: g[k] ?? '',
       oninput: e => { const v = e.target.value; g[k] = v === '' ? null : Math.max(0, Math.min(99, Math.floor(Number(v)))); touch(); upd(); ed.querySelector('.goals').replaceWith(goalsEd(m)); } });
+    const pointsIn = (key, label) => field(label, h('input', {
+      type: 'number', min: 0, max: 1000, step: 1, inputmode: 'numeric',
+      'aria-label': label, value: m[key] ?? '',
+      oninput: event => {
+        const value = event.target.value;
+        if (value === '') delete m[key];
+        else {
+          const points = Number(value);
+          if (!Number.isSafeInteger(points) || points < 0 || points > 1000) return;
+          m[key] = points;
+        }
+        touch();
+        upd();
+      },
+      onchange: event => {
+        const points = Number(event.target.value);
+        if (event.target.value !== '' &&
+            (!Number.isSafeInteger(points) || points < 0 || points > 1000))
+          event.target.value = m[key] ?? '';
+      },
+    }));
     const roundSel = h('select', { onchange: e => { m.round = e.target.value; touch(); draw(); } },
       h('option', { value: '' }, 'No round'), matchRounds().map(r => h('option', { value: r.id, selected: r.id === m.round }, r.name)));
     const ed = h('div', { class: 'ed match' },
@@ -2000,6 +2047,10 @@ const MHLA = (() => {
         field('Round', roundSel)),
       h('div', { style: 'display:grid;gap:10px' },
         h('div', { class: 'teamsel' }, field('Team A', teamSelect(m, 'a')), h('span', { class: 'vs' }, 'vs'), field('Team B', teamSelect(m, 'b'))),
+        !round || !round.playoffStage ? h('div', { style: 'display:grid;gap:10px' },
+          pointsIn('pointsA', 'Standings points for Team A'),
+          pointsIn('pointsB', 'Standings points for Team B'),
+          h('p', { class: 'help', style: 'margin:0' }, 'Leave blank to use the normal series points. Overrides apply when the series is decided.')) : null,
         h('div', { class: 'games' }, m.games.slice(0, bestOf).map((g, i) => h('div', { class: 'game' }, `Game ${i + 1}  (A - B)`,
           h('div', {}, scoreIn(g, 'as', `Game ${i + 1} goals for team A`), '-', scoreIn(g, 'bs', `Game ${i + 1} goals for team B`)))))),
       h('div', { class: 'acts' }, h('button', { class: 'btn del sm', type: 'button', onclick: () => {
@@ -2446,9 +2497,9 @@ const MHLA = (() => {
           ]));
         const slotLabel = accepted
           ? record.scheduleMatchId
-            ? `Accepted · result added to scheduled match${Number.isInteger(record.scheduleGameIndex)
+            ? `Accepted · result added to matching fixture${Number.isInteger(record.scheduleGameIndex)
               ? `, game ${record.scheduleGameIndex + 1}` : ''}.`
-            : 'Accepted · no unique scheduled slot matched; stats are public but no fixture result was added.'
+            : 'Accepted · no unfinished matching fixture was available; stats are public but no fixture result was added.'
           : `${Number(record.blueScore) || 0} – ${Number(record.redScore) || 0} · Awaiting admin acceptance.`;
         return h('article', { class: 'ed tracked-match-review-row' },
           h('div', {},
@@ -2504,7 +2555,7 @@ const MHLA = (() => {
       matchSeasonToggle,
       trackedMatchError ? h('p', { class: 'err', role: 'alert' }, trackedMatchError) : null,
       trackedMatchSeason === 'season2'
-        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. Set teams for unassigned matches, then accept to publish player stats and fill a unique scheduled slot.')
+        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. Games with more than 6 players with linked Steam accounts are sent here automatically. Set teams for unassigned matches, then accept to publish player stats and fill a matching scheduled fixture. Delete removes a match from this admin list.')
         : h('p', { class: 'help' }, 'Pug history keeps the newest 20 games, plus any older games with unresolved reports. Delete hides a match here without changing its stats. Move to S2 copies its stats into Season 2 and publishes the selected teams’ score.'),
       trackedMatchSeason === 'season2'
         ? matchReviewRows.length

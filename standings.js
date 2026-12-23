@@ -61,6 +61,15 @@
   const points = st => !st.decided ? null
     : st.wa >= st.winsNeeded ? (st.wb === 0 ? [3, 0] : [2, 1])
     : (st.wa === 0 ? [0, 3] : [1, 2]);
+  const pointsFor = (match, st) => {
+    const automatic = points(st);
+    if (!automatic) return null;
+    const override = value => Number.isSafeInteger(value) && value >= 0 && value <= 1000;
+    return [
+      override(match && match.pointsA) ? match.pointsA : automatic[0],
+      override(match && match.pointsB) ? match.pointsB : automatic[1],
+    ];
+  };
 
   const playoffFinishOrder = {
     Champions: 0,
@@ -78,7 +87,13 @@
   };
 
   function compute(D) {
-    const S = Object.fromEntries(D.teams.map(t => [t.id, { t, sp: 0, sw: 0, sl: 0, mp: 0, mw: 0, ml: 0, gf: 0, ga: 0, pts: 0 }]));
+    const S = Object.fromEntries(D.teams.map(t => [t.id, {
+      t, sp: 0, sw: 0, sl: 0, mp: 0, mw: 0, ml: 0, gf: 0, ga: 0,
+      pts: Number.isSafeInteger(t.standingsPointsAdjustment) &&
+        Math.abs(t.standingsPointsAdjustment) <= 1000000
+        ? t.standingsPointsAdjustment
+        : 0,
+    }]));
     const h2h = {}; // h2h[x][y] = games x won vs y
     let gamesPlayed = 0, goals = 0, seriesPlayed = 0;
     D.matches.forEach(m => {
@@ -96,7 +111,7 @@
       if (st.decided) {
         seriesPlayed++;
         if (playoff) return;
-        const aWon = st.wa > st.wb, w = aWon ? A : B, l = aWon ? B : A, [pa, pb] = points(st);
+        const aWon = st.wa > st.wb, w = aWon ? A : B, l = aWon ? B : A, [pa, pb] = pointsFor(m, st);
         w.sw++; l.sl++; w.sp++; l.sp++;
         A.pts += pa; B.pts += pb;
       }
@@ -170,7 +185,7 @@
   }
 
   root.MHL = Object.assign(root.MHL || {}, {
-    gamesOf, valid, state, points, compute, goalsOf, playerTotals, seasonFor, podiumStatOptions,
+    gamesOf, valid, state, points, pointsFor, compute, goalsOf, playerTotals, seasonFor, podiumStatOptions,
     bestOf, isPlayoffMatch, playoffFinish, playoffStageName,
     played: (match, D) => state(match, bestOf(D, match)).decided,
   });
