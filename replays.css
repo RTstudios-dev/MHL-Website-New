@@ -1,0 +1,136 @@
+/* /replays: banner, buttons and card rows. The 3D viewer keeps the page layout of the rest of the site. */
+.main:has(>.rr:not([hidden])){max-width:none;padding:0 0 72px}
+.rr{--edge:clamp(16px,4vw,64px);--pop:14px;--shade-2:color-mix(in srgb,var(--ice) 25%,transparent);--shade-5:color-mix(in srgb,var(--ice) 50%,transparent);--shade-9:color-mix(in srgb,var(--ice) 88%,transparent);animation:none}
+.rr .btn:not(.line):not(.del){box-shadow:none}
+.rr-empty p{margin-top:14px}
+.main:has(>.rr:not([hidden]))~*,.rr~footer{padding-left:clamp(16px,4vw,64px);padding-right:clamp(16px,4vw,64px)}
+.rr[hidden]{display:none}
+.rr h2{margin:0 0 4px;padding:0 var(--edge);font-family:var(--disp);font-weight:800;font-size:clamp(19px,2vw,26px);line-height:1.2}
+.rr h2 small{margin-left:8px;color:var(--muted);font-size:13px;font-weight:500}
+.rr-section{margin-top:clamp(24px,3vw,40px)}
+.rr-section[hidden]{display:none}
+.rr-section>.sk,.rr-empty{margin:12px var(--edge) 0}
+
+.rr-banner{position:relative;z-index:3;display:flex;align-items:flex-end;justify-content:center;min-height:clamp(330px,42vw,560px);padding:48px var(--edge) clamp(28px,4vw,56px)}
+.rr-banner-text{width:100%;text-align:center}
+.rr-banner h1{font-family:var(--disp);font-weight:900;font-size:clamp(38px,12.4vw,124px);line-height:1;letter-spacing:-.03em}
+.rr-banner p{margin:14px 0 22px;font-size:clamp(15px,1.5vw,20px);line-height:1.5}
+.rr-banner .rr-delay{margin:10px 0 0;color:var(--muted);font-size:13px}
+
+.rr-live{position:relative;width:min(400px,100%);margin:0 auto}
+.rr-live-button{display:flex;width:100%;min-height:60px;align-items:center;gap:14px;padding:8px 20px;border:1px solid #57575a;border-radius:4px;background:#3a3a3d;color:#aaa;font-size:16px;font-weight:700;line-height:1.3;text-align:left}
+.rr-live-button[disabled]{cursor:not-allowed}
+.rr-live-button span{flex:1;min-width:0}
+.rr-live-button small,.rr-live-menu span,.rr-live-menu small{display:block;font-size:13px;font-weight:500}
+/* Live: the red button fades softly towards white and back, and its dot with it. --pulse keeps the rhythm when the button is redrawn. */
+.is-live .rr-live-button{position:relative;isolation:isolate;overflow:hidden;border-color:#c8454a;background:#8f1f25;color:#fff}
+.is-live .rr-live-button::before{content:"";position:absolute;z-index:-1;inset:0;background:#fff;opacity:0;pointer-events:none;animation:rr-flash 1.8s ease-in-out var(--pulse,0s) infinite}
+@keyframes rr-flash{50%{opacity:.25}}
+.is-live .rr-live-button:hover{background:#a3262d}
+.rr-live .rec-dot{background:#fff}
+.rec-dot{display:inline-block;width:10px;height:10px;flex:none;border-radius:50%}
+.is-live .rec-dot{opacity:.4;animation:rr-pulse 1.8s ease-in-out var(--pulse,0s) infinite}
+@keyframes rr-pulse{50%{opacity:1}}
+.rr-live-menu{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;max-height:min(420px,60vh);overflow:auto;border:1px solid var(--line);border-radius:4px;background:var(--paper);list-style:none}
+.rr-live-menu[hidden]{display:none}
+.rr-live-menu li{border-bottom:1px solid var(--line)}
+.rr-live-menu li:last-child{border:0}
+.rr-live-menu li>a{display:block;padding:12px 20px 6px}
+.rr-live-menu li>small{padding:4px 20px 10px}
+.rr-live-menu li>a:hover,.rr-live-menu li>a:focus-visible{background:var(--hover);outline-offset:-2px}
+.rr-live-menu small{overflow:hidden;color:var(--muted);text-overflow:ellipsis;white-space:nowrap}
+
+/* Season 2 is exactly twice as big as each of the others: it covers two of six columns. */
+.rr-picks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0 var(--edge);gap:12px}
+.rr-picks button{display:flex;min-height:clamp(140px,12vw,190px);flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:4px;background:var(--card);font-size:16px;font-weight:700;line-height:1.25;transition:border-color .2s,background .2s}
+.rr-picks svg{width:42px;height:42px;flex:none;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.rr-picks .rr-season2 svg{width:56px;height:56px;stroke:currentColor}
+.rr-picks small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.rr-picks button:hover{border-color:var(--muted)}
+.rr-picks button[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}
+.rr-picks .rr-season2{grid-column:span 2;border-color:var(--gold);background:var(--gold);color:var(--on-gold);font-size:clamp(18px,1.9vw,26px);font-weight:900}
+.rr-picks .rr-season2:hover{background:var(--gold-hi)}
+.rr-picks .rr-season2[aria-expanded=true]{border-color:var(--ink);background:var(--gold-hi);color:var(--on-gold)}
+
+.rr-row{position:relative}
+.rr-track,.rr-grid{list-style:none}
+.rr-track{display:flex;gap:14px;overflow-x:auto;padding:var(--pop) var(--edge);scroll-padding:0 var(--edge);scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
+.rr-track::-webkit-scrollbar{display:none}
+.rr-track li{display:flex;flex:none;scroll-snap-align:start}
+.rr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;padding:var(--pop) var(--edge)}
+.rr-card{position:relative;z-index:1;display:flex;flex-direction:column;text-align:center;width:clamp(300px,25vw,380px);overflow:hidden;border:1px solid var(--line);border-radius:4px;background:var(--paper);transition:transform .25s var(--ease),border-color .25s}
+.rr-grid .rr-card{width:100%}
+.rr-open{position:absolute;inset:0}
+.rr-open~*{pointer-events:none}
+.rr-card .plink,.rr-card .rr-badges{pointer-events:auto}
+.rr-card .rr-badges{cursor:pointer}
+.rr-card:has(.rr-open:focus-visible){outline:2px solid var(--gold);outline-offset:3px}
+.rr-card:hover,.rr-card:has(.rr-open:focus-visible){z-index:2;border-color:var(--muted);transform:scale(1.05)}
+/* Both sides with their top scorer. The winner: outline in their colour, the other side fades a little. */
+.rr-card.win-blue{--win:var(--blue)}
+.rr-card.win-red{--win:var(--red)}
+.rr-card[class*=win-]{border:3px solid color-mix(in srgb,var(--win) 82%,#fff)}
+.rr-title{padding:12px 12px 10px;font-family:var(--disp);font-size:22px;font-weight:800;line-height:1.2}
+.rr-duel{position:relative;display:grid;flex:1;grid-template-columns:1fr 1fr}
+.rr-half{position:relative;isolation:isolate;display:flex;min-width:0;flex-direction:column;align-items:center;padding:10px 8px 14px;background:linear-gradient(0deg,rgba(0,0,0,.72),rgba(0,0,0,.2) 55%,rgba(0,0,0,.4)),var(--team);color:#fff}
+.rr-half.blue{--team:var(--blue)}
+.rr-half.red{--team:var(--red)}
+.rr-half.lost{filter:saturate(.5) brightness(.7)}
+/* The team's colour over the pose; the background has it already. */
+.rr-half::after{content:"";position:absolute;z-index:1;inset:0;background:var(--team);mix-blend-mode:color;opacity:.92;pointer-events:none}
+.rr-team,.rr-who{position:relative;z-index:2;display:flex;width:100%;flex-direction:column;align-items:center}
+.rr-team{min-height:52px;font-size:18px;line-height:1.2}
+.rr-half.blue .rr-team{padding-right:44px}
+.rr-half.red .rr-team{padding-left:44px}
+.rr-team b{overflow-wrap:anywhere}
+.league .rr-half .rr-team{padding:0}
+.league .blue .rr-team>:first-child{margin-right:44px}
+.league .red .rr-team>:first-child{margin-left:44px}
+.league .rr-team{min-height:104px;gap:6px;font-size:15px}
+.league .rr-team>b:last-child{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.rr-team img{width:48px;height:48px;object-fit:contain}
+.rr-code{font-size:26px;font-weight:900;line-height:48px}
+.rr-score{position:absolute;z-index:3;top:6px;left:50%;padding:2px 12px 4px;border-radius:4px;background:rgba(0,0,0,.62);color:#fff;font-size:40px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;transform:translateX(-50%)}
+.rr-score i{padding:0 5px;font-style:normal;opacity:.7}
+/* The part of the banner's canvas where the players stand: 230 to 880 across, 0 to 1040 down. */
+.rr-pose{position:relative;display:block;width:min(100%,180px);aspect-ratio:650/1040;overflow:hidden}
+.rr-pose>span{position:absolute;top:0;left:-35.4%;width:130.6%;height:115.4%}
+.rr-pose img{position:absolute;max-width:none}
+.rr-who{min-height:92px;margin-top:8px}
+.rr-who b,.rr-who small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-who b{font-size:17px;line-height:1.3}
+.rr-who b:has(.plink){overflow:visible}
+.rr-who .plink{display:block;overflow:hidden;margin:-7px 0;padding:7px 6px;text-overflow:ellipsis}
+.rr-who .plink:focus-visible{outline-offset:-5px}
+.rr-who small{font-size:14px;font-weight:600;line-height:1.4}
+.rr-badges{display:flex;margin-top:8px;gap:5px}
+.rr-badges>*{position:relative;width:36px;height:36px;flex:none;object-fit:contain}
+.rr-badges .player-banner-level-badge{border-width:2px}
+.rr-badges .player-banner-level-badge.has-art{border:0}
+.rr-when{padding:10px 12px 12px;color:var(--text,var(--ink));font-size:15px;font-weight:600}
+.ranked .rr-card,.rr-grid .rr-card{align-self:stretch}
+.rr-grid li{display:flex}
+
+/* Rank numbers stand behind the left edge of their card. */
+.ranked .rr-track{gap:4px}
+.ranked .rr-track li{align-items:flex-end}
+.rr-rank{flex:none;margin-right:-.13em;color:var(--ice);font-family:var(--disp);font-weight:900;font-size:clamp(150px,15vw,230px);line-height:.74;letter-spacing:-.09em;-webkit-text-stroke:6px var(--rule);paint-order:stroke fill;user-select:none}
+.ranked li:nth-child(n+10) .rr-rank{letter-spacing:-.13em}
+
+.rr-arrow{position:absolute;z-index:3;top:var(--pop);bottom:var(--pop);left:0;width:clamp(34px,3.6vw,56px);border:0;background:color-mix(in srgb,var(--ice) 78%,transparent);color:var(--ink);font-size:44px;line-height:1}
+.rr-arrow.next{right:0;left:auto}
+.rr-arrow:hover{background:var(--ice);color:var(--gold)}
+.rr-arrow:focus-visible{outline-offset:-3px}
+.rr-arrow[hidden]{display:none}
+@media(hover:none){.rr-arrow{display:none}}
+@media(max-width:700px){
+  .rr h2 small{display:block;margin:2px 0 0}
+  .rr-banner{min-height:400px}
+  .rr-picks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .rr-picks button{min-height:128px;gap:10px;padding:10px}
+  .rr-picks .rr-season2{font-size:22px}
+  .rr-card{width:min(82vw,330px)}
+  .rr-rank{font-size:150px}
+  .rr-arrow{display:none}
+}
+@media(prefers-reduced-motion:reduce){.is-live .rr-live-button::before{animation:none}.is-live .rec-dot{opacity:1;animation:none}.rr-card:hover,.rr-card:has(.rr-open:focus-visible){transform:none}}

@@ -186,6 +186,7 @@
       donations: count('donations'),
     };
   };
+  const nameLink = player => MHL.playerLink(player.name, D.profiles.has(player.id) && player.id);
   const P = (D.signups || []).map(player => {
     const stats = player.trackedStats || {};
     const metrics = trackedMetrics(stats);
@@ -375,8 +376,8 @@
     }
     const [one, ...rest] = list;
     $('leaders').innerHTML = `<div class="leaders">
-    <div class="top1" data-player-id="${esc(one.id)}"><div class="top1-person">${playerAvatar(one, 'leader-photo featured-photo')}<div><span class="k">${leaderLabel()}</span><h2>${esc(one.name)}</h2></div></div><span class="big num">${key === 'value' ? formatValue(valueForCurrentFilter(one)) : formattedMetricValue(one)}</span></div>
-    <div class="rest">${rest.slice(0, 4).map((p, i) => `<div class="lm" data-player-id="${esc(p.id)}"><span class="r">${i + 2}</span>${playerAvatar(p, 'leader-photo')}<span class="nm">${esc(p.name)}</span><span class="v">${key === 'value' ? formatValue(valueForCurrentFilter(p)) : formattedMetricValue(p)}</span></div>`).join('')
+    <div class="top1" data-player-id="${esc(one.id)}"><div class="top1-person">${playerAvatar(one, 'leader-photo featured-photo')}<div><span class="k">${leaderLabel()}</span><h2>${nameLink(one)}</h2></div></div><span class="big num">${key === 'value' ? formatValue(valueForCurrentFilter(one)) : formattedMetricValue(one)}</span></div>
+    <div class="rest">${rest.slice(0, 4).map((p, i) => `<div class="lm" data-player-id="${esc(p.id)}"><span class="r">${i + 2}</span>${playerAvatar(p, 'leader-photo')}<span class="nm">${nameLink(p)}</span><span class="v">${key === 'value' ? formatValue(valueForCurrentFilter(p)) : formattedMetricValue(p)}</span></div>`).join('')
         || '<div class="lm"><span></span><span></span><span class="nm">No one else has any yet.</span><span></span></div>'}</div>
     </div>`;
   }
@@ -400,7 +401,7 @@
       <tbody>${rows.map((player, index) => `<tr data-player-id="${esc(player.id)}"><td class="player-standing-cell" data-label="Standing">${index + 1}.</td><td class="l player-name-cell" data-label="Player"><span class="signup-person">${player.photo
         ? `<img src="${esc(player.photo)}" alt="" loading="lazy" decoding="async">`
         : `<span class="avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
-        <b>${esc(player.name)}</b></span></td>
+        <b>${nameLink(player)}</b></span></td>
         <td class="l" data-label="Discord username">${esc(player.discord || '—')}</td>
         <td data-label="Position">${esc(player.position || 'Unassigned')}</td>
         <td class="l" data-label="Team"><span class="team">${player.t ? `${MHL.badge(player.t)}${MHL.teamLink(player.t)}` : '—'}</span></td>

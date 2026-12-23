@@ -274,6 +274,8 @@
   const showBuyControls = () => draftState.enableBuying && !!draftState.captainTeamId;
   const shortPlayerName = name => String(name || 'Unnamed player').length > 16
     ? `${String(name).slice(0, 16)}…` : String(name || 'Unnamed player');
+  let profiles = new Set();
+  const nameLink = (player, name = player.name) => MHL.playerLink(name, profiles.has(player.id) && player.id);
   const teamPlayerRow = (player, number, showStats = false, isCaptain = false) => {
     const name = player.name || 'Unnamed player';
     const playerValue = `<small class="season2-team-player-value"><span>S/${formatValue(player.skaterValue ?? player.value)}</span>
@@ -285,7 +287,7 @@
       <span class="season2-team-avatar">${player.photo
         ? `<img src="${MHL.esc(player.photo)}" alt="" loading="lazy"><span hidden>${MHL.esc(name.slice(0, 1).toUpperCase())}</span>`
         : MHL.esc(name.slice(0, 1).toUpperCase())}</span>
-      <span class="season2-team-player-info"><strong class="season2-team-player-name" title="${MHL.esc(name)}">${MHL.esc(shortPlayerName(name))}</strong>
+      <span class="season2-team-player-info"><strong class="season2-team-player-name" title="${MHL.esc(name)}">${nameLink(player, shortPlayerName(name))}</strong>
         ${playerValue}</span></li>`;
   };
   const teamLogoMarkup = team => team.logo
@@ -356,7 +358,7 @@
   const playerCells = player => `<td class="l name-cell" data-label="Player"><span class="signup-person">${player.photo
     ? `<img src="${MHL.esc(player.photo)}" alt="">`
     : `<span class="avatar" aria-hidden="true">${MHL.esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
-    <b>${MHL.esc(player.name)}</b></span></td>
+    <b>${nameLink(player)}</b></span></td>
     <td class="l" data-label="Discord Username">${MHL.esc(player.discord)}</td><td data-label="Hours on Puck">${Number(player.hours) || 0}</td>
     <td data-label="Position">${MHL.esc(player.position || '—')}</td>
     <td class="value-cell" data-label="Skater Value">${formatValue(player.skaterValue ?? player.value)}</td>
@@ -456,6 +458,7 @@
     const data = await response.json();
     window.seasonSignups = Array.isArray(data.signups) ? data.signups : [];
     teams = Array.isArray(data.season2Teams) ? data.season2Teams : [];
+    profiles = MHL.profiles(data);
     return data;
   }
   async function refreshDraftState() {

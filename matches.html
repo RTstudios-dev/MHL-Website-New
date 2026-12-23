@@ -13,6 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/live.css">
+<link rel="stylesheet" href="/replay-viewer.css">
 </head>
 <body>
 <div class="app">
@@ -24,6 +26,7 @@
   <h1>Matches</h1>
   <p>Regular-season and Quarter Finals are best-of-3, Semi Finals are best-of-5, and Finals are best-of-7. Regular-season points are 3 for a 2-0 win and 2-1 for a 2-1 win. Playoff results show who advances or wins the championship and are excluded from regular-season statistics.</p>
 </div>
+<section class="block" id="liveGames" aria-label="Live PUGs"><div class="sk"></div></section>
 <div class="matches-controls">
   <div class="stats-source-switch" id="seasons" role="group" aria-label="Match season"></div>
   <div class="seg matches-rounds" id="rounds" role="group" aria-label="Round" hidden></div>
@@ -37,6 +40,8 @@
 <div class="more" id="more" hidden></div>
 <script src="/standings.js"></script>
 <script src="/site.js"></script>
+<script src="/viewer-open.js"></script>
+<script src="/live-section.js"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
@@ -121,7 +126,7 @@
       const score = n => n >= 0 ? n : '-';
       const row = (team, n, other) => `<div class="sb-row${game.completed && n !== other ? (n > other ? ' win' : ' lose') : ''}"><span></span><span class="sb-name">${team}</span><span></span><span class="sb-s">${score(n)}</span></div>`;
       const line = (label, team) => {
-        const names = game.players.filter(player => player.team === team).map(player => esc(player.name));
+        const names = game.players.filter(player => player.team === team).map(player => MHL.playerLink(player.name, player.profile));
         return names.length ? `<p><b>${label}</b> ${names.join(', ')}</p>` : '';
       };
       const date = new Date(game.playedAt);

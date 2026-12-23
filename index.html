@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/live.css">
 </head>
 <body>
 <div class="app">
@@ -82,7 +83,7 @@
         <span>View Profile</span>
       </a>
     </div>
-    <button class="btn home-watch-coming-soon" type="button" disabled>Watch pugs Live - Coming Soon</button>
+    <a class="btn home-watch" id="homeWatch" aria-disabled="true"><i class="rec-dot" aria-hidden="true"></i><span id="homeWatchText">Looking for live PUGs…</span></a>
   </div>
 </div>
 <section class="home-player-directory" aria-label="Player directory">
@@ -186,6 +187,7 @@
 <script src="/player-banner.js"></script>
 <script src="/standings.js"></script>
 <script src="/site.js"></script>
+<script src="/live-section.js"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
@@ -503,7 +505,7 @@
   </table></div>` : MHL.empty('No teams yet', 'The table fills in as teams are added.');
 
   const top = [...activePlayers].sort((x, y) => (y.g + y.a) - (x.g + x.a) || y.g - x.g || x.name.localeCompare(y.name)).filter(p => p.g + p.a > 0).slice(0, 5);
-  $('scorers').innerHTML = top.length ? `<div class="lead-mini">${top.map((p, i) => `<div class="lm"><span class="r">${i + 1}</span>${MHL.badge(D.T[p.team])}<span class="nm">${esc(p.name)}<small>${p.g} G, ${p.a} A</small></span><span class="v">${p.g + p.a}</span></div>`).join('')}</div>`
+  $('scorers').innerHTML = top.length ? `<div class="lead-mini">${top.map((p, i) => `<div class="lm"><span class="r">${i + 1}</span>${MHL.badge(D.T[p.team])}<span class="nm">${MHL.playerLink(p.name, p.id)}<small>${p.g} G, ${p.a} A</small></span><span class="v">${p.g + p.a}</span></div>`).join('')}</div>`
     : MHL.empty('No points yet', 'Goals and assists show here once they are entered.');
 
   const searchInput = $('homePlayerSearch');
@@ -698,9 +700,27 @@
     const button = event.target.closest('button[data-season]');
     if (button) selectStatsSeason(button.dataset.season);
   });
+  // /?player=<id>: where a player's name leads, from this page and from all others.
+  const showLinkedPlayer = () => {
+    const id = new URLSearchParams(location.search).get('player');
+    const player = id && directoryPlayers.find(item => item.id === id || item.signupId === id);
+    if (player) return showPlayerDetails(player);
+    playerProfile.hidden = true;
+    main.classList.remove('home-player-profile-open');
+  };
+  main.addEventListener('click', event => {
+    const link = event.target.closest('a.plink');
+    if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.pushState(null, '', link.href);
+    showLinkedPlayer();
+  });
+  window.addEventListener('popstate', showLinkedPlayer);
+  if (new URLSearchParams(location.search).has('player')) showLinkedPlayer();
   $('homePlayerProfileBack').addEventListener('click', () => {
     playerProfile.hidden = true;
     main.classList.remove('home-player-profile-open');
+    if (new URLSearchParams(location.search).has('player')) history.replaceState(null, '', '/');
     searchInput.focus();
   });
   window.addEventListener('resize', () => {

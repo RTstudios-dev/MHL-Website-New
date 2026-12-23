@@ -78,7 +78,7 @@ const trimTrackedStatGames = (games, pendingGameIds = new Set()) => {
 
 // Every game a server reports, one line per report. Append-only: nothing here is ever deleted.
 const GAME_LOG_FILE = path.join(DATA_DIR, 'games.jsonl');
-const logTrackedGame = payload => {
+const logTrackedGame = (payload, write = line => fs.appendFileSync(GAME_LOG_FILE, line)) => {
   const list = value => Array.isArray(value) ? value : [];
   const score = value => Number.isSafeInteger(value) && value >= 0 ? value : -1;
   const players = new Map();
@@ -94,7 +94,7 @@ const logTrackedGame = payload => {
   for (const entry of list(payload.names)) if (entry) add(entry.steamId, entry.name);
   for (const event of list(payload.events)) if (event)
     for (const key of ['steamId', 'scorerSteamId', 'assist1SteamId', 'assist2SteamId']) add(event[key]);
-  fs.appendFileSync(GAME_LOG_FILE, JSON.stringify({
+  write(JSON.stringify({
     gameId: String(payload.gameId || 'unknown-' + crypto.randomUUID()).slice(0, 120),
     playedAt: String(payload.playedAt || '').slice(0, 40),
     receivedAt: new Date().toISOString(),
@@ -106,8 +106,11 @@ const logTrackedGame = payload => {
 };
 const linkedSteamIds = data => {
   // A real signup, or someone who has signed in with Steam. Profiles the tracker creates itself don't count.
-  const ids = new Set((data.signups || [])
-    .filter(signup => !signup.pugOnly || signup.discord).map(signupSteamId).filter(Boolean));
+  return new Set([...(data.signups || [])
+    .filter(signup => !signup.pugOnly || signup.discord).map(signupSteamId).filter(Boolean), ...signedInSteamIds()]);
+};
+const signedInSteamIds = () => {
+  const ids = new Set();
   try {
     for (const file of fs.readdirSync(PLAYER_SESSION_DIR)) {
       try {
@@ -118,6 +121,7 @@ const linkedSteamIds = data => {
   } catch {}
   return ids;
 };
+const playerProfiles = require('./player-profiles');
 const trackedGamesList = data => {
   let text = '';
   try { text = fs.readFileSync(GAME_LOG_FILE, 'utf8'); } catch {}
@@ -139,15 +143,15 @@ const trackedGamesList = data => {
       game.players.set(player.steamId, { name: player.name || old.name || '', team: player.team || old.team || '' });
     }
   }
-  const linked = linkedSteamIds(data);
+  const linked = linkedSteamIds(data), profiles = playerProfiles(data, signupSteamId);
   return [...games.values()].map(({ players, ...game }) => {
     const ids = [...players.keys()];
     return {
       ...game,
-      players: [...players.values()].map(player => ({ name: player.name || 'Unknown player', team: player.team })),
+      players: [...players].map(([id, player]) => ({ name: player.name || 'Unknown player', team: player.team, ...(profiles.has(id) ? { profile: profiles.get(id) } : {}) })),
       possibleLeague: ids.length > 0 && ids.filter(id => !linked.has(id)).length <= 2,
     };
-  }).reverse();
+  }).reverse().sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt)));
 };
 
 // first run: copy the bundled data.json + uploads into DATA_DIR
@@ -332,6 +336,26 @@ const STATIC = {
   '/': ['index.html', HTML],
   '/league': ['league.html', HTML],
   '/matches': ['matches.html', HTML],
+  '/replays': ['replays.html', HTML],
+  '/replay-format.js': ['replay-format.js', JS],
+  '/replay-viewer.js': ['replay-viewer.js', JS],
+  '/replay-viewer.css': ['replay-viewer.css', 'text/css; charset=utf-8'],
+  '/replay-analysis.js': ['replay-analysis.js', JS],
+  '/viewer-open.js': ['viewer-open.js', JS],
+  '/live-section.js': ['live-section.js', JS],
+  '/three.module.min.js': ['three.module.min.js', JS],
+  '/live.css': ['live.css', 'text/css; charset=utf-8'],
+  '/replays.css': ['replays.css', 'text/css; charset=utf-8'],
+  '/replays-page.js': ['replays-page.js', JS],
+  '/match': ['match.html', HTML],
+  '/match-page.js': ['match-page.js', JS],
+  '/match-maps.js': ['match-maps.js', JS],
+  '/match-maps.css': ['match-maps.css', 'text/css; charset=utf-8'],
+  '/match-list.js': ['match-list.js', JS],
+  '/match.css': ['match.css', 'text/css; charset=utf-8'],
+  '/clips.css': ['clips.css', 'text/css; charset=utf-8'],
+  '/clips-page.js': ['clips-page.js', JS],
+  '/discord-link.js': ['discord-link.js', JS],
   '/schedule': ['schedule.html', HTML],
   '/transfers': ['transfers.html', HTML],
   '/standings': ['standings.html', HTML],
@@ -1821,6 +1845,7 @@ const publicAchievementsPayloadFor = (data, signup) => {
   return payload;
 };
 const modRosterSnapshot = data => {
+  const pugMmr = botApi.mmrBySteamId();
   const seenSteamIds = new Set();
   const players = [];
   const spriteCollections = {
@@ -1894,6 +1919,7 @@ const modRosterSnapshot = data => {
       unreadBannerNotificationCounts,
       position: signup.position,
       teamName: team ? team.name : '',
+      ...(pugMmr.has(steamId) ? { pugMmr: Math.round(pugMmr.get(steamId)) } : {}),
       photo: okImage(signup.photo) ? signup.photo : '',
       cardArtwork: okImage(signup.cardArtwork) ? signup.cardArtwork : '',
       bannerConfig: {
@@ -2282,7 +2308,7 @@ const playerBannerSignupPayload = (data, signup) => {
     teamName: team ? team.name : '', teamLogo: team ? team.logo || '' : '',
     value: signup.position === 'Goalie' ? values.goalieValue : values.skaterValue,
     points: configuredPointsFor(data, signup, stats),
-    trackedStats: publicTrackedStats(stats),
+    trackedStats: withPugMmr(publicTrackedStats(stats), botApi.mmrBySteamId().get(signupSteamId(signup))),
     season2Points: configuredPointsFor(data, signup, season2Stats),
     season2TrackedStats: publicTrackedStats(season2Stats),
     ...levelBadgeFor(data, signup),
@@ -2679,7 +2705,19 @@ const migrateTrackedStats = data => {
   data.trackedStatsMigrationVersion = 1;
   return true;
 };
+// PUG MMR belongs to the PUG stats only, and only for players who have it.
+const withPugMmr = (stats, mmr) => mmr === undefined ? stats : { ...stats, pugMmr: mmr };
+// What the bot may know about a player, by Steam ID.
+const botDirectory = data => ({
+  teams: (data.season2Teams || []).map(team => ({ id: team.id, name: team.name })),
+  lookup: ((bySteamId, teamId) => steamId => {
+    const signup = bySteamId.get(steamId);
+    return signup ? { name: signup.name, teamId: teamId(signup), ...signupValues(signup) }
+      : { name: '', teamId: '', skaterValue: 0, goalieValue: 0 };
+  })(new Map((data.signups || []).map(signup => [signupSteamId(signup), signup])), require('./league-feed').teamOf(data)),
+});
 const attachTrackedStats = data => {
+  const pugMmr = botApi.mmrBySteamId();
   const levelsBySignupId = new Map(data.signups.map(signup => [
     signup.id,
     playerLevelFor(data, signup),
@@ -2687,7 +2725,7 @@ const attachTrackedStats = data => {
   data.signups = data.signups.map(signup => ({
     ...signup,
     level: levelsBySignupId.get(signup.id) || 1,
-    trackedStats: publicTrackedStats(trackedStatsFor(data, signup.id)),
+    trackedStats: withPugMmr(publicTrackedStats(trackedStatsFor(data, signup.id)), pugMmr.get(signupSteamId(signup))),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, signup.id, true)),
   }));
   data.signups.forEach(signup => {
@@ -5066,8 +5104,14 @@ const autoClassifyTrackedStatGames = data => {
   return changed;
 };
 
+const prepareStatsImport = require('./stats-import-reports')({
+  normalize: normalizeStatsReports, logGame: logTrackedGame,
+  readGameLog: () => fs.existsSync(GAME_LOG_FILE) ? fs.readFileSync(GAME_LOG_FILE, 'utf8') : '',
+  appendGameLog: text => fs.appendFileSync(GAME_LOG_FILE, text),
+  gamesFinished: games => { botApi.recordGames(games); matchHistory.record(games); },
+});
 const importStatsReports = (rawReports, logContext = null) => {
-  const normalized = normalizeStatsReports(rawReports);
+  const normalized = prepareStatsImport(rawReports);
   if (normalized.error) {
     if (logContext) writeStatsImportLog({ ...logContext, status: 'failed', error: normalized.error });
     return { error: normalized.error };
@@ -5093,6 +5137,7 @@ const importStatsReports = (rawReports, logContext = null) => {
       credited: result.credited,
       unmatched: result.unmatched,
       duplicates: result.ignored,
+      error: normalized.note,
     });
     writeData(data);
   } else if (result.accepted > 0 || result.achievementProgressChanged || result.profilesChanged) {
@@ -5391,6 +5436,54 @@ const handleStatsPush = async (req, res) => {
   }
 };
 
+const botApi = require('./bot-api')({
+  folder: path.join(DATA_DIR, 'bot'), apiKey: String(process.env.MHL_BOT_API_KEY || '').trim(), loginReady: () => discordLogin.ready(), signedIn: () => signedInSteamIds(),
+});
+const discordLogin = require('./discord-login')({
+  settingsFile: process.env.MHL_DISCORD_LOGIN_FILE || '', link: (steamId, discordId) => botApi.link(steamId, discordId),
+  nameOf: steamId => (readData().signups.find(item => signupSteamId(item) === steamId) || {}).name || '',
+  send: (...args) => send(...args), readBody: (...args) => readBody(...args), requestOrigin: req => requestOrigin(req), getCookie, playerSession: req => playerSession(req),
+  currentSandbox, allow: req => allowPublic(publicLimitKey('discord-login', req), 30, 10 * 60 * 1000),
+});
+const replayRoutes = require('./replay-routes')({
+  dataDir: DATA_DIR, env: process.env, readData: () => readData(), send: (...args) => send(...args),
+  readBody: (...args) => readBody(...args), allowPublic, limitKey: publicLimitKey, safeEq,
+  countEgress: (...args) => { if (typeof countEgress === 'function') countEgress(...args); }, steamIdOf: signup => signupSteamId(signup), playerSession: req => playerSession(req),
+  scorersOf: (data, id) => topScorersOf(data, id), sandboxed: () => !!currentSandbox(), isAdmin: req => isAdmin(req),
+});
+const clips = require('./clips')({
+  dataDir: DATA_DIR, env: process.env, send: (...args) => send(...args), readBody: (...args) => readBody(...args), playerSession: req => playerSession(req), isAdmin: req => isAdmin(req),
+  requestOrigin: req => requestOrigin(req), allowPublic, limitKey: publicLimitKey, countEgress: (...args) => { if (typeof countEgress === 'function') countEgress(...args); }, sandboxed: () => !!currentSandbox(),
+  nameOf: steamId => (readData().signups.find(item => signupSteamId(item) === steamId) || {}).name || '',
+  gameOf: id => {
+    const entry = replayRoutes.store.list().find(item => item.id === id);
+    if (!entry) return null;
+    const teams = require('./replay-lists').sureTeams(readData())(entry), side = (team, name) => team ? team.name : name;
+    return { title: teams ? `${side(teams.blue, 'Blue')} vs ${side(teams.red, 'Red')}` : entry.pugNumber ? `PUG #${entry.pugNumber}` : 'Blue vs Red' };
+  },
+});
+const matchHistory = require('./match-history')({
+  dataDir: DATA_DIR, gameLog: GAME_LOG_FILE, readData: () => readData(), steamIdOf: signup => signupSteamId(signup),
+  replays: () => replayRoutes.store.list(), send: (...args) => send(...args), allowPublic, limitKey: publicLimitKey,
+  sandboxed: () => !!currentSandbox(),
+});
+const scorerCard = require('./scorer-card')({ configOf: playerBannerConfigFor, badgesOf: badgeCollectionFor, slotsOf: equippedBadgeSlotsFor, unlocked: badgeIsUnlocked });
+const cardsMade = new WeakMap(); // per copy of the data: a player is often the best of several games
+const topScorersOf = (data, id) => {
+  if (!cardsMade.has(data)) cardsMade.set(data, new Map());
+  const profile = player => playerProfiles(data, signupSteamId).get(player.steamId);
+  const made = cardsMade.get(data), best = matchHistory.topScorers(id);
+  const shown = player => {
+    if (!player) return null;
+    if (!made.has(player.steamId)) {
+      const signup = data.signups.find(item => signupSteamId(item) === player.steamId);
+      made.set(player.steamId, signup ? { name: signup.name, ...(profile(player) ? { profile: profile(player) } : {}), ...scorerCard(data, signup) } : {});
+    }
+    const card = made.get(player.steamId), known = Object.entries({ goals: player.goals, assists: player.assists, saves: player.saves }).filter(([, value]) => value > 0);
+    return { ...card, name: card.name || player.name || 'Unknown player', ...Object.fromEntries(known) };
+  };
+  return { blue: shown(best.blue), red: shown(best.red) };
+};
 const handleRequest = async (req, res) => {
   const url = new URL(req.url, 'http://x');
   let p = url.pathname;
@@ -5398,6 +5491,14 @@ const handleRequest = async (req, res) => {
   if (req.headers['x-forwarded-proto'] === 'https') res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   try {
     if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
+    if (require('./viewer-files')(req, res, url.pathname)) return;
+    if (await replayRoutes.handle(req, res, p, url)) return;
+    if (await clips.handle(req, res, p, url)) return;
+    if (matchHistory.handle(req, res, p, url)) return;
+    if (await botApi.handleBot({ req, res, pathname: p, url, send, readBody, directory: () => botDirectory(readData()), readData, steamIdOf: signupSteamId })) return;
+    if (await botApi.handlePlayer({ req, res, pathname: p, send, readBody, playerSession, currentSandbox, requestOrigin,
+      allow: () => allowPublic(publicLimitKey('discord-link', req), 20, 10 * 60 * 1000) })) return;
+    if (await discordLogin.handle({ req, res, pathname: p, url })) return;
     if (p === '/api/admin/website-testing/session' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 401, { error: 'Admin sign-in required.' });
       let body = {};
@@ -5607,7 +5708,7 @@ const handleRequest = async (req, res) => {
         if (!isAdmin(req) || !proof || proof.adminToken !== adminToken || proof.expires <= Date.now())
           return send(res, 401, 'Re-enter the admin password before Steam sign-in.', 'text/plain; charset=utf-8');
       }
-      const returnPath = ['/sign-up', '/mhl-pro', '/mhl-pro-panel', '/mhl-pro-admin'].includes(requestedReturnPath)
+      const returnPath = ['/sign-up', '/replays', '/mhl-pro', '/mhl-pro-panel', '/mhl-pro-admin', '/link-discord'].includes(requestedReturnPath)
         ? requestedReturnPath : '/player-login';
       steamStates.set(state, { returnTo, realm, returnPath, expires: Date.now() + STEAM_STATE_MS });
       const login = new URL(STEAM_OPENID);
@@ -5722,7 +5823,7 @@ const handleRequest = async (req, res) => {
       }
       const secure = origin.startsWith('https://') ? '; Secure' : '';
       return send(res, 303, 'Signed in with Steam', 'text/plain; charset=utf-8', {
-        Location: `${pending.returnPath}?steam=connected`,
+        Location: pending.returnPath === '/link-discord' ? discordLogin.steamDone(req, steamId) : `${pending.returnPath}?steam=connected`,
         'Set-Cookie': [
           playerSessionCookie(token, secure),
           `mhl_steam_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`,
@@ -6520,6 +6621,7 @@ const handleRequest = async (req, res) => {
         return send(res, 400, { error: 'Choose a quarter-hour time within this round’s scheduling window.' });
       match.date = date;
       writeData(data);
+      if (!currentSandbox()) botApi.captainSetDate(match.id, date);
       return send(res, 200, { ok: true, date });
     }
     if (p === '/api/captain/assistant' && req.method === 'PUT') {
@@ -7298,6 +7400,7 @@ const handleRequest = async (req, res) => {
       const payload = JSON.parse(await readBody(req, 500_000) || '{}');
       if (!payload || typeof payload !== 'object' || Array.isArray(payload))
         return send(res, 400, { error: 'The stats payload is invalid.' });
+      botApi.recordGames([payload]);
       try { logTrackedGame(payload); } catch (error) {
         console.error('[games] Could not store a game report:', error);
         return send(res, 500, { error: 'The game report could not be stored.' });

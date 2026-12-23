@@ -1,0 +1,12 @@
+.cl{padding:clamp(16px,3vw,36px) var(--edge)}
+.cl h1{font-family:var(--disp);font-size:clamp(24px,3.6vw,40px);font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.cl-by{margin:6px 0 18px;color:var(--muted)}
+.cl video{display:block;width:100%;max-width:1280px;height:auto;aspect-ratio:16/9;border-radius:4px;background:#000}
+.cl-do{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px}
+.cl .btn{min-height:44px}
+.cl-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:18px;list-style:none}
+.cl-list li{display:grid;gap:8px;align-content:start;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.cl-list img{display:block;width:100%;height:auto;border-radius:4px}
+.cl-list b{display:block;margin-top:8px}
+.cl-list span{color:var(--muted);font-size:13px}
+.cl-list .btn{justify-self:start}

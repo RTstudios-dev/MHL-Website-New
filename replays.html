@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MHL Replays</title>
+<meta name="description" content="Watch live PUGs, league games and the best games again in 3D.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/replays.css">
+<link rel="stylesheet" href="/match.css">
+<link rel="stylesheet" href="/replay-viewer.css">
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main" id="main">
+<div class="rr" id="browse">
+  <header class="rr-banner">
+    <div class="rr-banner-text">
+      <h1>MHL Replays</h1>
+      <p>Watch live PUGs, league games and the best games again in 3D.</p>
+      <div class="rr-live" id="live"><button class="rr-live-button" type="button" disabled>Looking for live PUGs…</button></div>
+      <p class="rr-delay" id="delay"></p>
+    </div>
+  </header>
+  <!-- Icons: Lucide (lucide.dev), ISC License, see LUCIDE-LICENSE.txt -->
+  <nav class="rr-picks" id="picks" aria-label="Replay lists">
+    <button type="button" data-list="last" aria-expanded="false" aria-controls="picked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Last 10</span></button>
+    <button type="button" data-list="mine" aria-expanded="false" aria-controls="picked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Your Last 10</span></button>
+    <button type="button" data-list="top30" aria-expanded="false" aria-controls="picked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span>Top 10 <small>(Last 30 Days)</small></span></button>
+    <button type="button" data-list="history" aria-expanded="false" aria-controls="picked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></svg><span>Match History</span></button>
+    <button type="button" data-list="season2" aria-expanded="false" aria-controls="picked" class="rr-season2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2"/><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2"/><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3"/><path d="M4 22h16"/><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z"/><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3"/></svg><span>Season 2 League Games</span></button>
+  </nav>
+  <section class="rr-section" id="picked" aria-live="polite" hidden></section>
+  <section class="rr-section" id="top" aria-label="TOP 10 - Most action packed games"><h2>TOP 10 - Most action packed games</h2><div class="sk"></div></section>
+</div>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/viewer-open.js"></script>
+<script src="/match-list.js"></script>
+<script src="/replays-page.js"></script>
+</body>
+</html>

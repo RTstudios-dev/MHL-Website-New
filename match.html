@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Match | MHL</title>
+<meta name="description" content="Final score, line-ups and stats of one MHL game.">
+<meta name="theme-color" content="#111013">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/match.css">
+<link rel="stylesheet" href="/match-maps.css">
+<link rel="stylesheet" href="/replay-viewer.css">
+</head>
+<body>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div>
+<header class="mtop" id="mtop"></header>
+<main class="main mp" id="main">
+<p class="mp-back"><a class="btn line" href="/replays?list=history">← Match History</a></p>
+<div id="match"><div class="sk"></div><div class="sk"></div></div>
+<!-- Goals, shot map, player and goalie views: filled by match-maps.js, built from mhl-match/ -->
+<section class="mp-block" id="shotMap" hidden></section>
+</main>
+</div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+<div class="more" id="more" hidden></div>
+<script src="/standings.js"></script>
+<script src="/site.js"></script>
+<script src="/replay-format.js"></script>
+<script src="/viewer-open.js"></script>
+<script src="/match-page.js"></script>
+</body>
+</html>

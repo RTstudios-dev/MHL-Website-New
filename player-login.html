@@ -95,6 +95,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
   .profile-signup-fields{grid-template-columns:minmax(0,1fr)}
 }
 </style>
+<style>.steam-link{margin:0 0 12px}.discord-link{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 24px}.discord-link [hidden]{display:none}#discordStep.open~#steamStatus,#discordStep.open~#loginPanel{display:none}.discord-code{margin:0 0 24px}.discord-code summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--muted)}.discord-link input{min-height:44px;padding:0 12px;background:var(--paper);color:var(--ink);border:1px solid var(--line);text-transform:uppercase}</style>
 </head>
 <body>
 <div class="app">
@@ -104,6 +105,24 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 <main class="main player-profile-main" id="main">
 <div class="ph">
   <h1>Player Profile</h1>
+</div>
+<section id="discordStep" aria-label="Link Discord and Steam" hidden>
+  <p class="steam-link" id="discordStepText" role="status" aria-live="polite"></p>
+  <p class="discord-link" id="discordStepButtons"></p>
+</section>
+<div id="discordLink" hidden>
+  <p class="steam-link" id="discordState" role="status" aria-live="polite"></p>
+  <p class="discord-link">
+    <a class="btn" id="discordConnect" href="/auth/discord?from=profile" hidden>Connect Discord</a>
+    <button class="btn line" type="button" id="discordUnlink" hidden>Unlink</button>
+  </p>
+  <details class="discord-code" id="discordCodeBox">
+    <summary>Use a code from /link in Discord instead</summary>
+    <form class="discord-link" id="discordForm">
+      <input id="discordCode" name="code" maxlength="12" autocomplete="off" placeholder="Code from /link" aria-label="Code from /link in Discord">
+      <button class="btn" type="submit">Link with code</button>
+    </form>
+  </details>
 </div>
 <p id="steamStatus" role="status" aria-live="polite">Sign in with Steam to view your player profile.</p>
 <section class="profile-summary" id="profileSummary" aria-label="Player profile" hidden>
@@ -213,6 +232,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 <script src="/standings.js"></script>
 <script src="/site.js"></script>
 <script src="/player-banner.js"></script>
+<script src="/discord-link.js"></script>
 <script>
 (() => {
   const form = document.getElementById('edit');

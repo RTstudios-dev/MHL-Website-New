@@ -29,6 +29,7 @@
         title: 'Universal',
         items: [
           ['Points', points],
+          ...(stats.pugMmr === undefined ? [] : [['PUG MMR', stats.pugMmr]]),
           ['Games played', games],
           ['Wins', count('wins')],
           ['Losses', count('losses')],
@@ -91,12 +92,12 @@
   };
 
   const NAV = [
-    ['/', 'Home'], ['/league', 'League'], ['/players', 'Player Stats'], ['/news', 'News'], ['/rules', 'Rules'],
+    ['/', 'Home'], ['/league', 'League'], ['/replays', 'Replays'], ['/players', 'Player Stats'], ['/news', 'News'], ['/rules', 'Rules'],
     ['/season-2-players', 'Season 2 Players'],
   ];
   const here = location.pathname.replace(/\/+$/, '') || '/';
   const sandboxUrl = value => root.MHLSandboxUrl ? root.MHLSandboxUrl(value) : value;
-  const current = here.startsWith('/team/') || ['/matches', '/standings', '/teams'].includes(here) ? '/league' : here;
+  const current = here.startsWith('/team/') || ['/matches', '/standings', '/teams'].includes(here) ? '/league' : here === '/match' ? '/replays' : here;
   const draftBoard = '/season-2-players';
   const cur = href => href === current ? ' aria-current="page"' : '';
   const MHL_TIER_LABELS = Object.freeze({
@@ -781,6 +782,7 @@
     D.players.forEach(p => { p.g = tot[p.id].g; p.a = tot[p.id].a; });
     D.P = Object.fromEntries(D.players.map(p => [p.id, p]));
     D.season2View.P = D.P;
+    D.profiles = M.profiles(D);
     dress(D);
     return D;
   };
@@ -796,6 +798,9 @@
   M.teamLink = (t, text, season = 'season1') => t
     ? `<a class="tlink" href="${M.teamUrl(t, season)}">${esc(text ?? t.name)}</a>`
     : 'Unknown team';
+  // A player's name that opens the profile of the home page's player search. Without a profile it stays plain text.
+  M.playerLink = (name, id) => id ? `<a class="plink" href="/?player=${encodeURIComponent(id)}">${esc(name)}</a>` : esc(name);
+  M.profiles = D => new Set((D.players || []).flatMap(player => [player.id, player.signupId]).filter(Boolean));
   M.empty = (title, text) => `<div class="empty"><b>${esc(title)}</b>${esc(text)}</div>`;
 
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -872,7 +877,7 @@
       return [...T].sort((x, y) => y[1].g - x[1].g || y[1].a - x[1].a);
     };
     const line = (t, rows) => !rows.length ? '' : `<p><b>${esc(M.code(t))}</b> ${rows.map(([p, r]) =>
-      esc(D.P[p].name) + ' ' + [r.g ? r.g + 'G' : '', r.a ? r.a + 'A' : ''].filter(Boolean).join(' ')).join(', ')}</p>`;
+      M.playerLink(D.P[p].name, p) + ' ' + [r.g ? r.g + 'G' : '', r.a ? r.a + 'A' : ''].filter(Boolean).join(' ')).join(', ')}</p>`;
     const la = line(A, tally('a')), lb = line(B, tally('b'));
     const scoring = la || lb ? `<div class="sb-pl">${la}${lb}</div>` : '';
     return `<article class="sb bo${bestOf}${st.started ? '' : ' up'}" aria-label="${esc(A ? A.name : '')} against ${esc(B ? B.name : '')}">

@@ -61,6 +61,7 @@
       const player = D.players.find(item => item.signupId === signup.id);
       const stats = player && season2Totals[player.id] || { g: 0, a: 0 };
       return {
+        id: signup.id,
         number: player && player.number,
         name: signup.name,
         discord: signup.discord,
@@ -91,7 +92,7 @@
       <section aria-labelledby="hRoster"><div class="bh"><h2 id="hRoster">Roster</h2></div>
         ${players.length ? `<div class="tbl-wrap"><table class="tbl mini">
           <thead><tr><th scope="col" class="pos">#</th><th scope="col" class="l">In-game name</th><th scope="col" class="l">Discord username</th><th scope="col" class="l">Pos</th><th scope="col">Hours</th><th scope="col">Skater value</th><th scope="col">Goalie value</th><th scope="col" title="Goals">G</th><th scope="col" title="Assists">A</th><th scope="col" title="Points">P</th></tr></thead>
-          <tbody>${players.map((p, index) => `<tr><td class="pos">${isSeason2 ? index + 1 : esc(p.number || '-')}</td><td class="l">${esc(p.name)}</td><td class="l">${esc(p.discord || '—')}</td><td class="l">${esc(p.signupPosition || (p.role === 'goalie' ? 'Goalie' : 'Skater'))}</td><td>${Number(p.hours) || 0}</td><td>${formatValue(p.skaterValue)}</td><td>${formatValue(p.goalieValue)}</td><td>${p.g}</td><td>${p.a}</td><td class="pts">${p.g + p.a}</td></tr>`).join('')}</tbody>
+          <tbody>${players.map((p, index) => `<tr><td class="pos">${isSeason2 ? index + 1 : esc(p.number || '-')}</td><td class="l">${MHL.playerLink(p.name, D.profiles.has(p.id) && p.id)}</td><td class="l">${esc(p.discord || '—')}</td><td class="l">${esc(p.signupPosition || (p.role === 'goalie' ? 'Goalie' : 'Skater'))}</td><td>${Number(p.hours) || 0}</td><td>${formatValue(p.skaterValue)}</td><td>${formatValue(p.goalieValue)}</td><td>${p.g}</td><td>${p.a}</td><td class="pts">${p.g + p.a}</td></tr>`).join('')}</tbody>
         </table></div>` : MHL.empty('No players listed', 'The roster appears here once players are added.')}
       </section>
       <div>

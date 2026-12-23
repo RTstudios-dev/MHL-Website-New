@@ -1,0 +1,22 @@
+/* The LIVE section on /matches and the home page button. */
+.btn.home-watch,.btn.home-watch:hover{display:inline-flex;width:100%;min-height:52px;align-items:center;justify-content:center;gap:10px;border:1px solid #57575a;border-radius:6px;background:#3a3a3d;box-shadow:none;color:#aaa;font-size:14px;letter-spacing:.04em;text-transform:none;cursor:not-allowed}
+/* Live: the red button fades softly towards white and back, and its dot with it. */
+.btn.home-watch.is-live{position:relative;isolation:isolate;overflow:hidden;border-color:#c8454a;background:#8f1f25;color:#fff;cursor:pointer}
+.btn.home-watch.is-live:hover{background:#a3262d;color:#fff}
+.home-watch.is-live::before{content:"";position:absolute;z-index:-1;inset:0;background:#fff;opacity:0;pointer-events:none;animation:live-flash 1.8s ease-in-out infinite}
+@keyframes live-flash{50%{opacity:.25}}
+.home-mast-right>.home-watch{margin-top:auto}
+@media(min-width:901px){.home-mast-right>.home-watch{min-height:74px}}
+.rec-dot{display:inline-block;width:10px;height:10px;flex:none;border-radius:50%;background:#77777c}
+.home-watch .rec-dot{display:none}
+.home-watch.is-live .rec-dot{display:inline-block;background:#fff;opacity:.4;animation:live-dot 1.8s ease-in-out infinite}
+@keyframes live-dot{50%{opacity:1}}
+#liveGames .rec-dot{margin-right:4px}
+#liveGames.is-live .rec-dot{background:#c8454a}
+.is-live .rec-dot{animation:rec-pulse 1.6s ease-in-out infinite}
+@keyframes rec-pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.is-live .rec-dot,.home-watch.is-live .rec-dot{opacity:1;animation:none}.home-watch.is-live::before{animation:none}}
+.live-delay{margin:0 0 12px;color:var(--muted);font-size:13px}
+.btn.live-watch{box-shadow:none;border-color:#c8454a;background:#8f1f25;color:#fff}
+.btn.live-watch:hover{box-shadow:none;background:#a3262d;color:#fff}
+#liveGames{margin-bottom:28px}
