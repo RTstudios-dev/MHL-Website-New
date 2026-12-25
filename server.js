@@ -1870,6 +1870,7 @@ const modRosterSnapshot = data => {
       : items.find(sprite => matchesPose(sprite) && sprite.image);
     return matchingDefault && matchingDefault.image ? matchingDefault.image : '';
   };
+  const statRanksForAll = bannerStatRankingsForAll(data);
   for (const signup of data.signups) {
     const badgesById = new Map(badgeCollectionFor(data, signup).map(badge => [badge.id, badge]));
     const steamId = signupSteamId(signup);
@@ -1939,7 +1940,7 @@ const modRosterSnapshot = data => {
       stickSprites: playerBannerSpritesFor(data, signup, 'stickSprites'),
       puckSprites: playerBannerSpritesFor(data, signup, 'puckSprites'),
       borderSprites: playerBannerSpritesFor(data, signup, 'borderSprites'),
-      statRanks: bannerStatRankings(data, signup),
+      statRanks: statRanksForAll.get(signup.id) || {},
       badgeImages: selectedBadges,
       bannerImage: resolvedSprite('banner', config.bannerSpriteId, defaults.banner),
       backgroundImage: resolvedSprite('background', config.backgroundSpriteId, defaults.background),
@@ -2728,8 +2729,9 @@ const attachTrackedStats = data => {
     trackedStats: withPugMmr(publicTrackedStats(trackedStatsFor(data, signup.id)), pugMmr.get(signupSteamId(signup))),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, signup.id, true)),
   }));
+  const statRanksForAll = bannerStatRankingsForAll(data);
   data.signups.forEach(signup => {
-    signup.statRanks = bannerStatRankings(data, signup);
+    signup.statRanks = statRanksForAll.get(signup.id) || {};
   });
   const statsBySignupId = new Map(data.signups.map(signup => [signup.id, signup.trackedStats]));
   data.players = data.players.map(player => ({
@@ -3049,9 +3051,12 @@ const unlockedBannerComponentsFor = (data, signup) => {
   });
   return components;
 };
-const bannerStatRankings = (data, currentSignup) => {
+const bannerStatRankings = (data, currentSignup) =>
+  bannerStatRankingsForAll(data).get(currentSignup.id) || {};
+const bannerStatRankingsForAll = data => {
+  const statsById = new Map(data.signups.map(signup => [signup.id, trackedStatsFor(data, signup.id)]));
   const statValue = (signup, stat) => {
-    const stats = trackedStatsFor(data, signup.id);
+    const stats = statsById.get(signup.id);
     const values = {
       Goals: stats.goals,
       'Volley Goals': stats.volleyGoals,
@@ -3107,23 +3112,21 @@ const bannerStatRankings = (data, currentSignup) => {
     '100% Save Percentage Games', '10-Save Games', '20-Save Games', '30-Save Games',
     'Skater Value', 'Goalie Value',
   ].filter(stat => DONATIONS_STAT_ENABLED || stat !== 'Donations');
-  const rankings = {};
+  const all = new Map();
   for (const stat of statNames) {
     const ordered = data.signups
       .map(signup => ({ signupId: signup.id, value: statValue(signup, stat) }))
       .sort((a, b) => b.value - a.value || String(a.signupId).localeCompare(String(b.signupId)));
-    const current = ordered.find(entry => entry.signupId === currentSignup.id);
-    if (!current || current.value <= 0) continue;
     let rank = 1;
     for (let index = 0; index < ordered.length && index < 3; index++) {
       if (index > 0 && ordered[index].value < ordered[index - 1].value) rank = index + 1;
-      if (ordered[index].signupId === currentSignup.id) {
-        rankings[stat] = rank <= 3 ? rank : 0;
-        break;
-      }
+      const { signupId, value } = ordered[index];
+      if (value <= 0) break;
+      if (!all.has(signupId)) all.set(signupId, {});
+      if (!Object.prototype.hasOwnProperty.call(all.get(signupId), stat)) all.get(signupId)[stat] = rank;
     }
   }
-  return rankings;
+  return all;
 };
 const badgeCollectionFor = (data, signup) => {
   const badges = data.badges

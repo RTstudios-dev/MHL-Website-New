@@ -54,7 +54,7 @@
 
 .rr-row{position:relative}
 .rr-track,.rr-grid{list-style:none}
-.rr-track{display:flex;gap:14px;overflow-x:auto;padding:var(--pop) var(--edge);scroll-padding:0 var(--edge);scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
+.rr-track{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;padding:var(--pop) var(--edge);scroll-padding:0 var(--edge);scroll-snap-type:x proximity;scrollbar-width:none;overscroll-behavior-x:contain}
 .rr-track::-webkit-scrollbar{display:none}
 .rr-track li{display:flex;flex:none;scroll-snap-align:start}
 .rr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;padding:var(--pop) var(--edge)}
