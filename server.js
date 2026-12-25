@@ -2969,9 +2969,29 @@ const badgeStageImage = (badge, stageIndex) => {
 };
 const CHRISTMAS_PRESENT_REWARD_TYPES = new Set([
   'badges', 'bannerPoses', 'helmetSprites', 'torsoSprites', 'stickSprites', 'borderSprites',
+  'reskins',
 ]);
+const CHRISTMAS_PRESENT_RESKIN_COMPONENTS = [
+  ['helmetSprites', 'helmet'],
+  ['torsoSprites', 'torso'],
+  ['stickSprites', 'stick'],
+  ['borderSprites', 'border'],
+];
+const christmasPresentReskinItemsFor = (data, id) => {
+  const reskinName = str(id, 80).toLowerCase();
+  return CHRISTMAS_PRESENT_RESKIN_COMPONENTS.flatMap(([collection, category]) =>
+    (data[collection] || [])
+      .filter(item => item.image && str(item.name, 80).toLowerCase() === reskinName)
+      .map(item => ({ item, category, collection })));
+};
 const christmasPresentRewardFor = (data, type, id) => {
   if (!CHRISTMAS_PRESENT_REWARD_TYPES.has(type)) return null;
+  if (type === 'reskins') {
+    const items = christmasPresentReskinItemsFor(data, id);
+    return items.length
+      ? { id: str(id, 80).toLowerCase(), name: items[0].item.name, items }
+      : null;
+  }
   const item = (data[type] || []).find(candidate => candidate.id === id);
   if (!item) return null;
   if (type === 'bannerPoses') return item;
@@ -2979,15 +2999,34 @@ const christmasPresentRewardFor = (data, type, id) => {
     return badgeStageImage(item, badgeStagesFor(item).length - 1) ? item : null;
   return item.image ? item : null;
 };
-const christmasPresentEditorUrlFor = (type, id) => type === 'bannerPoses'
-  ? `/player-banner?focus=pose&pose=${encodeURIComponent(id)}`
-  : `/player-banner?category=${encodeURIComponent({
+const christmasPresentOwnedBy = (data, signup, type, id) => {
+  const item = christmasPresentRewardFor(data, type, id);
+  if (!item) return false;
+  if (type === 'reskins')
+    return item.items.every(entry =>
+      badgeIsUnlocked(data, signup, entry.item, entry.collection));
+  if (type === 'bannerPoses') return poseIsUnlocked(data, signup, item);
+  return badgeIsUnlocked(data, signup, item, type);
+};
+const christmasPresentEditorUrlFor = (data, type, id) => {
+  if (type === 'reskins') {
+    const firstItem = christmasPresentRewardFor(data, type, id).items[0];
+    const pose = firstItem.item.poseId
+      ? `&pose=${encodeURIComponent(firstItem.item.poseId)}` : '';
+    const category = encodeURIComponent(firstItem.category);
+    const item = encodeURIComponent(firstItem.item.id);
+    return `/player-banner?category=${category}&item=${item}${pose}`;
+  }
+  return type === 'bannerPoses'
+    ? `/player-banner?focus=pose&pose=${encodeURIComponent(id)}`
+    : `/player-banner?category=${encodeURIComponent({
     badges: 'badges',
     helmetSprites: 'helmet',
     torsoSprites: 'torso',
     stickSprites: 'stick',
     borderSprites: 'border',
   }[type])}&item=${encodeURIComponent(id)}`;
+};
 const badgeProgressFor = (data, signup, badge, componentType = 'badges') => {
   const stages = badgeStagesFor(badge);
   const firstStage = stages[0];
@@ -3796,7 +3835,7 @@ function sanitize(d) {
   const normalizePresentChoice = source => {
     const config = source && typeof source === 'object' ? source : {};
     const rewardType = str(config.rewardType, 40);
-    const rewardId = str(config.rewardId, 40);
+    const rewardId = str(config.rewardId, rewardType === 'reskins' ? 80 : 40);
     const reward = christmasPresentRewardFor(presentRewardData, rewardType, rewardId);
     return {
       message: str(config.message, 120) || 'A Christmas present for you',
@@ -7243,16 +7282,14 @@ const handleRequest = async (req, res) => {
       const sends = Array.isArray(data.christmasPresentSends) ? data.christmasPresentSends : [];
       const present = sends.find(item => item
         && Array.isArray(item.pendingPlayerIds)
-        && item.pendingPlayerIds.includes(signup.id));
+        && item.pendingPlayerIds.includes(signup.id)
+        && christmasPresentOwnedBy(data, signup, item.rewardType, item.rewardId));
       if (!present) return send(res, 200, { present: null });
-      const reward = christmasPresentRewardFor(data, present.rewardType, present.rewardId);
-      if (!reward) return send(res, 409, { error: 'This present reward is no longer available.' });
       return send(res, 200, {
         present: {
           id: present.id,
           message: present.message,
           previewImage: present.previewImage,
-          rewardName: reward.name || 'Player banner item',
         },
       });
     }
@@ -7274,29 +7311,25 @@ const handleRequest = async (req, res) => {
       const alreadyOpened = present.openedPlayerIds.includes(signup.id);
       if (!alreadyOpened && !present.pendingPlayerIds.includes(signup.id))
         return send(res, 404, { error: 'This present is not assigned to your player.' });
-      const reward = christmasPresentRewardFor(data, present.rewardType, present.rewardId);
-      if (!reward) return send(res, 409, { error: 'This present reward is no longer available.' });
+      if (!christmasPresentOwnedBy(data, signup, present.rewardType, present.rewardId))
+        return send(res, 404, { error: 'This present is only available to players who already have the selected item.' });
       if (!alreadyOpened) {
-        reward.manualPlayerIds = Array.isArray(reward.manualPlayerIds)
-          ? reward.manualPlayerIds : [];
-        if (!reward.manualPlayerIds.includes(signup.id))
-          reward.manualPlayerIds.push(signup.id);
         present.pendingPlayerIds = present.pendingPlayerIds.filter(id => id !== signup.id);
         present.openedPlayerIds.push(signup.id);
         writeData(data);
       }
       return send(res, 200, {
         ok: true,
-        editorUrl: christmasPresentEditorUrlFor(present.rewardType, present.rewardId),
+        editorUrl: christmasPresentEditorUrlFor(data, present.rewardType, present.rewardId),
       });
     }
     if (p === '/api/admin/christmas-present/send' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
       const data = readData();
       const config = data.christmasPresent || EMPTY.christmasPresent;
-      const reward = christmasPresentRewardFor(data, config.rewardType, config.rewardId);
-      if (!okSpriteImage(config.previewImage) || !reward)
-        return send(res, 400, { error: 'Choose a preview PNG and an existing player-banner item first.' });
+      const item = christmasPresentRewardFor(data, config.rewardType, config.rewardId);
+      if (!okSpriteImage(config.previewImage) || !item)
+        return send(res, 400, { error: 'Choose a preview PNG and an existing player-banner item to link to.' });
       data.christmasPresentSends = Array.isArray(data.christmasPresentSends)
         ? data.christmasPresentSends : [];
       if (data.christmasPresentSends.length >= 1000)
@@ -7307,7 +7340,9 @@ const handleRequest = async (req, res) => {
         previewImage: config.previewImage,
         rewardType: config.rewardType,
         rewardId: config.rewardId,
-        pendingPlayerIds: [...new Set(data.signups.map(signup => signup.id))],
+        pendingPlayerIds: [...new Set(data.signups
+          .filter(signup => christmasPresentOwnedBy(data, signup, config.rewardType, config.rewardId))
+          .map(signup => signup.id))],
         openedPlayerIds: [],
         sentAt: Date.now(),
       };

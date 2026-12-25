@@ -11,7 +11,7 @@
 
   let present = null;
   let opening = false;
-  let claimed = false;
+  let opened = false;
   let previousFocus = null;
 
   const reset = () => {
@@ -21,7 +21,7 @@
     gift.disabled = false;
     gift.setAttribute('aria-label', 'Open your Christmas present');
     opening = false;
-    claimed = false;
+    opened = false;
     present = null;
     preview.removeAttribute('src');
     preview.hidden = true;
@@ -41,7 +41,7 @@
     if (previousFocus && previousFocus.isConnected) previousFocus.focus();
   };
 
-  const claimPresent = async () => {
+  const openPresent = async () => {
     const openingPresent = present;
     try {
       const response = await fetch('/api/player/christmas-present/open', {
@@ -51,7 +51,7 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Could not open this present.');
-      claimed = true;
+      opened = true;
       if (overlay.hidden) return;
       title.textContent = openingPresent.message || 'A Christmas present for you';
       title.hidden = false;
@@ -62,7 +62,7 @@
       editorLink.hidden = false;
       reveal.hidden = false;
       message.hidden = true;
-      status.textContent = `Unlocked: ${openingPresent.rewardName}`;
+      status.textContent = 'Present opened.';
       gift.setAttribute('aria-label', 'Opened Christmas present');
     } catch (error) {
       if (overlay.hidden) return;
@@ -81,18 +81,18 @@
     gift.removeEventListener('animationend', shakeFinished);
     gift.classList.remove('shake');
     gift.classList.add('open');
-    claimPresent();
+    openPresent();
   };
 
   gift.addEventListener('click', () => {
-    if (opening || claimed || !present) return;
+    if (opening || opened || !present) return;
     opening = true;
     gift.disabled = true;
     message.textContent = 'Opening your present…';
     message.classList.remove('error');
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       gift.classList.add('open');
-      claimPresent();
+      openPresent();
       return;
     }
     gift.classList.add('shake');

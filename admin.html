@@ -1073,8 +1073,7 @@ const MHLA = (() => {
           ' Uploaded banner assets will appear here.')));
   }
 
-  function bannerReskinRequirementsSection() {
-    const requirementDefaults = componentRequirementDefaults();
+  function bannerReskinGroups() {
     const reskins = new Map();
     for (const key of ['helmetSprites', 'torsoSprites', 'stickSprites', 'borderSprites']) {
       for (const item of D[key] || []) {
@@ -1085,7 +1084,12 @@ const MHLA = (() => {
         reskins.get(normalizedName).items.push(item);
       }
     }
-    const cards = [...reskins].map(([normalizedName, { name, items }]) => {
+    return [...reskins].map(([normalizedName, group]) => ({ normalizedName, ...group }));
+  }
+
+  function bannerReskinRequirementsSection() {
+    const requirementDefaults = componentRequirementDefaults();
+    const cards = bannerReskinGroups().map(({ normalizedName, name, items }) => {
       const representative = items[0];
       representative.requirements = { ...requirementDefaults, ...(representative.requirements || {}) };
       representative.requireAllStats = representative.requireAllStats !== false;
@@ -1207,6 +1211,9 @@ const MHLA = (() => {
       ? D.christmasPresentSends : [];
     const config = D.christmasPresent;
     const poseNames = new Map((D.bannerPoses || []).map(pose => [pose.id, pose.name || 'Pose']));
+    const reskinRewards = bannerReskinGroups()
+      .filter(group => group.items.some(item => item.image))
+      .map(({ normalizedName, name }) => ({ id: normalizedName, name }));
     const groups = [
       {
         type: 'badges',
@@ -1219,6 +1226,7 @@ const MHLA = (() => {
       { type: 'torsoSprites', label: 'Torso', items: (D.torsoSprites || []).filter(item => item.image) },
       { type: 'stickSprites', label: 'Sticks', items: (D.stickSprites || []).filter(item => item.image) },
       { type: 'borderSprites', label: 'Borders', items: (D.borderSprites || []).filter(item => item.image) },
+      { type: 'reskins', label: 'Reskins', items: reskinRewards },
     ];
     const rewardFallbackNames = {
       badges: 'Badge',
@@ -1227,6 +1235,7 @@ const MHLA = (() => {
       torsoSprites: 'Torso',
       stickSprites: 'Stick',
       borderSprites: 'Border',
+      reskins: 'Reskin',
     };
     const selectedReward = `${config.rewardType || ''}:${config.rewardId || ''}`;
     const hasSelectedReward = groups.some(group =>
@@ -1234,14 +1243,16 @@ const MHLA = (() => {
     const rewardSelect = h('select', {
       value: selectedReward,
       onchange: event => {
-        const [type, id] = event.target.value.split(':');
+        const separator = event.target.value.indexOf(':');
+        const type = separator < 0 ? '' : event.target.value.slice(0, separator);
+        const id = separator < 0 ? '' : event.target.value.slice(separator + 1);
         config.rewardType = type || '';
         config.rewardId = id || '';
         touch();
         draw();
       },
     },
-      h('option', { value: '' }, 'Choose an existing banner item'),
+      h('option', { value: '' }, 'Choose an existing banner item to link to'),
       groups.filter(group => group.items.length).map(group =>
         h('optgroup', { label: group.label }, group.items.map(item => {
           const poseName = item.poseId ? poseNames.get(item.poseId) || 'Pose' : '';
@@ -1277,7 +1288,9 @@ const MHLA = (() => {
     const pendingCount = D.christmasPresentSends.reduce((total, present) =>
       total + (Array.isArray(present.pendingPlayerIds) ? present.pendingPlayerIds.length : 0), 0);
     const sentRows = D.christmasPresentSends.map(present => {
-      const reward = (D[present.rewardType] || []).find(item => item.id === present.rewardId);
+      const reward = present.rewardType === 'reskins'
+        ? reskinRewards.find(item => item.id === present.rewardId)
+        : (D[present.rewardType] || []).find(item => item.id === present.rewardId);
       const pending = Array.isArray(present.pendingPlayerIds) ? present.pendingPlayerIds.length : 0;
       const opened = Array.isArray(present.openedPlayerIds) ? present.openedPlayerIds.length : 0;
       return h('div', { class: 'uploaded-png-row' },
@@ -1299,7 +1312,7 @@ const MHLA = (() => {
       type: 'button',
       disabled: !config.previewImage || !hasSelectedReward,
       onclick: async event => {
-        if (!confirm('Send this present to all current player signups?')) return;
+        if (!confirm('Send this present to current signups who already have the selected item?')) return;
         const button = event.currentTarget;
         button.disabled = true;
         try {
@@ -1311,7 +1324,7 @@ const MHLA = (() => {
           draw();
           const status = document.getElementById('status');
           if (status) {
-            status.textContent = `Present sent to ${result.recipientCount} player signups.`;
+            status.textContent = `Present sent to ${result.recipientCount} eligible player signups.`;
             status.className = 'status';
           }
         } catch (error) {
@@ -1323,7 +1336,7 @@ const MHLA = (() => {
     }, 'Send');
     return bannerComponentSection('christmas-present', 'Christmas Present', null,
       h('p', { class: 'help' },
-        'Choose a preview PNG and one existing banner item. Sending queues one present for each current player signup; each player receives only one queued present per home-page visit. Opening it unlocks the selected item without creating a new item.'),
+        'Choose a preview PNG and an existing banner item or reskin to link to. Presents are sent only to current signups who already have the selected item (or every component of the selected reskin). Opening a present grants nothing; it only displays the preview and links to the selected item in the editor. Each player sees only one queued present per home-page visit.'),
       field('Message above the gift', text(config, 'message', {
         maxlength: 120,
         placeholder: 'A Christmas present for you',
@@ -1350,8 +1363,8 @@ const MHLA = (() => {
               onclick: () => { config.previewImage = ''; touch(); draw(); },
             }, 'Remove') : null),
           previewInput)),
-      field('Present reward', rewardSelect,
-        'The player will unlock this existing item when they open the present.'),
+      field('Editor destination', rewardSelect,
+        'Only players who already have this item or every component of the selected reskin can receive the present. Opening it does not change item ownership.'),
       h('p', { class: 'help' },
         `${D.christmasPresentSends.length} sent present${D.christmasPresentSends.length === 1 ? '' : 's'}; ${pendingCount} player deliveries still pending.`),
       sentRows.length ? h('div', { class: 'uploaded-png-list' }, sentRows) : null,
