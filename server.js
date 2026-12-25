@@ -66,6 +66,13 @@ const PODIUM_STAT_KEYS = new Set([
 const MHL_PRO_ADMIN_STEAM_ID = '76561198980566127';
 const MHL_PRO_ADMIN_SESSION_MS = 15 * 60 * 1000;
 const EMPTY = { site: { season: 'Season 1', activeSeason: 'season1', discord: '', twitchUrl: '', iceCap: 0, teamCap: 0, podiumStat: DEFAULT_PODIUM_STAT, statsPointRequirements: DEFAULT_STATS_POINT_REQUIREMENTS, draftCountdown: { startsAt: 0, streamUrl: '' } }, teams: [], season2Teams: [], rounds: [], matches: [], season2Rounds: [], season2Matches: [], players: [], news: [], rules: [], signups: [], badges: [], achievementConfig: { daily: [], weekly: [], base: [], statXp: {}, levelBadgeImage: '', levelBadgeStages: [] }, playerAchievementProgress: {}, bannedSteamIds: [], playerListExclusions: [], season1PlayerIds: [], playerGroups: [], bannerPoses: [], bannerSprites: [], backgroundSprites: [], helmetSprites: [], torsoSprites: [], stickSprites: [], puckSprites: [], borderSprites: [], bannerLayers: [], bannerDefaults: { badge: '', banner: '', poseId: 'default', background: '', helmet: '', torso: '', stick: '', puck: '', border: '', badgeTransforms: [], statTransforms: [], statValueTransforms: [], playerNameTransform: {}, playerValueTransform: {}, layerOrder: [], canvasVersion: 0 }, draft: { active: false, showTeams: false, enableBuying: false, manualOrder: false, order: [], nextIndex: 0, picks: [] }, leagueTransferRequests: [], playerStats: {}, modStatEventIds: [], season2PlayerStats: {}, season2ModStatEventIds: [], trackedStatGames: [], season2TrackedMatches: [], hiddenTrackedGameIds: [], trackedGameReports: [], trackedGameSequence: 0, unclassifiedTrackedGames: [], trackedStatsMigrationVersion: 0, statsImportLogs: [], mhlPro: null };
+EMPTY.christmasPresent = {
+  message: 'A Christmas present for you',
+  previewImage: '',
+  rewardType: '',
+  rewardId: '',
+};
+EMPTY.christmasPresentSends = [];
 
 const pendingTrackedGameIds = data => new Set(
   (Array.isArray(data.trackedGameReports) ? data.trackedGameReports : [])
@@ -378,6 +385,7 @@ const STATIC = {
   '/site.js': ['site.js', JS],
   '/standings.js': ['standings.js', JS],
   '/player-banner.js': ['player-banner.js', JS],
+  '/christmas-present.js': ['christmas-present.js', JS],
   '/player-achievements.js': ['player-achievements.js', JS],
   '/robots.txt': ['robots.txt', 'text/plain; charset=utf-8'],
   '/bg.webp': ['bg.webp', 'image/webp'],
@@ -1905,6 +1913,8 @@ const modRosterSnapshot = data => {
     const defaultBadge = badgesById.get(defaults.badge);
     if (!selectedBadges[0] && defaultBadge && defaultBadge.image)
       selectedBadges[0] = defaultBadge.image;
+    const poseBackground = (data.backgroundSprites || []).find(sprite =>
+      sprite.poseId === poseId && sprite.image);
     const transformOrDefault = value => ({
       x: Number.isFinite(Number(value && value.x)) ? Number(value.x) : 0,
       y: Number.isFinite(Number(value && value.y)) ? Number(value.y) : 0,
@@ -1943,7 +1953,9 @@ const modRosterSnapshot = data => {
       statRanks: statRanksForAll.get(signup.id) || {},
       badgeImages: selectedBadges,
       bannerImage: resolvedSprite('banner', config.bannerSpriteId, defaults.banner),
-      backgroundImage: resolvedSprite('background', config.backgroundSpriteId, defaults.background),
+      backgroundImage: poseBackground
+        ? poseBackground.image
+        : resolvedSprite('background', config.backgroundSpriteId, defaults.background),
       helmetImage: resolvedSprite('helmet', config.helmetSpriteId, defaults.helmet),
       torsoImage: resolvedSprite('torso', config.torsoSpriteId, defaults.torso),
       stickImage: resolvedSprite('stick', config.stickSpriteId, defaults.stick),
@@ -2271,15 +2283,6 @@ const playerBannerConfigFor = (data, signup) => {
       config[field] = '';
   }
 
-  const torso = (data.torsoSprites || []).find(item => item.id === config.torsoSpriteId);
-  const torsoName = String(torso && torso.name || '').trim().toLowerCase();
-  const pairedBackground = torsoName && (data.backgroundSprites || []).find(item =>
-    item.poseId === config.poseId && item.image
-    && String(item.name || '').trim().toLowerCase() === torsoName);
-  if (pairedBackground
-      && !badgeIsUnlocked(data, signup, pairedBackground, 'backgroundSprites'))
-    config.torsoSpriteId = '';
-
   return config;
 };
 const playerBannerPosesFor = (data, signup) => (data.bannerPoses || []).map(pose => ({
@@ -2341,7 +2344,6 @@ const savePlayerBannerConfig = (data, signup, changes) => {
     return { status: 400, error: 'The selected pose is unavailable.' };
   const collections = {
     bannerSpriteId: ['bannerSprites', 'banner'],
-    backgroundSpriteId: ['backgroundSprites', 'background'],
     helmetSpriteId: ['helmetSprites', 'helmet'],
     torsoSpriteId: ['torsoSprites', 'torso'],
     stickSpriteId: ['stickSprites', 'stick'],
@@ -2358,15 +2360,6 @@ const savePlayerBannerConfig = (data, signup, changes) => {
     if (!sprite || !spriteMatchesPose || !sprite.image || !badgeIsUnlocked(data, signup, sprite, key))
       return { status: 400, error: 'One or more selected player-banner sprites are unavailable.' };
   }
-  const torsoId = typeof changes.torsoSpriteId === 'string' ? changes.torsoSpriteId.trim() : '';
-  const torso = (data.torsoSprites || []).find(item => item.id === torsoId);
-  const torsoName = String(torso && torso.name || '').trim().toLowerCase();
-  const pairedBackground = torsoName && (data.backgroundSprites || []).find(item =>
-    item.poseId === pose.id && item.image
-    && String(item.name || '').trim().toLowerCase() === torsoName);
-  if (pairedBackground
-      && !badgeIsUnlocked(data, signup, pairedBackground, 'backgroundSprites'))
-    return { status: 400, error: 'The background paired with this torso is unavailable.' };
   if (changes.badgeSlots !== undefined) {
     if (!Array.isArray(changes.badgeSlots) || changes.badgeSlots.length > 3)
       return { status: 400, error: 'Choose up to three badge slots.' };
@@ -2385,6 +2378,7 @@ const savePlayerBannerConfig = (data, signup, changes) => {
     ...currentBannerConfig,
     ...changes,
     poseId: pose.id,
+    backgroundSpriteId: '',
     equippedStats,
   });
   signup.bannerConfig.equippedStats = equippedStats;
@@ -2973,17 +2967,41 @@ const badgeStageImage = (badge, stageIndex) => {
     if (stages[index].image) return stages[index].image;
   return badge && badge.image || '';
 };
+const CHRISTMAS_PRESENT_REWARD_TYPES = new Set([
+  'badges', 'bannerPoses', 'helmetSprites', 'torsoSprites', 'stickSprites', 'borderSprites',
+]);
+const christmasPresentRewardFor = (data, type, id) => {
+  if (!CHRISTMAS_PRESENT_REWARD_TYPES.has(type)) return null;
+  const item = (data[type] || []).find(candidate => candidate.id === id);
+  if (!item) return null;
+  if (type === 'bannerPoses') return item;
+  if (type === 'badges')
+    return badgeStageImage(item, badgeStagesFor(item).length - 1) ? item : null;
+  return item.image ? item : null;
+};
+const christmasPresentEditorUrlFor = (type, id) => type === 'bannerPoses'
+  ? `/player-banner?focus=pose&pose=${encodeURIComponent(id)}`
+  : `/player-banner?category=${encodeURIComponent({
+    badges: 'badges',
+    helmetSprites: 'helmet',
+    torsoSprites: 'torso',
+    stickSprites: 'stick',
+    borderSprites: 'border',
+  }[type])}&item=${encodeURIComponent(id)}`;
 const badgeProgressFor = (data, signup, badge, componentType = 'badges') => {
   const stages = badgeStagesFor(badge);
   const firstStage = stages[0];
   const achievementUnlocked = badge
     && achievementComponentUnlocked(data, signup, componentType, badge.id);
-  if (!badge || !firstStage || (!badgeStageImage(badge, 0) && !achievementUnlocked)
-      || !matchesPlayerGroupRequirements(data, signup, badge)
-      || !matchesSeason2TeamRequirements(data, signup, badge))
-    return { unlocked: false, stageIndex: 0 };
-  const manuallyGranted = Array.isArray(badge.manualPlayerIds)
+  const manuallyGranted = Array.isArray(badge && badge.manualPlayerIds)
     && badge.manualPlayerIds.includes(signup.id);
+  if (!badge || !firstStage
+      || (!badgeStageImage(badge, 0) && !achievementUnlocked && !manuallyGranted))
+    return { unlocked: false, stageIndex: 0 };
+  if (!manuallyGranted
+      && (!matchesPlayerGroupRequirements(data, signup, badge)
+        || !matchesSeason2TeamRequirements(data, signup, badge)))
+    return { unlocked: false, stageIndex: 0 };
   const firstStageUnlocked = achievementUnlocked
     || manuallyGranted
     || automaticallyGranted(data, signup, badge)
@@ -3004,9 +3022,10 @@ const badgeProgressFor = (data, signup, badge, componentType = 'badges') => {
 const badgeIsUnlocked = (data, signup, badge, componentType = 'badges') =>
   badgeProgressFor(data, signup, badge, componentType).unlocked;
 const poseIsUnlocked = (data, signup, pose) => {
-  if (!pose || !matchesPlayerGroupRequirements(data, signup, pose)
-      || !matchesSeason2TeamRequirements(data, signup, pose)) return false;
+  if (!pose) return false;
   if (Array.isArray(pose.manualPlayerIds) && pose.manualPlayerIds.includes(signup.id)) return true;
+  if (!matchesPlayerGroupRequirements(data, signup, pose)
+      || !matchesSeason2TeamRequirements(data, signup, pose)) return false;
   return automaticallyGranted(data, signup, pose)
     || achievementComponentUnlocked(data, signup, 'bannerPoses', pose.id)
     || statRequirementsMet(data, signup, pose.requirements, pose.requireAllStats);
@@ -3038,14 +3057,6 @@ const unlockedBannerComponentsFor = (data, signup) => {
   collections.forEach(([category, collection]) => {
     (data[collection] || []).forEach(sprite => {
       if (!sprite.image || !badgeIsUnlocked(data, signup, sprite, collection)) return;
-      if (category === 'torso') {
-        const name = String(sprite.name || '').trim().toLowerCase();
-        const pairedBackground = name && (data.backgroundSprites || []).find(background =>
-          background.poseId === sprite.poseId
-          && String(background.name || '').trim().toLowerCase() === name);
-        if (pairedBackground
-            && !badgeIsUnlocked(data, signup, pairedBackground, 'backgroundSprites')) return;
-      }
       add(category, sprite, sprite.poseId);
     });
   });
@@ -3193,7 +3204,8 @@ const playerBannerSpriteFor = (data, signup, sprite, collection) => ({
   allPlayers: sprite.allPlayers,
   season1Players: sprite.season1Players,
   season2Players: sprite.season2Players,
-  unlocked: badgeIsUnlocked(data, signup, sprite, collection),
+  unlocked: collection === 'backgroundSprites'
+    || badgeIsUnlocked(data, signup, sprite, collection),
 });
 const playerBannerSpritesFor = (data, signup, collection) =>
   (data[collection] || []).filter(sprite => sprite.image)
@@ -3778,6 +3790,49 @@ function sanitize(d) {
       transform: sanitizeCanvasTransform(source.transform, { x: 334, y: 510, scale: 1 }),
     };
   }).filter(Boolean);
+  const presentRewardData = {
+    badges, bannerPoses, helmetSprites, torsoSprites, stickSprites, borderSprites,
+  };
+  const normalizePresentChoice = source => {
+    const config = source && typeof source === 'object' ? source : {};
+    const rewardType = str(config.rewardType, 40);
+    const rewardId = str(config.rewardId, 40);
+    const reward = christmasPresentRewardFor(presentRewardData, rewardType, rewardId);
+    return {
+      message: str(config.message, 120) || 'A Christmas present for you',
+      previewImage: okSpriteImage(config.previewImage) ? config.previewImage : '',
+      rewardType: reward ? rewardType : '',
+      rewardId: reward ? rewardId : '',
+    };
+  };
+  const christmasPresent = normalizePresentChoice(d.christmasPresent);
+  const presentSendIds = new Set();
+  const christmasPresentSends = (Array.isArray(d.christmasPresentSends)
+    ? d.christmasPresentSends : []).slice(0, 1000).map(source => {
+    if (!source || typeof source !== 'object') return null;
+    const id = str(source.id, 40) || crypto.randomUUID();
+    if (presentSendIds.has(id)) return null;
+    presentSendIds.add(id);
+    const present = normalizePresentChoice(source);
+    if (!present.previewImage || !present.rewardType) return null;
+    const openedPlayerIds = [...new Set((Array.isArray(source.openedPlayerIds)
+      ? source.openedPlayerIds : [])
+      .map(value => str(value, 40))
+      .filter(value => signupIds.has(value)))];
+    const openedIds = new Set(openedPlayerIds);
+    const pendingPlayerIds = [...new Set((Array.isArray(source.pendingPlayerIds)
+      ? source.pendingPlayerIds : [])
+      .map(value => str(value, 40))
+      .filter(value => signupIds.has(value) && !openedIds.has(value)))];
+    return {
+      id,
+      ...present,
+      pendingPlayerIds,
+      openedPlayerIds,
+      sentAt: Number.isSafeInteger(source.sentAt) && source.sentAt > 0
+        ? source.sentAt : 0,
+    };
+  }).filter(Boolean);
   const validBadgeIds = new Set([...badges.map(badge => badge.id), 'mhl-level']);
   const rawDefaults = rawBannerDefaults;
   const findSpriteId = (items, id) => items.some(item => item.id === id) ? str(id, 40) : '';
@@ -3869,6 +3924,7 @@ function sanitize(d) {
     bannedSteamIds, playerListExclusions, season1PlayerIds, playerGroups,
     bannerPoses, bannerSprites, backgroundSprites, helmetSprites, torsoSprites, stickSprites, puckSprites, borderSprites,
     bannerLayers, bannerDefaults, achievementConfig,
+    christmasPresent, christmasPresentSends,
     mhlPro: normalizeMhlPro(d.mhlPro),
     trackedStatsMigrationVersion: num(d.trackedStatsMigrationVersion),
   };
@@ -7178,6 +7234,91 @@ const handleRequest = async (req, res) => {
         unreadCount: signup.bannerNotificationState.notifications.filter(notification => !notification.read).length,
       });
     }
+    if (p === '/api/player/christmas-present' && req.method === 'GET') {
+      const player = playerSession(req);
+      if (!player) return send(res, 401, { error: 'Sign in with Steam to receive a present.' });
+      const data = readData();
+      const signup = signupForPlayer(data, player);
+      if (!signup) return send(res, 404, { error: 'Link one player signup to receive a present.' });
+      const sends = Array.isArray(data.christmasPresentSends) ? data.christmasPresentSends : [];
+      const present = sends.find(item => item
+        && Array.isArray(item.pendingPlayerIds)
+        && item.pendingPlayerIds.includes(signup.id));
+      if (!present) return send(res, 200, { present: null });
+      const reward = christmasPresentRewardFor(data, present.rewardType, present.rewardId);
+      if (!reward) return send(res, 409, { error: 'This present reward is no longer available.' });
+      return send(res, 200, {
+        present: {
+          id: present.id,
+          message: present.message,
+          previewImage: present.previewImage,
+          rewardName: reward.name || 'Player banner item',
+        },
+      });
+    }
+    if (p === '/api/player/christmas-present/open' && req.method === 'POST') {
+      const player = playerSession(req);
+      if (!player) return send(res, 401, { error: 'Sign in with Steam to open a present.' });
+      let changes;
+      try { changes = JSON.parse(await readBody(req, 2_000) || '{}'); } catch {
+        return send(res, 400, { error: 'The present request is invalid.' });
+      }
+      const presentId = str(changes.id, 40);
+      if (!presentId) return send(res, 400, { error: 'Choose a present to open.' });
+      const data = readData();
+      const signup = signupForPlayer(data, player);
+      if (!signup) return send(res, 404, { error: 'Link one player signup to open a present.' });
+      const sends = Array.isArray(data.christmasPresentSends) ? data.christmasPresentSends : [];
+      const present = sends.find(item => item && item.id === presentId);
+      if (!present) return send(res, 404, { error: 'This present is no longer available.' });
+      const alreadyOpened = present.openedPlayerIds.includes(signup.id);
+      if (!alreadyOpened && !present.pendingPlayerIds.includes(signup.id))
+        return send(res, 404, { error: 'This present is not assigned to your player.' });
+      const reward = christmasPresentRewardFor(data, present.rewardType, present.rewardId);
+      if (!reward) return send(res, 409, { error: 'This present reward is no longer available.' });
+      if (!alreadyOpened) {
+        reward.manualPlayerIds = Array.isArray(reward.manualPlayerIds)
+          ? reward.manualPlayerIds : [];
+        if (!reward.manualPlayerIds.includes(signup.id))
+          reward.manualPlayerIds.push(signup.id);
+        present.pendingPlayerIds = present.pendingPlayerIds.filter(id => id !== signup.id);
+        present.openedPlayerIds.push(signup.id);
+        writeData(data);
+      }
+      return send(res, 200, {
+        ok: true,
+        editorUrl: christmasPresentEditorUrlFor(present.rewardType, present.rewardId),
+      });
+    }
+    if (p === '/api/admin/christmas-present/send' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+      const data = readData();
+      const config = data.christmasPresent || EMPTY.christmasPresent;
+      const reward = christmasPresentRewardFor(data, config.rewardType, config.rewardId);
+      if (!okSpriteImage(config.previewImage) || !reward)
+        return send(res, 400, { error: 'Choose a preview PNG and an existing player-banner item first.' });
+      data.christmasPresentSends = Array.isArray(data.christmasPresentSends)
+        ? data.christmasPresentSends : [];
+      if (data.christmasPresentSends.length >= 1000)
+        return send(res, 409, { error: 'The present send history is full. Remove old send records first.' });
+      const present = {
+        id: crypto.randomUUID(),
+        message: config.message || 'A Christmas present for you',
+        previewImage: config.previewImage,
+        rewardType: config.rewardType,
+        rewardId: config.rewardId,
+        pendingPlayerIds: [...new Set(data.signups.map(signup => signup.id))],
+        openedPlayerIds: [],
+        sentAt: Date.now(),
+      };
+      data.christmasPresentSends.push(present);
+      writeData(data);
+      return send(res, 200, {
+        ok: true,
+        recipientCount: present.pendingPlayerIds.length,
+        present,
+      });
+    }
     if (p === '/api/player/signup' && req.method === 'GET') {
       const player = playerSession(req);
       if (!player) return send(res, 401, { error: 'Sign in with Steam to find your signup.' });
@@ -7768,6 +7909,8 @@ const handleRequest = async (req, res) => {
         delete data.playerAchievementProgress;
         delete data.trackedStatGames;
         delete data.season2TrackedMatches;
+        delete data.christmasPresent;
+        delete data.christmasPresentSends;
       } else {
         data.trackedStatGames = trimTrackedStatGames(
           data.trackedStatGames,

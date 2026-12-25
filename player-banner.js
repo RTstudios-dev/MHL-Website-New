@@ -206,7 +206,8 @@
     const defaultOrder = ['border', 'badges', 'stick', 'torso', 'helmet'];
     const validKeys = new Set(['border', 'helmet', 'torso', 'stick', 'badges', ...customLayers.map(layer => `custom:${layer.id}`)]);
     const layerOrder = Array.isArray(defaults.layerOrder)
-      ? defaults.layerOrder.filter((key, index, order) => validKeys.has(key) && order.indexOf(key) === index)
+      ? defaults.layerOrder.filter((key, index, order) =>
+        key !== 'background' && validKeys.has(key) && order.indexOf(key) === index)
       : [];
     if (!layerOrder.includes('border')) layerOrder.unshift('border');
     defaultOrder.forEach(key => { if (!layerOrder.includes(key)) layerOrder.push(key); });
@@ -214,6 +215,7 @@
       const key = `custom:${layer.id}`;
       if (!layerOrder.includes(key)) layerOrder.unshift(key);
     });
+    layerOrder.push('background');
     layerOrder.forEach((key, index) => {
       const zIndex = 10 + layerOrder.length - index;
       if (key.startsWith('custom:')) {
@@ -224,26 +226,15 @@
       const collection = collections[key];
       if (!collection) return;
       const items = collection.items;
-      const pairedBackgroundFor = torso => {
-        const name = String(torso && torso.name || '').trim().toLowerCase();
-        return name ? collections.background.items.find(entry =>
-          entry.poseId === activePoseId && entry.image
-          && String(entry.name || '').trim().toLowerCase() === name) : null;
-      };
-      const availableItems = items.filter(entry => {
-        if (entry.unlocked === false) return false;
-        const pairedBackground = key === 'torso' ? pairedBackgroundFor(entry) : null;
-        return !pairedBackground || pairedBackground.unlocked !== false;
-      });
+      const availableItems = items.filter(entry =>
+        entry.image && (key === 'background' || entry.unlocked !== false));
       const selectedId = config[collection.configKey];
-      const item = availableItems.find(entry => entry.id === selectedId && entry.image)
-        || availableItems.find(entry => entry.id === defaults[key] && entry.image)
-        || availableItems.find(entry => entry.image);
+      const item = key === 'background'
+        ? availableItems[0]
+        : availableItems.find(entry => entry.id === selectedId)
+          || availableItems.find(entry => entry.id === defaults[key])
+          || availableItems[0];
       const container = key === 'border' ? borderOverlay || canvas : canvas;
-      if (key === 'torso' && item) {
-        const background = pairedBackgroundFor(item);
-        addImage(background, `sprite:${background && background.id || 'background'}`, zIndex);
-      }
       addImage(item, `sprite:${item && item.id || key}`, key === 'border' ? 250 : zIndex,
         ['helmet', 'torso', 'stick', 'puck'].includes(key) ? key : '', container);
     });

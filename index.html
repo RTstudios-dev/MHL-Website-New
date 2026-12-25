@@ -180,6 +180,25 @@
   </div>
 </div>
 </main>
+  <div class="home-present-overlay" id="homePresentOverlay" hidden>
+    <section class="home-present-dialog" role="dialog" aria-modal="true" aria-labelledby="homePresentTitle">
+      <h2 id="homePresentTitle" hidden>A Christmas present for you</h2>
+      <button id="gift" class="home-present-gift" type="button" aria-label="Open your Christmas present">
+        <span class="home-present-box">
+          <span class="home-present-base"></span>
+          <span id="gift-lid" class="home-present-lid">
+            <span class="home-present-bow"></span>
+          </span>
+        </span>
+      </button>
+      <p class="home-present-message" id="homePresentMessage">Click to open</p>
+      <p class="home-present-status" id="homePresentStatus" role="status" aria-live="polite"></p>
+      <div class="home-present-reveal" id="homePresentReveal" hidden>
+        <img id="homePresentPreview" alt="Your present preview">
+        <a class="btn" id="homePresentEditorLink" href="/player-banner" hidden>View Inside Editor</a>
+      </div>
+    </section>
+  </div>
 </div>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
@@ -188,6 +207,7 @@
 <script src="/standings.js"></script>
 <script src="/site.js"></script>
 <script src="/live-section.js"></script>
+<script src="/christmas-present.js"></script>
 <script>
 (async () => {
   const $ = id => document.getElementById(id);

@@ -1075,93 +1075,287 @@ const MHLA = (() => {
 
   function bannerReskinRequirementsSection() {
     const requirementDefaults = componentRequirementDefaults();
-    const componentSections = [];
-    for (const [key, componentName] of [
-      ['backgroundSprites', 'Background'],
-      ['helmetSprites', 'Helmet'],
-      ['torsoSprites', 'Torso'],
-      ['stickSprites', 'Stick'],
-      ['borderSprites', 'Border'],
-    ]) {
-      const items = D[key] || [];
-      const reskins = new Map();
-      for (const item of items) {
+    const reskins = new Map();
+    for (const key of ['helmetSprites', 'torsoSprites', 'stickSprites', 'borderSprites']) {
+      for (const item of D[key] || []) {
         const name = String(item.name || '').trim();
-        if (name && !reskins.has(name)) {
-          item.requirements = { ...requirementDefaults, ...(item.requirements || {}) };
-          reskins.set(name, item);
-        }
+        const normalizedName = name.toLowerCase();
+        if (!name) continue;
+        if (!reskins.has(normalizedName)) reskins.set(normalizedName, { name, items: [] });
+        reskins.get(normalizedName).items.push(item);
       }
-      const cards = [...reskins].map(([name, representative]) => {
-        representative.requirements = { ...requirementDefaults, ...(representative.requirements || {}) };
-        representative.requireAllStats = representative.requireAllStats !== false;
-        representative.playerGroupIds = Array.isArray(representative.playerGroupIds)
-          ? representative.playerGroupIds : [];
-        const matchingItems = items.filter(item => String(item.name || '').trim() === name);
-        const sync = () => matchingItems.forEach(item => {
-          item.requirements = { ...representative.requirements };
-          item.requireAllStats = representative.requireAllStats;
-          item.allPlayers = representative.allPlayers;
-          item.season1Players = representative.season1Players;
-          item.season2Players = representative.season2Players;
-          item.season2TeamIds = [...representative.season2TeamIds];
-          item.playerGroupIds = [...representative.playerGroupIds];
-        });
-        const fields = componentRequirementEditor(representative.requirements, () => {
+    }
+    const cards = [...reskins].map(([normalizedName, { name, items }]) => {
+      const representative = items[0];
+      representative.requirements = { ...requirementDefaults, ...(representative.requirements || {}) };
+      representative.requireAllStats = representative.requireAllStats !== false;
+      representative.manualPlayerIds = Array.isArray(representative.manualPlayerIds)
+        ? representative.manualPlayerIds : [];
+      representative.playerGroupIds = Array.isArray(representative.playerGroupIds)
+        ? representative.playerGroupIds : [];
+      representative.season2TeamIds = Array.isArray(representative.season2TeamIds)
+        ? representative.season2TeamIds : [];
+      const stateFor = item => JSON.stringify({
+        requirements: item.requirements,
+        requireAllStats: item.requireAllStats,
+        allPlayers: item.allPlayers,
+        season1Players: item.season1Players,
+        season2Players: item.season2Players,
+        season2TeamIds: item.season2TeamIds,
+        playerGroupIds: item.playerGroupIds,
+        manualPlayerIds: item.manualPlayerIds,
+      });
+      const sync = () => items.forEach(item => {
+        item.requirements = { ...representative.requirements };
+        item.requireAllStats = representative.requireAllStats;
+        item.allPlayers = representative.allPlayers;
+        item.season1Players = representative.season1Players;
+        item.season2Players = representative.season2Players;
+        item.season2TeamIds = [...representative.season2TeamIds];
+        item.playerGroupIds = [...representative.playerGroupIds];
+        item.manualPlayerIds = [...representative.manualPlayerIds];
+      });
+      if (items.some(item => stateFor(item) !== stateFor(representative))) {
+        sync();
+        touch();
+      }
+      const fields = componentRequirementEditor(representative.requirements, () => {
+        sync();
+        touch();
+      });
+      const requireAllStats = h('label', { class: 'checkline' }, h('input', {
+        type: 'checkbox',
+        checked: representative.requireAllStats,
+        onchange: event => {
+          representative.requireAllStats = event.target.checked;
           sync();
           touch();
-        });
-        const requireAllStats = h('label', { class: 'checkline' }, h('input', {
-          type: 'checkbox',
-          checked: representative.requireAllStats,
-          onchange: event => {
-            representative.requireAllStats = event.target.checked;
-            sync();
+        },
+      }), 'Require all stat requirements (otherwise any one)');
+      const syncAndTouch = () => {
+        sync();
+        touch();
+      };
+      const manualAwards = h('details', { class: 'manual-badge-awards' },
+        h('summary', {}, `Manual awards (${representative.manualPlayerIds.length})`),
+        D.signups.length ? h('div', {}, D.signups.map(signup => h('label', { class: 'checkline' },
+          h('input', {
+            type: 'checkbox',
+            checked: representative.manualPlayerIds.includes(signup.id),
+            onchange: event => {
+              if (event.target.checked) {
+                if (!representative.manualPlayerIds.includes(signup.id))
+                  representative.manualPlayerIds.push(signup.id);
+              } else {
+                representative.manualPlayerIds =
+                  representative.manualPlayerIds.filter(id => id !== signup.id);
+              }
+              syncAndTouch();
+              event.target.closest('details').querySelector('summary').textContent =
+                `Manual awards (${representative.manualPlayerIds.length})`;
+            },
+          }), `${signup.name}${signup.team ? ` — ${teamName(signup.team, 'season2')}` : ''}`))) :
+          h('p', { class: 'help' }, 'No Season 2 signups are available to award manually.'));
+      return bannerAdminCard(`reskin:${normalizedName}`, name,
+        h('p', { class: 'help', style: 'margin:0' },
+          'One shared rule applies to every sprite with this reskin name across all poses.'),
+        fields,
+        requireAllStats,
+        h('div', { class: 'badge-audiences' },
+          h('label', { class: 'checkline' }, h('input', {
+            type: 'checkbox', checked: representative.allPlayers,
+            onchange: event => {
+              representative.allPlayers = event.target.checked;
+              syncAndTouch();
+            },
+          }), 'Auto-grant to all players'),
+          h('label', { class: 'checkline' }, h('input', {
+            type: 'checkbox', checked: representative.season2Players,
+            onchange: event => {
+              representative.season2Players = event.target.checked;
+              syncAndTouch();
+            },
+          }), 'Auto-grant to Season 2 players'),
+          h('label', { class: 'checkline' }, h('input', {
+            type: 'checkbox', checked: representative.season1Players,
+            onchange: event => {
+              representative.season1Players = event.target.checked;
+              syncAndTouch();
+            },
+          }), 'Auto-grant to Season 1 players'),
+          h('p', { class: 'help', style: 'margin:0' },
+            'Auto-grants bypass stat requirements; other players can still qualify by meeting them.')),
+        playerGroupRequirements(representative, syncAndTouch),
+        season2TeamAutoGrant(representative, syncAndTouch),
+        manualAwards);
+    });
+    return bannerComponentSection('reskins', 'Reskins', null,
+      h('p', { class: 'help', style: 'margin:0' },
+        'Set unlock requirements once per reskin. Matching names share the same rules across poses and components; pose backgrounds are always shown and are not gated.'),
+      cards.length ? cards : h('div', { class: 'empty' },
+        h('b', {}, 'No reskins yet'), ' Upload pose components to create a reskin.'));
+  }
+
+  function christmasPresentSection() {
+    D.christmasPresent = D.christmasPresent && typeof D.christmasPresent === 'object'
+      ? D.christmasPresent : {
+        message: 'A Christmas present for you', previewImage: '', rewardType: '', rewardId: '',
+      };
+    if (typeof D.christmasPresent.message !== 'string')
+      D.christmasPresent.message = 'A Christmas present for you';
+    D.christmasPresentSends = Array.isArray(D.christmasPresentSends)
+      ? D.christmasPresentSends : [];
+    const config = D.christmasPresent;
+    const poseNames = new Map((D.bannerPoses || []).map(pose => [pose.id, pose.name || 'Pose']));
+    const groups = [
+      {
+        type: 'badges',
+        label: 'Badges',
+        items: (D.badges || []).filter(item => item.image
+          || (Array.isArray(item.stages) && item.stages.some(stage => stage && stage.image))),
+      },
+      { type: 'bannerPoses', label: 'Poses', items: D.bannerPoses || [] },
+      { type: 'helmetSprites', label: 'Helmets', items: (D.helmetSprites || []).filter(item => item.image) },
+      { type: 'torsoSprites', label: 'Torso', items: (D.torsoSprites || []).filter(item => item.image) },
+      { type: 'stickSprites', label: 'Sticks', items: (D.stickSprites || []).filter(item => item.image) },
+      { type: 'borderSprites', label: 'Borders', items: (D.borderSprites || []).filter(item => item.image) },
+    ];
+    const rewardFallbackNames = {
+      badges: 'Badge',
+      bannerPoses: 'Pose',
+      helmetSprites: 'Helmet',
+      torsoSprites: 'Torso',
+      stickSprites: 'Stick',
+      borderSprites: 'Border',
+    };
+    const selectedReward = `${config.rewardType || ''}:${config.rewardId || ''}`;
+    const hasSelectedReward = groups.some(group =>
+      group.items.some(item => `${group.type}:${item.id}` === selectedReward));
+    const rewardSelect = h('select', {
+      value: selectedReward,
+      onchange: event => {
+        const [type, id] = event.target.value.split(':');
+        config.rewardType = type || '';
+        config.rewardId = id || '';
+        touch();
+        draw();
+      },
+    },
+      h('option', { value: '' }, 'Choose an existing banner item'),
+      groups.filter(group => group.items.length).map(group =>
+        h('optgroup', { label: group.label }, group.items.map(item => {
+          const poseName = item.poseId ? poseNames.get(item.poseId) || 'Pose' : '';
+          const name = item.name || rewardFallbackNames[group.type];
+          return h('option', {
+            value: `${group.type}:${item.id}`,
+            selected: selectedReward === `${group.type}:${item.id}`,
+          }, `${name}${poseName ? ` — ${poseName}` : ''}`);
+        }))));
+    const previewInput = h('input', {
+      type: 'file', accept: '.png,image/png', style: 'display:none',
+      onchange: async event => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        if (!/\.png$/i.test(file.name) || file.size > 8_000_000) {
+          alert('Present preview must be a PNG no larger than 8 MB.');
+          return;
+        }
+        try {
+          const url = await upload(file);
+          if (!url) return;
+          if (!/\.png$/i.test(url)) throw new Error('The preview upload is not a PNG image.');
+          await imageDimensions(url);
+          config.previewImage = url;
+          touch();
+          draw();
+        } catch (error) {
+          alert(error.message || 'Present preview upload failed.');
+        }
+      },
+    });
+    const pendingCount = D.christmasPresentSends.reduce((total, present) =>
+      total + (Array.isArray(present.pendingPlayerIds) ? present.pendingPlayerIds.length : 0), 0);
+    const sentRows = D.christmasPresentSends.map(present => {
+      const reward = (D[present.rewardType] || []).find(item => item.id === present.rewardId);
+      const pending = Array.isArray(present.pendingPlayerIds) ? present.pendingPlayerIds.length : 0;
+      const opened = Array.isArray(present.openedPlayerIds) ? present.openedPlayerIds.length : 0;
+      return h('div', { class: 'uploaded-png-row' },
+        h('span', {}, `${reward && reward.name || 'Present'} — ${opened} opened, ${pending} pending`),
+        h('button', {
+          class: 'btn del sm',
+          type: 'button',
+          onclick: () => {
+            if (!confirm('Remove this send record and cancel any unopened deliveries?')) return;
+            D.christmasPresentSends =
+              D.christmasPresentSends.filter(item => item !== present);
             touch();
+            draw();
           },
-        }), 'Require all stat requirements (otherwise any one)');
-        return bannerAdminCard(`reskin:${key}:${representative.id}`, name,
-          fields,
-          requireAllStats,
-          h('div', { class: 'badge-audiences' },
-            h('label', { class: 'checkline' }, h('input', {
-              type: 'checkbox', checked: representative.allPlayers,
-              onchange: event => {
-                representative.allPlayers = event.target.checked;
-                sync();
-                touch();
-              },
-            }), 'Auto-grant to all players'),
-            h('label', { class: 'checkline' }, h('input', {
-              type: 'checkbox', checked: representative.season2Players,
-              onchange: event => {
-                representative.season2Players = event.target.checked;
-                sync();
-                touch();
-              },
-            }), 'Auto-grant to Season 2 players'),
-            h('label', { class: 'checkline' }, h('input', {
-              type: 'checkbox', checked: representative.season1Players,
-              onchange: event => {
-                representative.season1Players = event.target.checked;
-                sync();
-                touch();
-              },
-            }), 'Auto-grant to Season 1 players'),
-            h('p', { class: 'help', style: 'margin:0' }, 'Auto-grants bypass stat requirements; other players can still qualify by meeting them.')),
-          playerGroupRequirements(representative, sync),
-          season2TeamAutoGrant(representative, sync));
-      });
-      componentSections.push(bannerComponentSection(
-        `reskin-requirements:${key}`,
-        componentName,
-        null,
-        cards.length ? cards : h('div', { class: 'empty' },
-          h('b', {}, `No ${componentName.toLowerCase()} reskins`),
-          ' Upload matching PNGs to create one.'),
-      ));
-    }
-    return bannerComponentSection('reskin-requirements', 'Reskin Requirements', null, ...componentSections);
+        }, 'Remove'));
+    });
+    const sendButton = h('button', {
+      class: 'btn',
+      type: 'button',
+      disabled: !config.previewImage || !hasSelectedReward,
+      onclick: async event => {
+        if (!confirm('Send this present to all current player signups?')) return;
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          if (dirty && !await save({ redraw: false })) return;
+          const response = await fetch('/api/admin/christmas-present/send', { method: 'POST' });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.error || 'Could not send this present.');
+          D.christmasPresentSends.push(result.present);
+          draw();
+          const status = document.getElementById('status');
+          if (status) {
+            status.textContent = `Present sent to ${result.recipientCount} player signups.`;
+            status.className = 'status';
+          }
+        } catch (error) {
+          alert(error.message || 'Could not send this present.');
+        } finally {
+          button.disabled = false;
+        }
+      },
+    }, 'Send');
+    return bannerComponentSection('christmas-present', 'Christmas Present', null,
+      h('p', { class: 'help' },
+        'Choose a preview PNG and one existing banner item. Sending queues one present for each current player signup; each player receives only one queued present per home-page visit. Opening it unlocks the selected item without creating a new item.'),
+      field('Message above the gift', text(config, 'message', {
+        maxlength: 120,
+        placeholder: 'A Christmas present for you',
+      }), 'Shown as the title above the present.'),
+      h('div', { class: 'img', style: 'align-items:center' },
+        config.previewImage
+          ? h('img', {
+            src: config.previewImage,
+            alt: 'Christmas present preview',
+            style: 'width:140px;height:140px;object-fit:contain;background:#111013',
+          })
+          : h('span', { class: 'thumb', style: 'display:grid;place-items:center' }, 'No preview'),
+        h('div', {},
+          h('div', { class: 'f' }, 'Present preview PNG', h('small', {}, 'PNG only; maximum 8 MB.')),
+          h('div', { class: 'acts', style: 'justify-content:flex-start' },
+            h('button', {
+              class: 'btn line sm',
+              type: 'button',
+              onclick: () => previewInput.click(),
+            }, config.previewImage ? 'Replace preview' : 'Upload preview'),
+            config.previewImage ? h('button', {
+              class: 'btn del sm',
+              type: 'button',
+              onclick: () => { config.previewImage = ''; touch(); draw(); },
+            }, 'Remove') : null),
+          previewInput)),
+      field('Present reward', rewardSelect,
+        'The player will unlock this existing item when they open the present.'),
+      h('p', { class: 'help' },
+        `${D.christmasPresentSends.length} sent present${D.christmasPresentSends.length === 1 ? '' : 's'}; ${pendingCount} player deliveries still pending.`),
+      sentRows.length ? h('div', { class: 'uploaded-png-list' }, sentRows) : null,
+      sendButton);
   }
 
   async function start() {
@@ -3437,19 +3631,22 @@ const MHLA = (() => {
         ...D.bannerLayers.map(item => 'custom:' + item.id),
       ]);
       const order = Array.isArray(D.bannerDefaults.layerOrder)
-        ? D.bannerDefaults.layerOrder.filter((key, index, values) => validKeys.has(key) && values.indexOf(key) === index)
+        ? D.bannerDefaults.layerOrder.filter((key, index, values) =>
+          key !== 'background' && validKeys.has(key) && values.indexOf(key) === index)
         : [];
       if (!order.includes('border')) order.unshift('border');
       for (const key of defaultLayerOrder.slice(1))
-        if (!order.includes(key)) order.push(key);
+        if (key !== 'background' && !order.includes(key)) order.push(key);
       for (const item of D.bannerLayers) {
         const key = 'custom:' + item.id;
         if (!order.includes(key)) order.unshift(key);
       }
+      order.push('background');
       D.bannerDefaults.layerOrder = order;
       return order;
     };
     const reorderLayers = (sourceKey, targetKey) => {
+      if (sourceKey === 'background' || targetKey === 'background') return;
       const order = getLayerOrder();
       const sourceIndex = order.indexOf(sourceKey);
       const targetIndex = order.indexOf(targetKey);
@@ -4186,8 +4383,9 @@ const MHLA = (() => {
           draw();
         },
       });
-      const requirementFields = componentRequirementEditor(item.requirements, touch);
-      const requireAllStats = h('label', { class: 'checkline' }, h('input', {
+      const sharedReskin = !!pose || key === 'borderSprites';
+      const requirementFields = sharedReskin ? null : componentRequirementEditor(item.requirements, touch);
+      const requireAllStats = sharedReskin ? null : h('label', { class: 'checkline' }, h('input', {
         type: 'checkbox',
         checked: item.requireAllStats,
         onchange: event => { item.requireAllStats = event.target.checked; touch(); },
@@ -4248,7 +4446,7 @@ const MHLA = (() => {
         scaleControl,
         requirementFields,
         requireAllStats,
-        h('div', { class: 'badge-audiences' },
+        sharedReskin ? null : h('div', { class: 'badge-audiences' },
           h('label', { class: 'checkline' }, h('input', {
             type: 'checkbox', checked: item.allPlayers,
             onchange: event => { item.allPlayers = event.target.checked; touch(); },
@@ -4261,10 +4459,11 @@ const MHLA = (() => {
             type: 'checkbox', checked: item.season1Players,
             onchange: event => { item.season1Players = event.target.checked; touch(); },
           }), 'Auto-grant to Season 1 players')),
-        h('p', { class: 'help', style: 'margin:0' }, 'Auto-grants bypass stat requirements; other players can still qualify by meeting them.'),
-        playerGroupRequirements(item),
-        season2TeamAutoGrant(item),
-        manualAwards);
+        sharedReskin ? null : h('p', { class: 'help', style: 'margin:0' },
+          'Auto-grants bypass stat requirements; other players can still qualify by meeting them.'),
+        sharedReskin ? null : playerGroupRequirements(item),
+        sharedReskin ? null : season2TeamAutoGrant(item),
+        sharedReskin ? null : manualAwards);
     });
     const addButton = pose || options.noAdd ? null : h('button', { class: 'btn sm', type: 'button', onclick: () => {
           items.push({
@@ -4547,7 +4746,7 @@ const MHLA = (() => {
       h('p', { class: 'help' }, 'Borders are shared across every pose. Use files named Name_border.png, such as Gold_border.png, or add a border directly below.'),
       playerBannerSpriteSection('borderSprites', 'Border', 'border'),
       head('Poses', addPose),
-      h('p', { class: 'help' }, 'Each pose has its own Torso, Stick, Background, and Helmet reskins. Use matching Torso and Background reskin names to display them together on player banners. The Default pose contains all legacy PNGs.'),
+      h('p', { class: 'help' }, 'Each pose has its own Torso, Stick, Background, and Helmet assets. A pose’s uploaded background is always shown behind its other components, regardless of the player’s selected reskin. Manage unlock rules once in Reskins; matching reskin names share rules across poses.'),
       poses.length ? poses : h('div', { class: 'empty' }, h('b', {}, 'No poses'), 'Add a pose to begin.'),
     ];
   }
@@ -5221,6 +5420,7 @@ const MHLA = (() => {
           'Shown in slot 1 for every player until they equip a different badge in that slot.')),
         cards.length ? cards : h('div', { class: 'empty' }, h('b', {}, 'No badges yet'), 'Press Add badge to create a collectible.')),
       bannerReskinRequirementsSection(),
+      christmasPresentSection(),
       uploadedPngList(),
     ];
   }

@@ -1179,3 +1179,155 @@ body.season2-theme .btn.home-draft-watch:not(.line):not(.del):hover{
   color:#fff;
   box-shadow:none
 }
+.home-present-overlay{
+  position:fixed;
+  inset:0;
+  z-index:2000;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  background:rgba(0,0,0,.5)
+}
+.home-present-overlay[hidden],.home-present-reveal[hidden],.home-present-gift[hidden]{display:none}
+.home-present-dialog{
+  position:relative;
+  display:grid;
+  justify-items:center;
+  gap:20px;
+  width:min(380px,100%);
+  max-height:calc(100vh - 40px);
+  overflow:auto;
+  padding:24px;
+  border:0;
+  background:transparent;
+  color:var(--ink);
+  text-align:center;
+  box-shadow:none
+}
+.home-present-dialog h2{
+  margin:0;
+  color:var(--gold);
+  font:500 clamp(24px,7vw,34px) var(--disp)
+}
+.home-present-gift{
+  position:relative;
+  display:block;
+  width:190px;
+  height:170px;
+  padding:0;
+  border:0;
+  background:transparent;
+  cursor:pointer;
+  transform-origin:50% 100%;
+  animation:home-present-idle 1.6s infinite
+}
+.home-present-gift:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.home-present-gift:disabled{cursor:default}
+.home-present-gift.shake{animation:home-present-shake 1.05s both}
+.home-present-gift.open{animation:none}
+.home-present-box{position:absolute;inset:0}
+.home-present-base{
+  position:absolute;
+  left:24%;
+  bottom:12%;
+  width:52%;
+  height:53%;
+  border:3px solid #8e161e;
+  background:#bd2933
+}
+.home-present-base::before{
+  position:absolute;
+  inset:0 42%;
+  background:#e9c66e;
+  content:""
+}
+.home-present-lid{
+  position:absolute;
+  left:18%;
+  bottom:63%;
+  width:64%;
+  height:21%;
+  border:3px solid #106044;
+  background:#197451;
+  transform-origin:50% 100%;
+  animation:home-present-lid-rattle 1.6s infinite
+}
+.home-present-lid::after{
+  position:absolute;
+  inset:0 44%;
+  background:#e9c66e;
+  content:""
+}
+.home-present-bow{
+  position:absolute;
+  left:50%;
+  bottom:70%;
+  width:38px;
+  height:23px;
+  border:5px solid #e9c66e;
+  border-radius:50% 50% 0 50%;
+  transform:translateX(-50%) rotate(-12deg)
+}
+.home-present-bow::after{
+  position:absolute;
+  top:-5px;
+  left:14px;
+  width:28px;
+  height:20px;
+  border:5px solid #e9c66e;
+  border-radius:50% 50% 50% 0;
+  content:"";
+  transform:rotate(24deg)
+}
+.home-present-gift.shake #gift-lid,.home-present-gift.open #gift-lid{animation:none}
+.home-present-gift.open #gift-lid{animation:home-present-lid-open .55s ease-out forwards}
+.home-present-message{min-height:1.5em;margin:0;color:var(--muted)}
+.home-present-message.error{color:#e08474}
+.home-present-status{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  white-space:nowrap
+}
+.home-present-reveal{display:grid;justify-items:center;gap:12px;width:100%}
+.home-present-reveal img{
+  display:block;
+  width:min(260px,100%);
+  max-height:300px;
+  object-fit:contain;
+  background:transparent
+}
+@keyframes home-present-idle{
+  0%,45%,100%{transform:none}
+  50%{transform:scale(1.08,.9)}
+  56%{transform:translateY(-22px) rotate(-8deg)}
+  62%{transform:translateY(-10px) rotate(8deg)}
+  68%{transform:rotate(-7deg) scale(1.05,.94)}
+  74%{transform:rotate(6deg)}
+  80%{transform:rotate(-4deg)}
+  88%{transform:rotate(2deg)}
+}
+@keyframes home-present-lid-rattle{
+  0%,50%,72%,100%{transform:none}
+  58%{transform:translateY(-12px) rotate(-4deg)}
+  65%{transform:translateY(-3px) rotate(3deg)}
+}
+@keyframes home-present-shake{
+  0%,100%{transform:none}
+  20%{transform:rotate(-10deg) scale(1.06,.94)}
+  40%{transform:rotate(10deg) scale(.94,1.06)}
+  60%{transform:rotate(-10deg) scale(1.06,.94)}
+  78%{transform:rotate(10deg) scale(.94,1.06)}
+  90%{transform:scale(1.18,.78)}
+}
+@keyframes home-present-lid-open{
+  0%{transform:none;opacity:1}
+  100%{transform:translate(24px,-86px) rotate(22deg);opacity:.2}
+}
+@media(prefers-reduced-motion:reduce){
+  #gift,#gift-lid{animation:none!important}
+  #gift.shake{animation:none!important}
+  #gift.open #gift-lid{transform:translate(24px,-86px) rotate(22deg)}
+}
