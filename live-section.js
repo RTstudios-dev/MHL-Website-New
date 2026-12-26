@@ -9,7 +9,7 @@
   const hour = value => new Date(value).toLocaleTimeString(undefined, { timeStyle: 'short' });
 
   const card = (game, delay) => {
-    const opens = Date.parse(game.startedAt) + delay * 60000;
+    const opens = Date.parse(game.startedAt) + delay * 1000;
     const side = (team, score, other) => `<div class="sb-row${score > other ? ' win' : ''}"><span></span><span class="sb-name">${team}</span><span></span><span class="sb-s">${score}</span></div>`;
     const names = team => {
       const list = (game.players || []).filter(player => player.team === team).map(player => MHL.playerLink(player.name, player.profile));
@@ -21,23 +21,21 @@
       ${side('Blue', game.blueScore, game.redScore)}${side('Red', game.redScore, game.blueScore)}
       <div class="sb-pl">${names('Blue')}${names('Red')}</div>
       <div class="sb-foot">${game.watchable ? `<a class="btn live-watch" href="/replays?live=${encodeURIComponent(game.id)}">Watch</a>`
-        : `<span>${opens > Date.now() ? 'Can be watched from ' + esc(hour(opens)) : 'The replay appears when the game ends'}</span>`}</div></article>`;
+        : `<span>${delay < 90 ? 'Starts in a moment' : opens > Date.now() ? 'Can be watched from ' + esc(hour(opens)) : 'The replay appears when the game ends'}</span>`}</div></article>`;
   };
 
-  const draw = ({ games, delayMinutes }) => {
+  const draw = ({ games, delaySeconds, delay }) => {
     if (button) {
       button.classList.toggle('is-live', games.length > 0);
-      if (games.length) { button.href = '/replays'; button.removeAttribute('aria-disabled'); }
-      else { button.removeAttribute('href'); button.setAttribute('aria-disabled', 'true'); }
-      document.getElementById('homeWatchText').textContent = !games.length ? 'No live PUGs right now'
+      document.getElementById('homeWatchText').textContent = !games.length ? 'No live pugs - Watch Replays'
         : `LIVE · Watch ${games.length} PUG${games.length === 1 ? '' : 's'}`;
     }
     if (section) {
       section.classList.toggle('is-live', games.length > 0);
       section.innerHTML = `<div class="bh"><h2><i class="rec-dot" aria-hidden="true"></i> LIVE</h2><a class="btn line" href="/replays">Past games in 3D</a></div>`
         + (games.length
-          ? `<p class="live-delay">The picture runs ${delayMinutes} minutes behind the game. The scores here are current.</p><div class="sbs">${games.map(game => card(game, delayMinutes)).join('')}</div>`
-          : `<div class="empty"><b>No PUG is being played right now</b>Running games appear here. The picture runs ${delayMinutes} minutes behind the game.</div>`);
+          ? `<p class="live-delay">The picture runs ${esc(delay)} behind the game. The scores here are current.</p><div class="sbs">${games.map(game => card(game, delaySeconds)).join('')}</div>`
+          : `<div class="empty"><b>No PUG is being played right now</b>Running games appear here. The picture runs ${esc(delay)} behind the game.</div>`);
     }
   };
   let shown = false;
@@ -48,11 +46,11 @@
       draw(await response.json());
       shown = true;
     } catch {
-      if (!shown && button) document.getElementById('homeWatchText').textContent = 'Could not check for live PUGs';
+      if (!shown && button) document.getElementById('homeWatchText').textContent = 'Watch Replays';
       if (!shown && section) section.innerHTML = '<div class="bh"><h2>LIVE</h2><a class="btn line" href="/replays">Past games in 3D</a></div><div class="empty"><b>Could not load the live games</b>This tries again by itself.</div>';
     }
   };
   check();
-  setInterval(() => { if (!document.hidden && !(window.MHLViewer && MHLViewer.shown)) check(); }, 30000);
+  setInterval(() => { if (!document.hidden && !(window.MHLViewer && MHLViewer.shown)) check(); }, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 })();

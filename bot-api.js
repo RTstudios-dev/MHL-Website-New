@@ -21,7 +21,7 @@ const DISCORD_ID = /^\d{5,25}$/;
 const username = typed => String(typed || '').trim().replace(/^@/, '').toLowerCase();
 const USERNAME = /^[a-z0-9._]{2,32}$/;
 
-module.exports = function createBotApi({ folder, apiKey, loginReady = () => false, signedIn = () => new Set() }) {
+module.exports = function createBotApi({ folder, apiKey, loginReady = () => false, signedIn = () => new Set(), savePugs = () => false }) {
   const cache = new Map();
   let mmrCache = null;
   const codes = new Map(); // code -> { discordId, discordName, expires }
@@ -139,7 +139,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     for (const player of players.slice(0, 5000)) {
       if (!player || !DISCORD_ID.test(player.discordId)) continue;
       all[player.discordId] = {
-        mmr: rating(player.mmr), wins: rating(player.wins), losses: rating(player.losses),
+        mmr: Number.isFinite(player.mmr) && Math.abs(player.mmr) <= 1e6 ? player.mmr : null, wins: rating(player.wins), losses: rating(player.losses),
         ties: rating(player.ties), games: rating(player.games),
       };
     }
@@ -152,11 +152,12 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     try {
       const ratings = load('ratings.json', {});
       return mmrCache = new Map(Object.entries(links())
-        .filter(([, entry]) => ratings[entry.discordId] && ratings[entry.discordId].games > 0)
+        .filter(([, entry]) => ratings[entry.discordId] && ratings[entry.discordId].games > 0 && Number.isFinite(ratings[entry.discordId].mmr))
         .map(([steamId, entry]) => [steamId, ratings[entry.discordId].mmr]));
     } catch (error) {
       console.error('[bot] Could not read the PUG ratings:', error.message);
-      return new Map();
+      setTimeout(() => { mmrCache = null; }, 30000).unref(); // it is asked for many times per page: look again later
+      return mmrCache = new Map();
     }
   };
 
@@ -212,6 +213,9 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     } else if (route === 'PUT /api/bot/mmr') {
       if (!Array.isArray(body.players)) send(res, 400, { error: 'No players.' });
       else { saveRatings(body.players); send(res, 200, { ok: true }); }
+    } else if (route === 'PUT /api/bot/pug-servers') {
+      if (savePugs(body.pugs)) send(res, 200, { ok: true });
+      else send(res, 400, { error: 'The list of PUG servers is invalid.' }); // says nothing about what is in it
     } else send(res, 404, { error: 'Not found' });
     return true;
   };
@@ -248,6 +252,6 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
   };
 
   return {
-    handleBot, handlePlayer, link, recordGames, captainSetDate, mmrBySteamId,
+    handleBot, handlePlayer, link, discordOf: steamId => (linkOf(steamId) || {}).discordId || '', recordGames, captainSetDate, mmrBySteamId,
   };
 };

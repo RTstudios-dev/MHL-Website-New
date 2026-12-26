@@ -1,7 +1,9 @@
 // Everything the website does for replays and live PUGs, apart from the pages. server.js only
 // creates this and passes requests on. Settings (environment):
 //   MHL_REPLAY_API_KEY        key the game servers send, 32+ characters. Not the mod stats key.
-//   MHL_LIVE_DELAY_MINUTES    how far the live view runs behind the game; default 5
+//   MHL_LIVE_DELAY_SECONDS    how far the live view runs behind the game, at least; default 7. When the game server writes its parts more
+//                             slowly (MHL_LIVE_PART_SECONDS of the mod: 2 is good, 10 without it) the picture is as far behind as it has to be
+//   MHL_LIVE_DELAY_MINUTES    the older setting, used when only this one is there
 //   MHL_REPLAY_MAX_MB         size limit of all stored replays; default 5000
 //   MHL_REPLAY_DROP_OLD=1     at the limit, remove the oldest PUG replays instead of refusing new ones
 //   MHL_REPLAY_MIN_FREE_MB    nothing is stored when the disk has less free than this; default 2048
@@ -25,7 +27,9 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
   const off = env.MHL_REPLAYS === 'off';
   const folder = path.join(dataDir, 'replays');
   const minFree = positive(env.MHL_REPLAY_MIN_FREE_MB, 2048) * MB;
-  const delayMs = positive(env.MHL_LIVE_DELAY_MINUTES, 5) * 60 * 1000;
+  // How far behind the game the live picture is at least. MHL_LIVE_DELAY_MINUTES is the older setting and still counts when only it is there.
+  const delayMs = env.MHL_LIVE_DELAY_SECONDS === undefined && env.MHL_LIVE_DELAY_MINUTES !== undefined ? positive(env.MHL_LIVE_DELAY_MINUTES, 5) * 60 * 1000 : positive(env.MHL_LIVE_DELAY_SECONDS, 7) * 1000;
+  const inWords = seconds => seconds < 90 ? `about ${seconds} seconds` : `about ${Math.round(seconds / 60)} minutes`;
   // Replays must never take the space data.json needs.
   const roomFor = bytes => {
     try { const disk = fs.statfsSync(dataDir); return disk.bavail * disk.bsize - bytes > minFree; } catch { return true; }
@@ -35,6 +39,7 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
     maxBytes: positive(env.MHL_REPLAY_MAX_MB, 5000) * MB, maxFileBytes: MAX_FILE,
     dropOld: env.MHL_REPLAY_DROP_OLD === '1', leagueIds: () => leagueIds(readData()), roomFor,
   });
+  if (!off) setTimeout(() => store.addPeriods().catch(error => console.error('[replay] periods', error.message)), 3000).unref();
   const hiddenChat = replayChat.createHidden(folder);
   const live = createLiveGames({ folder: path.join(folder, 'live'), maxFileBytes: MAX_FILE, roomFor });
 
@@ -168,9 +173,11 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
 
   const forViewers = (req, res, p, url) => {
     if (p === '/api/replays/chat') return send(res, 200, chatOf(String(url.searchParams.get('id') || ''), false), 'application/json', { 'Cache-Control': 'no-store' });
-    if (p === '/api/replays/active')
-      return send(res, 200, { delayMinutes: Math.round(delayMs / 6000) / 10, games: off ? [] : live.active(delayMs) },
-        'application/json', { 'Cache-Control': 'no-store' });
+    if (p === '/api/replays/active') {
+      // delayMinutes: for pages that were opened before there were seconds
+      const games = off ? [] : live.active(delayMs), seconds = games.length ? Math.max(...games.map(game => game.behindSeconds)) : Math.round(delayMs / 1000);
+      return send(res, 200, { delayMinutes: Math.round(seconds / 6) / 10, delaySeconds: seconds, delay: inWords(seconds), games }, 'application/json', { 'Cache-Control': 'no-store' });
+    }
     if (p === '/api/replays') {
       const sure = replayLists.sureTeams(readData());
       return send(res, 200, { replays: store.list().map(entry => {
@@ -190,7 +197,7 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
       const part = Number.isSafeInteger(from) && from >= 0 ? live.read(id, from, delayMs) : null;
       // Not an error status: browsers would log one for every game that ends while it is watched.
       if (!part) return send(res, 200, { ended: true, replay: !!store.file(id) }, 'application/json', { 'Cache-Control': 'no-store', 'X-MHL-Ended': '1' });
-      binary(req, res, { 'Content-Length': part.bytes.length, 'Cache-Control': 'no-store', 'X-MHL-Next': part.next }, part.bytes);
+      binary(req, res, { 'Content-Length': part.bytes.length, 'Cache-Control': 'no-store', 'X-MHL-Next': part.next, 'X-MHL-Live': part.moment }, part.bytes);
       return res.end(req.method === 'HEAD' ? undefined : part.bytes);
     }
     const file = store.file(p.slice('/replays/'.length, -'.mhlr'.length));

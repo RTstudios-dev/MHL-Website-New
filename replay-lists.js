@@ -24,6 +24,7 @@ module.exports = function replayLists(data, entries, now = Date.now(), scorersOf
     const winner = entry.unfinished ? '' : entry.forfeit === 'Blue' ? 'red' : entry.forfeit === 'Red' ? 'blue' : Number.isInteger(entry.blueScore) && Number.isInteger(entry.redScore) ? ahead : '';
     return {
       id: entry.id, playedAt: entry.playedAt, seconds: entry.seconds || null, season2: !!match,
+      ...(entry.periods ? { periods: { played: entry.periods.played, overtimes: entry.periods.overtimes } } : {}),
       blueScore: entry.blueScore, redScore: entry.redScore,
       ...(blue && red ? { blue, red } : {}),
       ...(entry.pugNumber ? { pugNumber: entry.pugNumber } : {}),

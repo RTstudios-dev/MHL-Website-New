@@ -49,6 +49,7 @@
       <option value="l">Losses</option>
       <option value="g">Goals</option>
       <option value="vg">Volley Goals</option>
+      <option value="pugMmr">MMR</option>
       <option value="a">Assists</option>
       <option value="s">Saves</option>
       <option value="gameWinningGoals">Game-winning goals</option>
@@ -147,6 +148,7 @@
     return {
       g,
       vg: count('volleyGoals'),
+      pugMmr: count('pugMmr'), pugMmrDefault: !!(stats && stats.pugMmrDefault),
       a,
       s,
       w: count('wins'),
@@ -274,7 +276,7 @@
   };
   const NAMES = {
     p: 'Points', level: 'Level', gamesPlayed: 'Games played', w: 'Wins', l: 'Losses', g: 'Goals',
-    vg: 'Volley goals', a: 'Assists', s: 'Saves', stickSaves: 'Stick saves',
+    vg: 'Volley goals', pugMmr: 'MMR', a: 'Assists', s: 'Saves', stickSaves: 'Stick saves',
     bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots', goalPercentage: 'Goal %',
     gameWinningGoals: 'Game-winning goals', goalsAgainst: 'Goals against',
     blockedShots: 'Blocked shots', hits: 'Hits', takeaways: 'Takeaways',
@@ -291,7 +293,7 @@
     gamesWith30Saves: '30+ save games', donations: 'Donations', value: 'Value',
   };
   const SHORT_NAMES = {
-    p: 'P', level: 'Level', gamesPlayed: 'Games', w: 'W', l: 'L', g: 'G', vg: 'VG', a: 'A', s: 'S',
+    p: 'P', level: 'Level', gamesPlayed: 'Games', w: 'W', l: 'L', g: 'G', vg: 'VG', pugMmr: 'MMR', a: 'A', s: 'S',
     stickSaves: 'Stick saves', bodySaves: 'Body saves', passes: 'Passes', shots: 'Shots',
     gameWinningGoals: 'GWG', goalsAgainst: 'GA', blockedShots: 'Blocked shots',
     hits: 'Hits', takeaways: 'Takeaways', giveaways: 'Giveaways', faceoffs: 'Faceoffs won',
@@ -350,9 +352,11 @@
     if (metric === 'donations') return donationFormat.format(value);
     return metric === 'value' ? formatValue(value) : value;
   };
+  // Still the MMR everybody starts with: in the list, but without a place.
+  const unranked = player => key === 'pugMmr' && player.pugMmrDefault;
   const rank = () => {
     const list = [...filtered()];
-    return list.sort((x, y) => (direction === 'high' ? metricValue(y) - metricValue(x) : metricValue(x) - metricValue(y))
+    return list.sort((x, y) => (direction === 'high' ? metricValue(y) - metricValue(x) : metricValue(x) - metricValue(y)) || unranked(x) - unranked(y)
       || valueForCurrentFilter(y) - valueForCurrentFilter(x)
       || compareName(x, y));
   };
@@ -369,9 +373,9 @@
       $('leaders').innerHTML = '';
       return;
     }
-    const list = rank().filter(player => metricValue(player) > 0);
+    const list = rank().filter(player => metricValue(player) > 0 && !unranked(player));
     if (!list.length) {
-      $('leaders').innerHTML = MHL.empty('No ' + NAMES[key].toLowerCase() + ' yet', 'Leaders show here once stats or values are available.');
+      $('leaders').innerHTML = MHL.empty(key === 'pugMmr' ? 'Nobody has played for their MMR yet' : 'No ' + NAMES[key].toLowerCase() + ' yet', 'Leaders show here once stats or values are available.');
       return;
     }
     const [one, ...rest] = list;
@@ -393,12 +397,13 @@
         : MHL.empty('No Season 2 players yet', 'Season 2 signups appear here once they are added.');
       return;
     }
+    let place = 0;
     const statColumns = [...new Set([key, ...(key === 'p' ? ['g'] : []), 'a', 'w'])];
     $('all').innerHTML = `<div class="tbl-wrap player-stats-wrap"><table class="tbl player-stats-table">
       <thead><tr><th scope="col">Standing</th><th class="l" scope="col">Player</th><th class="l" scope="col">Discord username</th><th scope="col">Position</th>
         <th class="l" scope="col">Team</th>${statColumns.map(stat =>
           `<th scope="col">${esc(SHORT_NAMES[stat])}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map((player, index) => `<tr data-player-id="${esc(player.id)}"><td class="player-standing-cell" data-label="Standing">${index + 1}.</td><td class="l player-name-cell" data-label="Player"><span class="signup-person">${player.photo
+      <tbody>${rows.map(player => `<tr data-player-id="${esc(player.id)}"><td class="player-standing-cell" data-label="Standing">${unranked(player) ? '-' : ++place + '.'}</td><td class="l player-name-cell" data-label="Player"><span class="signup-person">${player.photo
         ? `<img src="${esc(player.photo)}" alt="" loading="lazy" decoding="async">`
         : `<span class="avatar" aria-hidden="true">${esc((player.name || '?').slice(0, 1).toUpperCase())}</span>`}
         <b>${nameLink(player)}</b></span></td>
@@ -441,6 +446,9 @@
     const button = event.target.closest('button[data-source]');
     if (!button) return;
     source = button.dataset.source;
+    // The MMR is of PUGs only.
+    $('statSelect').querySelector('[value=pugMmr]').hidden = $('statSelect').querySelector('[value=pugMmr]').disabled = source === 'season2';
+    if (source === 'season2' && key === 'pugMmr') $('statSelect').value = key = 'p';
     applyStatsSource();
     $('statsSource').querySelectorAll('button').forEach(item =>
       item.setAttribute('aria-pressed', String(item === button)));

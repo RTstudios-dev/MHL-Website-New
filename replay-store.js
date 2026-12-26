@@ -9,8 +9,16 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const replaySeconds = require('./replay-length');
 const replayChat = require('./replay-chat');
+const { readPeriods } = require('./replay-format');
 
 const ID = /^[0-9a-f]{32}$/;
+// How many periods and overtimes were played, as the recording says: { played, overtimes }. null when it does not say.
+const periodsIn = async file => {
+  try {
+    const list = await readPeriods(await fs.promises.readFile(file)), many = overtime => new Set(list.filter(p => !!p.overtime === overtime).map(p => p.period)).size;
+    return list.length ? { played: many(false), overtimes: many(true) } : null;
+  } catch { return null; }
+};
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, leagueIds = () => new Set(), dropOld = false, roomFor = () => true }) {
@@ -84,14 +92,31 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
         throw fail(422, 'This is not a replay this website can read.');
       const chat = replayChat.split(temporary);
       if (chat) fs.writeFileSync(fileOf(id, '.chat.json'), JSON.stringify(chat));
+      const periods = await periodsIn(temporary);
       fs.renameSync(temporary, fileOf(id, '.mhlr'));
-      fs.writeFileSync(fileOf(id, '.json'), JSON.stringify({ ...meta, seconds: replaySeconds(fileOf(id, '.mhlr')) }));
+      fs.writeFileSync(fileOf(id, '.json'), JSON.stringify({ ...meta, seconds: replaySeconds(fileOf(id, '.mhlr')), periods }));
       known = null;
     } finally {
       fs.rmSync(temporary, { force: true });
     }
     prune(id);
     return true;
+  };
+
+  // Replays from before the periods were kept: looked up once, newest first, one after the other with pauses, and written next to them.
+  const addPeriods = async (pause = 200) => {
+    for (const { id, periods } of [...list()]) {
+      if (periods !== undefined) continue;
+      const found = await periodsIn(fileOf(id, '.mhlr')), temporary = fileOf(id, `.json.${process.pid}.part`);
+      try {
+        const entry = JSON.parse(fs.readFileSync(fileOf(id, '.json'), 'utf8')); // still there, and as it is now
+        fs.writeFileSync(temporary, JSON.stringify({ ...entry, periods: found }));
+        fs.renameSync(temporary, fileOf(id, '.json'));
+        const shown = list().find(entry => entry.id === id);
+        if (shown) shown.periods = found;
+      } catch { fs.rmSync(temporary, { force: true }); /* removed meanwhile, or no room: next time */ }
+      await new Promise(resolve => setTimeout(resolve, pause).unref());
+    }
   };
 
   const file = id => ID.test(id) && fs.existsSync(fileOf(id, '.json')) && fs.existsSync(fileOf(id, '.mhlr'))
@@ -116,5 +141,5 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
 
   const usage = () => ({ replays: list().length, bytes: list().reduce((sum, entry) => sum + entry.bytes, 0), maxBytes, dropOld });
 
-  return { save, list, file, chat, since, usage };
+  return { save, list, addPeriods, file, chat, since, usage };
 };

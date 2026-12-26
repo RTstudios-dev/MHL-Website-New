@@ -83,7 +83,7 @@
         <span>View Profile</span>
       </a>
     </div>
-    <a class="btn home-watch" id="homeWatch" aria-disabled="true"><i class="rec-dot" aria-hidden="true"></i><span id="homeWatchText">Looking for live PUGs…</span></a>
+    <a class="btn home-watch" id="homeWatch" href="/replays"><i class="rec-dot" aria-hidden="true"></i><span id="homeWatchText">Watch Replays</span></a>
   </div>
 </div>
 <section class="home-player-directory" aria-label="Player directory">
@@ -105,11 +105,11 @@
   </span>
 </section>
 <section class="home-showcase" aria-label="Explore the league">
-  <a class="showcase-card showcase-player is-sign-in" id="homePlayerPanel" href="/player-login" aria-label="Player banner">
+  <a class="showcase-card showcase-player" id="homePlayerPanel" href="/player-login" aria-label="Player banner">
     <div class="mast-player-preview" id="homePlayerPreview" aria-label="Your player banner" hidden>
       <div class="mast-player-canvas" id="homePlayerCanvas"></div>
     </div>
-    <p class="mast-player-status" id="homePlayerStatus" role="status">Sign in to edit your player banner</p>
+    <p class="mast-player-status" id="homePlayerStatus" role="status">Checking your sign-in…</p>
   </a>
   <a class="showcase-card showcase-link showcase-season" href="/season-2">
     <span class="showcase-art"><img src="/mhl-league.png" alt="MHL League"></span>
@@ -265,8 +265,8 @@
         rawValue = Number(player.a) || rawValue;
     }
     const value = Number(rawValue);
-    return { signup, player, value: Number.isFinite(value) ? value : 0 };
-  }).sort((a, b) => b.value - a.value
+    return { signup, player, value: Number.isFinite(value) ? value : 0, none: podiumStat.key === 'pugMmr' && !!(!stats || stats.pugMmrDefault) };
+  }).filter(entry => !entry.none).sort((a, b) => b.value - a.value
     || String((a.signup && a.signup.name) || (a.player && a.player.name) || '')
       .localeCompare(String((b.signup && b.signup.name) || (b.player && b.player.name) || ''), undefined, { sensitivity: 'base' })
     || String((a.signup && a.signup.id) || (a.player && a.player.id) || '')
@@ -596,6 +596,7 @@
       ? signup.points
       : MHL.playerPoints(stats, position, D.site.statsPointRequirements);
     $('homePlayerDetailStats').innerHTML = MHL.playerStatCategories(stats, points, {
+      season2: selectedStatsSeason === 'season2',
       skaterValue: formatValue(Number(signup.skaterValue ?? signup.value ?? viewedPlayer.skaterValue)),
       goalieValue: formatValue(Number(signup.goalieValue ?? signup.value ?? viewedPlayer.goalieValue)),
     });
@@ -773,15 +774,13 @@
   };
 
   try {
-    const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
-    if (!sessionResponse.ok) throw new Error('Could not check player sign-in.');
-    const session = await sessionResponse.json();
+    const session = await MHL.session(showError);
     if (!session.authenticated) {
       showSignIn();
       return;
     }
 
-    const signupResponse = await fetch('/api/player/signup', { cache: 'no-cache' });
+    const signupResponse = await MHL.ask('/api/player/signup');
     const result = await signupResponse.json();
     if (signupResponse.status === 401) {
       showSignIn();

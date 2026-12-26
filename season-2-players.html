@@ -591,14 +591,12 @@
   }
   async function loadOwnEntry() {
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
-      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
-      const session = await sessionResponse.json();
+      const session = await MHL.session(message => { ownHost.innerHTML = MHL.empty('Could not load your entry yet', message); });
       if (!session.authenticated) {
         ownHost.innerHTML = '<a class="btn sign-in-entry" href="/player-login">Sign in to edit entry</a>';
         return;
       }
-      const response = await fetch('/api/player/signup', { cache: 'no-cache' });
+      const response = await MHL.ask('/api/player/signup');
       const result = await response.json();
       if (response.status === 404) {
         ownHost.innerHTML = '<a class="btn sign-in-entry" href="/sign-up">Sign Up for season 2</a>';

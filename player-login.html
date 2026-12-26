@@ -124,7 +124,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
     </form>
   </details>
 </div>
-<p id="steamStatus" role="status" aria-live="polite">Sign in with Steam to view your player profile.</p>
+<p id="steamStatus" role="status" aria-live="polite">Checking your sign-in…</p>
 <section class="profile-summary" id="profileSummary" aria-label="Player profile" hidden>
   <header class="profile-page-header">
     <div class="profile-identity-editor">
@@ -219,7 +219,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
     </section>
   </div>
 </section>
-<section class="player-login" id="loginPanel" aria-label="Steam account">
+<section class="player-login" id="loginPanel" aria-label="Steam account" hidden>
   <div class="ed">
     <a class="btn" id="steamLogin" href="/auth/steam">Sign in with Steam</a>
   </div>
@@ -447,6 +447,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       ? currentSignup.season2Points
       : currentSignup.points;
     profileTrackedStats.innerHTML = MHL.playerStatCategories(stats, Number(points) || 0, {
+      season2: seasonTwo,
       skaterValue: currentSignup.skaterValue
         ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(currentSignup.skaterValue)
         : '',
@@ -466,9 +467,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
 
   async function loadSignup() {
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
-      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
-      const session = await sessionResponse.json();
+      const session = await MHL.session(message => { steamStatus.textContent = message; });
       if (!session.authenticated) {
         form.hidden = true;
         pugLinkForm.hidden = true;
@@ -486,7 +485,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
       loginPanel.hidden = true;
       login.hidden = true;
       showProfile(null, session);
-      const response = await fetch('/api/player/signup', { cache: 'no-cache' });
+      const response = await MHL.ask('/api/player/signup');
       const result = await response.json();
       if (response.status === 404) {
         form.hidden = true;
@@ -568,6 +567,7 @@ body .profile-summary{border:0;border-radius:0;background:transparent;box-shadow
     try {
       const response = await fetch('/api/player/logout', { method: 'POST' });
       if (!response.ok) throw new Error('Sign out failed. Please try again.');
+      MHL.rememberSignIn(false);
       location.href = window.MHLSandboxUrl ? window.MHLSandboxUrl('/player-login') : '/player-login';
     } catch (error) {
       steamStatus.textContent = error.message || 'Sign out failed. Please try again.';

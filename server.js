@@ -61,7 +61,7 @@ const DEFAULT_PODIUM_STAT = 'points';
 const PODIUM_STAT_KEYS = new Set([
   'points', 'gamesPlayed', 'wins', 'losses', 'goals', 'assists', 'saves', 'shots',
   'blockedShots', 'hits', 'takeaways', 'giveaways', 'faceoffs', 'passes', 'timeOnIce',
-  'distanceSkated', 'volleyGoals', 'gameWinningGoals', 'goalsAgainst',
+  'distanceSkated', 'volleyGoals', 'gameWinningGoals', 'goalsAgainst', 'pugMmr',
 ]);
 const MHL_PRO_ADMIN_STEAM_ID = '76561198980566127';
 const MHL_PRO_ADMIN_SESSION_MS = 15 * 60 * 1000;
@@ -83,6 +83,7 @@ const trimTrackedStatGames = (games, pendingGameIds = new Set()) => {
   return Array.isArray(games) ? games : [];
 };
 
+const { readFinalScores, finalScoreFor } = require('./final-score');
 // Every game a server reports, one line per report. Append-only: nothing here is ever deleted.
 const GAME_LOG_FILE = path.join(DATA_DIR, 'games.jsonl');
 const logTrackedGame = (payload, write = line => fs.appendFileSync(GAME_LOG_FILE, line)) => {
@@ -380,6 +381,8 @@ const STATIC = {
   '/mhl-pro-panel': ['mhl-pro-panel.html', HTML],
   '/news': ['news.html', HTML],
   '/rules': ['rules.html', HTML],
+  '/pug': ['pug.html', HTML], // every /pug/<number>
+  '/pug-page.js': ['pug-page.js', JS],
   '/admin': ['admin.html', HTML],
   '/site.css': ['site.css', 'text/css; charset=utf-8'],
   '/site.js': ['site.js', JS],
@@ -1588,6 +1591,9 @@ const normalizeMhlPro = raw => {
   };
 };
 const DONATIONS_STAT_ENABLED = false;
+// MMR on banners. Off until every player has a mod that knows it (xmas10): the older one would write "MMR 0" there.
+const MMR_BANNER_ENABLED = process.env.MHL_MMR_BANNER === 'on';
+const bannerStatAllowed = stat => (DONATIONS_STAT_ENABLED || stat !== 'Donations') && (MMR_BANNER_ENABLED || stat !== 'MMR');
 const publicTrackedStats = stats => {
   const visibleStats = { ...stats };
   if (!DONATIONS_STAT_ENABLED) delete visibleStats.donations;
@@ -1601,7 +1607,7 @@ const BADGE_REQUIREMENT_KEYS = [
   'gamesWith100PercentGoalPercentage', 'gamesWith100PercentSavePercentage',
   'gamesWith10Saves', 'gamesWith20Saves', 'gamesWith30Saves',
   'gameWinningGoals', 'goalsAgainst', 'blockedShots', 'hits', 'takeaways', 'giveaways',
-  'faceoffs', 'timeOnIce', 'distanceSkated',
+  'faceoffs', 'timeOnIce', 'distanceSkated', 'pugMmr',
 ];
 const statRequirementValue = (key, value) => {
   if (key === 'timeOnIce' || key === 'distanceSkated') {
@@ -1622,7 +1628,7 @@ const ACHIEVEMENT_STAT_KEYS = [...new Set([
   ...BADGE_REQUIREMENT_KEYS,
   'gameWinningGoals', 'goalsAgainst', 'blockedShots', 'hits', 'takeaways', 'giveaways',
   'faceoffs', 'timeOnIce', 'distanceSkated',
-])].filter(key => key !== 'donations' && key !== 'level');
+])].filter(key => key !== 'donations' && key !== 'level' && key !== 'pugMmr'); // the MMR is a current value and never gives XP
 const ACHIEVEMENT_COMPONENT_COLLECTIONS = new Set([
   'badges', 'bannerPoses', 'bannerSprites', 'backgroundSprites',
   'helmetSprites', 'torsoSprites', 'stickSprites', 'puckSprites', 'borderSprites',
@@ -1831,6 +1837,7 @@ const playerAchievementsPayloadFor = (data, signup, { persist = true } = {}) => 
       data.achievementConfig,
       reset.progress,
       trackedStatsFor(data, signup.id),
+      mmrOf(signup),
     ).map(achievement => ({
       ...achievement,
       ...achievementRewardFor(data, achievement),
@@ -1852,8 +1859,8 @@ const publicAchievementsPayloadFor = (data, signup) => {
     playerAchievementsPayloadFor(view, signup, { persist: false });
   return payload;
 };
+const scorerCards = require('./scorer-card');
 const modRosterSnapshot = data => {
-  const pugMmr = botApi.mmrBySteamId();
   const seenSteamIds = new Set();
   const players = [];
   const spriteCollections = {
@@ -1913,8 +1920,9 @@ const modRosterSnapshot = data => {
     const defaultBadge = badgesById.get(defaults.badge);
     if (!selectedBadges[0] && defaultBadge && defaultBadge.image)
       selectedBadges[0] = defaultBadge.image;
-    const poseBackground = (data.backgroundSprites || []).find(sprite =>
-      sprite.poseId === poseId && sprite.image);
+    const torsoImage = resolvedSprite('torso', config.torsoSpriteId, defaults.torso);
+    const poseBackground = scorerCards.backgroundFor(data.backgroundSprites, poseId,
+      (data.torsoSprites || []).find(sprite => sprite.poseId === poseId && (config.torsoSpriteId ? sprite.id === config.torsoSpriteId : sprite.image === torsoImage)));
     const transformOrDefault = value => ({
       x: Number.isFinite(Number(value && value.x)) ? Number(value.x) : 0,
       y: Number.isFinite(Number(value && value.y)) ? Number(value.y) : 0,
@@ -1930,13 +1938,13 @@ const modRosterSnapshot = data => {
       unreadBannerNotificationCounts,
       position: signup.position,
       teamName: team ? team.name : '',
-      ...(pugMmr.has(steamId) ? { pugMmr: Math.round(pugMmr.get(steamId)) } : {}),
+      pugMmr: mmrOf(signup),
       photo: okImage(signup.photo) ? signup.photo : '',
       cardArtwork: okImage(signup.cardArtwork) ? signup.cardArtwork : '',
       bannerConfig: {
         ...config,
         equippedStats: (config.equippedStats || [])
-          .filter(stat => DONATIONS_STAT_ENABLED || stat !== 'Donations'),
+          .filter(bannerStatAllowed),
       },
       bannerDefaults: data.bannerDefaults || {},
       bannerLayers: data.bannerLayers || [],
@@ -1953,11 +1961,9 @@ const modRosterSnapshot = data => {
       statRanks: statRanksForAll.get(signup.id) || {},
       badgeImages: selectedBadges,
       bannerImage: resolvedSprite('banner', config.bannerSpriteId, defaults.banner),
-      backgroundImage: poseBackground
-        ? poseBackground.image
-        : resolvedSprite('background', config.backgroundSpriteId, defaults.background),
+      backgroundImage: poseBackground ? poseBackground.image : '',
       helmetImage: resolvedSprite('helmet', config.helmetSpriteId, defaults.helmet),
-      torsoImage: resolvedSprite('torso', config.torsoSpriteId, defaults.torso),
+      torsoImage,
       stickImage: resolvedSprite('stick', config.stickSpriteId, defaults.stick),
       puckImage: resolvedSprite('puck', config.puckSpriteId, defaults.puck),
       borderImage: resolvedSprite('border', config.borderSpriteId, defaults.border),
@@ -1981,7 +1987,7 @@ const modRosterSnapshot = data => {
       puckTransform: transformOrDefault(config.puckTransform),
       bannerTransform: transformOrDefault(config.bannerTransform),
       equippedStats: Array.isArray(config.equippedStats)
-        ? config.equippedStats.slice(0, 20).map(value => str(value, 40)).filter(Boolean)
+        ? config.equippedStats.slice(0, 20).map(value => str(value, 40)).filter(stat => stat && bannerStatAllowed(stat))
         : [],
       ...signupValues(signup),
       ...trackedStatsFor(data, signup.id),
@@ -2255,15 +2261,39 @@ const isAllowedCaptainScheduleSlot = (value, window) => {
     && new Date(time).getUTCMilliseconds() === 0
     && new Date(time).getUTCMinutes() % 15 === 0;
 };
+// Every pose keeps its own reskins: bannerConfig.poseReskins = { poseId: { helmetSpriteId, … } }. The fields directly in
+// bannerConfig are the ones of the pose in use. Only the player's own editors get poseReskins, never a public answer.
+const RESKIN_FIELDS = { bannerSpriteId: 'bannerSprites', helmetSpriteId: 'helmetSprites', torsoSpriteId: 'torsoSprites', stickSpriteId: 'stickSprites', puckSpriteId: 'puckSprites' };
+const freeReskins = (data, signup, poseId, field) => (data[RESKIN_FIELDS[field]] || []).filter(sprite =>
+  sprite.image && sprite.poseId === poseId && badgeIsUnlocked(data, signup, sprite, RESKIN_FIELDS[field]));
+// A reskin that was deleted or locked becomes '' (the default), the others stay.
+const usableReskins = (data, signup, poseId, chosen) => Object.fromEntries(Object.keys(RESKIN_FIELDS).map(field => {
+  const id = chosen && typeof chosen[field] === 'string' ? chosen[field].trim() : '';
+  return [field, id && freeReskins(data, signup, poseId, field).some(sprite => sprite.id === id) ? id : ''];
+}));
+const sameNamedReskins = (data, signup, poseId, worn) => Object.fromEntries(Object.entries(RESKIN_FIELDS).map(([field, key]) => {
+  const nameOf = sprite => String(sprite.name || '').trim().toLowerCase();
+  const from = worn[field] && (data[key] || []).find(sprite => sprite.id === worn[field]);
+  const to = from && freeReskins(data, signup, poseId, field).find(sprite => nameOf(sprite) === nameOf(from));
+  return [field, to ? to.id : ''];
+}));
+const poseReskinsFor = (data, signup) => {
+  const config = sanitizeBannerConfig(signup.bannerConfig);
+  const saved = { ...config.poseReskins, ...(config.poseId ? { [config.poseId]: config } : {}) };
+  return Object.fromEntries((data.bannerPoses || []).filter(pose => Object.hasOwn(saved, pose.id))
+    .map(pose => [pose.id, usableReskins(data, signup, pose.id, saved[pose.id])]));
+};
 const playerBannerConfigFor = (data, signup) => {
   const config = sanitizeBannerConfig(signup.bannerConfig);
   const unlockedPoses = (data.bannerPoses || [])
     .filter(pose => poseIsUnlocked(data, signup, pose));
   const defaultPose = unlockedPoses.find(pose => pose.id === data.bannerDefaults.poseId)
     || unlockedPoses[0];
-  config.poseId = unlockedPoses.some(pose => pose.id === config.poseId)
-    ? config.poseId
-    : defaultPose ? defaultPose.id : '';
+  if (!unlockedPoses.some(pose => pose.id === config.poseId)) {
+    config.poseId = defaultPose ? defaultPose.id : '';
+    Object.assign(config, config.poseReskins && config.poseReskins[config.poseId]);
+  }
+  delete config.poseReskins;
   config.backgroundSpriteId = '';
 
   const spriteFields = [
@@ -2296,13 +2326,14 @@ const playerBannerPosesFor = (data, signup) => (data.bannerPoses || []).map(pose
   season2Players: pose.season2Players,
   unlocked: poseIsUnlocked(data, signup, pose),
 }));
-const playerBannerSignupPayload = (data, signup) => {
+const playerBannerSignupPayload = (data, signup, { own = false } = {}) => {
   const stats = trackedStatsFor(data, signup.id);
   const season2Stats = trackedStatsFor(data, signup.id, true);
   const team = data.season2Teams.find(item => item.id === signup.team)
     || data.season2Teams.find(item => item.captainSignupId === signup.id);
   const values = signupValues(signup);
   const bannerConfig = playerBannerConfigFor(data, signup);
+  if (own) bannerConfig.poseReskins = poseReskinsFor(data, signup);
   return {
     id: signup.id, discord: signup.discord, name: signup.name, steam: signup.steam,
     pugOnly: signup.pugOnly === true,
@@ -2312,11 +2343,12 @@ const playerBannerSignupPayload = (data, signup) => {
     teamName: team ? team.name : '', teamLogo: team ? team.logo || '' : '',
     value: signup.position === 'Goalie' ? values.goalieValue : values.skaterValue,
     points: configuredPointsFor(data, signup, stats),
-    trackedStats: withPugMmr(publicTrackedStats(stats), botApi.mmrBySteamId().get(signupSteamId(signup))),
+    trackedStats: withPugMmr(publicTrackedStats(stats), signup),
     season2Points: configuredPointsFor(data, signup, season2Stats),
     season2TrackedStats: publicTrackedStats(season2Stats),
     ...levelBadgeFor(data, signup),
     donationsStatEnabled: DONATIONS_STAT_ENABLED,
+    mmrBannerEnabled: MMR_BANNER_ENABLED,
     badgeSlots: equippedBadgeSlotsFor(data, signup),
     badges: badgeCollectionFor(data, signup),
     bannerConfig,
@@ -2342,24 +2374,21 @@ const savePlayerBannerConfig = (data, signup, changes) => {
   const pose = (data.bannerPoses || []).find(item => item.id === requestedPoseId);
   if (!pose || !poseIsUnlocked(data, signup, pose))
     return { status: 400, error: 'The selected pose is unavailable.' };
-  const collections = {
-    bannerSpriteId: ['bannerSprites', 'banner'],
-    helmetSpriteId: ['helmetSprites', 'helmet'],
-    torsoSpriteId: ['torsoSprites', 'torso'],
-    stickSpriteId: ['stickSprites', 'stick'],
-    puckSpriteId: ['puckSprites', 'puck'],
-    borderSpriteId: ['borderSprites', 'border'],
-  };
-  for (const [field, [key]] of Object.entries(collections)) {
-    const id = typeof changes[field] === 'string' ? changes[field].trim() : '';
-    if (!id) continue;
-    const sprite = (data[key] || []).find(item => item.id === id);
-    const spriteMatchesPose = field === 'borderSpriteId'
-      ? sprite && !sprite.poseId
-      : sprite && sprite.poseId === pose.id;
-    if (!sprite || !spriteMatchesPose || !sprite.image || !badgeIsUnlocked(data, signup, sprite, key))
-      return { status: 400, error: 'One or more selected player-banner sprites are unavailable.' };
-  }
+  // What was saved for the other poses stays, also when an editor does not know poseReskins (the game's up to now).
+  const poseReskins = poseReskinsFor(data, signup), sent = changes.poseReskins;
+  const knowsPoses = !!sent && typeof sent === 'object' && !Array.isArray(sent);
+  if (knowsPoses) for (const item of data.bannerPoses || [])
+    if (Object.hasOwn(sent, item.id)) poseReskins[item.id] = usableReskins(data, signup, item.id, sent[item.id]);
+  const samePose = pose.id === currentBannerConfig.poseId;
+  let reskins = usableReskins(data, signup, pose.id, Object.fromEntries(Object.keys(RESKIN_FIELDS).map(field =>
+    [field, changes[field] === undefined && samePose ? currentBannerConfig[field] : changes[field]])));
+  // Such an editor shows another pose without any reskin. If the player left it so, the pose gets what it had.
+  if (!knowsPoses && !samePose && !Object.values(reskins).some(Boolean))
+    reskins = poseReskins[pose.id] || sameNamedReskins(data, signup, pose.id, currentBannerConfig);
+  poseReskins[pose.id] = reskins;
+  const borderId = changes.borderSpriteId === undefined ? currentBannerConfig.borderSpriteId : str(changes.borderSpriteId, 40);
+  const border = (data.borderSprites || []).find(sprite => sprite.id === borderId && sprite.image && !sprite.poseId);
+  const borderSpriteId = border && badgeIsUnlocked(data, signup, border, 'borderSprites') ? border.id : '';
   if (changes.badgeSlots !== undefined) {
     if (!Array.isArray(changes.badgeSlots) || changes.badgeSlots.length > 3)
       return { status: 400, error: 'Choose up to three badge slots.' };
@@ -2372,11 +2401,14 @@ const savePlayerBannerConfig = (data, signup, changes) => {
     signup.badgeSlots = badgeSlots;
   }
   const equippedStats = Array.isArray(changes.equippedStats)
-    ? changes.equippedStats.slice(0, 20).map(value => str(value, 40)).filter(Boolean)
+    ? changes.equippedStats.slice(0, 20).map(value => str(value, 40)).filter(stat => stat && (stat !== 'MMR' || MMR_BANNER_ENABLED))
     : [];
   signup.bannerConfig = sanitizeBannerConfig({
     ...currentBannerConfig,
     ...changes,
+    ...reskins,
+    borderSpriteId,
+    poseReskins,
     poseId: pose.id,
     backgroundSpriteId: '',
     equippedStats,
@@ -2700,8 +2732,18 @@ const migrateTrackedStats = data => {
   data.trackedStatsMigrationVersion = 1;
   return true;
 };
-// PUG MMR belongs to the PUG stats only, and only for players who have it.
-const withPugMmr = (stats, mmr) => mmr === undefined ? stats : { ...stats, pugMmr: mmr };
+// The MMR everybody starts with: STARTING_MMR of the bot (queue-logic.js). It is only shown, never saved: what the bot sends takes its place.
+const DEFAULT_MMR = 1000;
+// The MMR a player has played for, from the bot, as a whole number; undefined before the first PUG. Only this one is ranked.
+const playedMmrOf = signup => {
+  const mmr = signup && botApi.mmrBySteamId().get(signupSteamId(signup));
+  return typeof mmr === 'number' && Math.abs(mmr) <= 1e6 ? Math.round(mmr) : undefined;
+};
+// The MMR players see. Always a whole number: with anything else the game's mod cannot read the whole roster. It belongs to the PUG stats only and
+// is never kept with the counted stats: nothing may add it up per game, give XP for it, or take it from an import or a correction.
+const mmrOf = signup => playedMmrOf(signup) ?? DEFAULT_MMR;
+// pugMmrDefault: nobody has played for it, so lists give it no place.
+const withPugMmr = (stats, signup) => ({ ...stats, pugMmr: mmrOf(signup), ...(playedMmrOf(signup) === undefined ? { pugMmrDefault: true } : {}) });
 // What the bot may know about a player, by Steam ID.
 const botDirectory = data => ({
   teams: (data.season2Teams || []).map(team => ({ id: team.id, name: team.name })),
@@ -2712,7 +2754,6 @@ const botDirectory = data => ({
   })(new Map((data.signups || []).map(signup => [signupSteamId(signup), signup])), require('./league-feed').teamOf(data)),
 });
 const attachTrackedStats = data => {
-  const pugMmr = botApi.mmrBySteamId();
   const levelsBySignupId = new Map(data.signups.map(signup => [
     signup.id,
     playerLevelFor(data, signup),
@@ -2720,7 +2761,7 @@ const attachTrackedStats = data => {
   data.signups = data.signups.map(signup => ({
     ...signup,
     level: levelsBySignupId.get(signup.id) || 1,
-    trackedStats: withPugMmr(publicTrackedStats(trackedStatsFor(data, signup.id)), pugMmr.get(signupSteamId(signup))),
+    trackedStats: withPugMmr(publicTrackedStats(trackedStatsFor(data, signup.id)), signup),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, signup.id, true)),
   }));
   const statRanksForAll = bannerStatRankingsForAll(data);
@@ -2731,7 +2772,7 @@ const attachTrackedStats = data => {
   data.players = data.players.map(player => ({
     ...player,
     level: levelsBySignupId.get(player.signupId) || 1,
-    trackedStats: publicTrackedStats(statsBySignupId.get(player.signupId) || emptyTrackedStats()),
+    trackedStats: publicTrackedStats(statsBySignupId.get(player.signupId) || withPugMmr(emptyTrackedStats(), null)),
     season2TrackedStats: publicTrackedStats(trackedStatsFor(data, player.signupId, true)),
   }));
   return data;
@@ -2930,6 +2971,7 @@ const statRequirementsMet = (data, signup, requirements, requireAllStats) => {
     gamesWith20Saves: stats.gamesWith20Saves,
     gamesWith30Saves: stats.gamesWith30Saves,
     points: configuredPointsFor(data, signup, stats),
+    pugMmr: mmrOf(signup),
   };
   if (!DONATIONS_STAT_ENABLED && num(requirements && requirements.donations) > 0)
     return false;
@@ -3105,10 +3147,12 @@ const bannerStatRankings = (data, currentSignup) =>
   bannerStatRankingsForAll(data).get(currentSignup.id) || {};
 const bannerStatRankingsForAll = data => {
   const statsById = new Map(data.signups.map(signup => [signup.id, trackedStatsFor(data, signup.id)]));
+  const mmrById = new Map(data.signups.map(signup => [signup.id, playedMmrOf(signup)])); // nobody is first without having played
   const statValue = (signup, stat) => {
     const stats = statsById.get(signup.id);
     const values = {
       Goals: stats.goals,
+      MMR: mmrById.get(signup.id),
       'Volley Goals': stats.volleyGoals,
       Assists: stats.assists,
       Saves: stats.saves,
@@ -3160,7 +3204,7 @@ const bannerStatRankingsForAll = data => {
     'Save Percentage', 'Games Scored In', 'Donations', 'Games With 100% Goal Percentage',
     '3-Goal Games', '5-Goal Games', '10-Goal Games',
     '100% Save Percentage Games', '10-Save Games', '20-Save Games', '30-Save Games',
-    'Skater Value', 'Goalie Value',
+    'Skater Value', 'Goalie Value', 'MMR',
   ].filter(stat => DONATIONS_STAT_ENABLED || stat !== 'Donations');
   const all = new Map();
   for (const stat of statNames) {
@@ -3297,8 +3341,12 @@ const sanitizeBannerConfig = value => {
     ? config.badgeTransforms.slice(0, 3).map(sanitizeTransform)
     : [];
   while (badgeTransforms.length < 3) badgeTransforms.push(sanitizeTransform(null));
+  const poseReskins = Object.entries(config.poseReskins && typeof config.poseReskins === 'object' ? config.poseReskins : {})
+    .filter(([poseId, reskins]) => /^[\w-]{1,40}$/.test(poseId) && poseId !== '__proto__' && reskins && typeof reskins === 'object').slice(0, 100)
+    .map(([poseId, reskins]) => [poseId, Object.fromEntries(Object.keys(RESKIN_FIELDS).map(field => [field, str(reskins[field], 40)]))]);
   return {
     poseId: str(config.poseId, 40),
+    ...(poseReskins.length ? { poseReskins: Object.fromEntries(poseReskins) } : {}),
     bannerSpriteId: str(config.bannerSpriteId, 40),
     bannerTransform: sanitizeTransform(config.bannerTransform),
     backgroundSpriteId: str(config.backgroundSpriteId, 40),
@@ -3717,7 +3765,7 @@ function sanitize(d) {
     'goalPercentage', 'savePercentage', 'goalieGames', 'skaterGames', 'points', 'gamesScoredIn',
     'gamesWith3Goals', 'gamesWith5Goals', 'gamesWith10Goals',
     'gamesWith100PercentGoalPercentage', 'gamesWith100PercentSavePercentage', 'gamesWith10Saves',
-    'gamesWith20Saves', 'gamesWith30Saves',
+    'gamesWith20Saves', 'gamesWith30Saves', 'pugMmr',
   ];
   const poseIds = new Set();
   const bannerPoses = (Array.isArray(d.bannerPoses) ? d.bannerPoses : []).slice(0, 100).map(source => {
@@ -3921,7 +3969,11 @@ function sanitize(d) {
     borderSprites: new Set(borderSprites.map(item => item.id)),
   });
   signups.forEach(signup => {
-    if (!poseIds.has(signup.bannerConfig.poseId)) signup.bannerConfig.poseId = defaultPose.id;
+    const config = signup.bannerConfig;
+    if (config.poseReskins)
+      config.poseReskins = Object.fromEntries(Object.entries(config.poseReskins).filter(([poseId]) => poseIds.has(poseId)));
+    if (!poseIds.has(config.poseId))
+      Object.assign(config, config.poseReskins && config.poseReskins[defaultPose.id], { poseId: defaultPose.id });
     signup.badgeSlots = [0, 1, 2].map(index => {
       const badgeId = signup.badgeSlots[index] || '';
       return validBadgeIds.has(badgeId) ? badgeId : '';
@@ -4788,6 +4840,7 @@ const applyStatsReportsToBucket = (data, reports, seasonTwo) => {
             gameId: report.gameId,
             gameStats: stats,
             lifetimeStats,
+            mmr: mmrOf((data.signups || []).find(signup => signup.id === signupId)),
             lifetimeStatsBefore: seasonTwo
               ? lifetimeStats
               : trackedStatsBeforeGame(lifetimeStats, stats),
@@ -4842,26 +4895,55 @@ const applyStatsReports = (data, reports) => {
   return combined;
 };
 
-const season2TeamsForPlayers = (data, players) => {
+// Who played on which side: { Blue, Red, everyoneLinked }, each side a list with the team of every linked player, '' for one without a team.
+const season2LineUp = (data, players) => {
   const season2TeamIds = new Set((data.season2Teams || []).map(team => team.id));
+  const linked = linkedSteamIds(data);
   const signupBySteamId = new Map();
+  const twice = new Set();
   for (const signup of data.signups || []) {
     const steamId = signupSteamId(signup);
-    if (!steamId) continue;
-    if (signupBySteamId.has(steamId)) return null;
+    if (signupBySteamId.has(steamId)) twice.add(steamId);
     signupBySteamId.set(steamId, signup);
   }
-
-  const teams = { Blue: new Set(), Red: new Set() };
-  if (!Array.isArray(players) || !players.length) return null;
-  for (const player of players) {
-    const signup = signupBySteamId.get(player.steamId);
-    if (!signup || !season2TeamIds.has(signup.team)) return null;
-    teams[player.team].add(signup.team);
+  const sides = { Blue: new Map(), Red: new Map() }, size = { Blue: new Set(), Red: new Set() };
+  let everyoneLinked = true;
+  for (const { steamId, team } of Array.isArray(players) ? players : []) {
+    if (!sides[team]) continue;
+    size[team].add(steamId);
+    if (!linked.has(steamId)) { everyoneLinked = false; continue; }
+    const signup = signupBySteamId.get(steamId);
+    sides[team].set(steamId, signup && !twice.has(steamId) && season2TeamIds.has(signup.team) ? signup.team : '');
   }
-  if (teams.Blue.size !== 1 || teams.Red.size !== 1) return null;
-  const blueTeamId = [...teams.Blue][0], redTeamId = [...teams.Red][0];
-  return blueTeamId !== redTeamId ? { blueTeamId, redTeamId } : null;
+  return { Blue: [...sides.Blue.values()], Red: [...sides.Red.values()], everyoneLinked, smallest: Math.min(size.Blue.size, size.Red.size) };
+};
+// The two teams of a Season 2 game, or null for a PUG: every linked player of a side is on the same team, the other side on another one, and
+// there are at least two of them on each side. One linked player from elsewhere, or without a team, makes it a PUG. Who is not linked does not
+// count, and neither does the number of players.
+const season2TeamsForPlayers = (data, players) => {
+  const { Blue, Red } = season2LineUp(data, players);
+  if (Blue.length < 2 || Red.length < 2) return null;
+  const [blueTeamId] = Blue, [redTeamId] = Red;
+  if (!blueTeamId || !redTeamId || blueTeamId === redTeamId) return null;
+  return Blue.every(id => id === blueTeamId) && Red.every(id => id === redTeamId) ? { blueTeamId, redTeamId } : null;
+};
+// Probably two teams with an open match against each other, but not certain: somebody from elsewhere helped out, or only one player of a side is
+// linked. A person has to look at it, it must not become a PUG without notice. A PUG without doubt: one player on a side, both sides have players
+// of the other team, or no side has two players of its team.
+const unclearSeason2Teams = (data, players, playedAt) => {
+  const { Blue, Red, smallest } = season2LineUp(data, players);
+  if (smallest < 2 || season2TeamsForPlayers(data, players)) return null;
+  const count = (side, teamId) => side.filter(id => id === teamId).length;
+  const mostOf = side => { // the team with the most players of a side, all of them when it is a tie
+    const ids = [...new Set(side)].filter(Boolean), most = Math.max(...ids.map(id => count(side, id)));
+    return ids.filter(id => count(side, id) === most);
+  };
+  for (const blueTeamId of mostOf(Blue)) for (const redTeamId of mostOf(Red)) {
+    if (blueTeamId === redTeamId || (Blue.includes(redTeamId) && Red.includes(blueTeamId))) continue;
+    if (Math.max(count(Blue, blueTeamId), count(Red, redTeamId)) < 2) continue;
+    if (findScheduledSeason2Slot(data, { blueTeamId, redTeamId, playedAt })) return { blueTeamId, redTeamId };
+  }
+  return null;
 };
 
 const processLiveTrackedReport = (data, report) => {
@@ -4908,14 +4990,10 @@ const processLiveTrackedReport = (data, report) => {
   if (report.players.length) game.players = report.players;
   if (!report.completed) return { accepted: addedEvents, ignored: 0, changed: true };
 
-  // A declared match type decides; only without one do the rosters. A league game whose rosters do
-  // not name two teams still waits for review as Season 2, with the teams unknown.
-  const rosterTeams = season2TeamsForPlayers(data, game.players);
-  const linkedPlayerCount = new Set(game.players
-    .map(player => player && player.steamId)
-    .filter(steamId => /^\d{17}$/.test(String(steamId || '')))).size;
-  const leagueGame = linkedPlayerCount > 6 ||
-    (report.matchType ? report.matchType === 'league' : !!rosterTeams);
+  // Held for review as Season 2: two teams against each other, also when the game was marked as a PUG, and every game the server calls a league
+  // game. When its players do not name the two teams, it waits with the teams unknown.
+  const rosterTeams = season2TeamsForPlayers(data, game.players) || unclearSeason2Teams(data, game.players, game.playedAt);
+  const leagueGame = report.matchType === 'league' || !!rosterTeams;
   const teams = leagueGame ? rosterTeams || { blueTeamId: '', redTeamId: '' } : null;
   const trackedTarget = teams ? 'season2' : 'pug';
   recordTrackedGameReports(data, {
@@ -5147,59 +5225,58 @@ const fillScheduledSeason2TrackedGameScore = (data, trackedMatch, score) => {
   return match;
 };
 
-const autoClassifyTrackedStatGames = data => {
-  const existingMatchIds = new Set((data.season2TrackedMatches || []).map(match => match.id));
-  const hiddenGameIds = new Set(Array.isArray(data.hiddenTrackedGameIds)
-    ? data.hiddenTrackedGameIds
-    : []);
-  let changed = false;
-  for (const game of Array.isArray(data.trackedStatGames) ? data.trackedStatGames : []) {
-    if (!game || game.target !== 'pug' || existingMatchIds.has(game.id) ||
-        hiddenGameIds.has(game.id)) continue;
-    const outcomes = [];
-    let canClassify = true;
-    for (const [signupId, stats] of Object.entries(game.playerStats || {})) {
-      if (!stats || typeof stats !== 'object') continue;
-      const hasStats = [...TRACKED_STAT_KEYS].some(key => trackedStatValue(key, stats[key]) > 0);
-      if (!hasStats) continue;
-      const signup = (data.signups || []).find(item => item.id === signupId);
-      const team = (data.season2Teams || []).find(item => item.id === (signup && signup.team));
-      const won = num(stats.wins, Number.MAX_SAFE_INTEGER) > 0;
-      const lost = num(stats.losses, Number.MAX_SAFE_INTEGER) > 0;
-      if (!signup || !team || won === lost) {
-        canClassify = false;
-        break;
-      }
-      outcomes.push({ teamId: team.id, won });
-    }
-    if (!canClassify || outcomes.length < 2) continue;
-    const winners = new Set(outcomes.filter(item => item.won).map(item => item.teamId));
-    const losers = new Set(outcomes.filter(item => !item.won).map(item => item.teamId));
-    if (winners.size !== 1 || losers.size !== 1 || [...winners][0] === [...losers][0]) continue;
-
+// Imported games count as PUGs at once. Each one is looked at once, when its end is imported for the first time, never again later: an old PUG must
+// not become a league game because its players joined teams since then.
+//   accepted at once   two teams (season2TeamsForPlayers), everybody linked, an open match in the schedule, played in the last 24 hours
+//   waits for review   two teams, but one of the other three is missing or the score is a tie; or unclearSeason2Teams
+//   PUG                everything else
+const REVIEW_NEW_MS = 24 * 60 * 60 * 1000;
+const newlyFinished = (data, reports) => {
+  const known = new Set(Array.isArray(data.modStatEventIds) ? data.modStatEventIds : []);
+  return reports.filter(report => report.completed && report.target === 'pug' && report.events.some(event => !known.has(event.eventId)))
+    .sort((a, b) => String(a.playedAt || '').localeCompare(String(b.playedAt || ''))); // the games of a series in their order
+};
+// Adds the stats of a game that is counted as a PUG to Season 2 and enters its result. false when its stats are not there or are in Season 2 already.
+const acceptImportedSeason2Game = (data, trackedMatch) => {
+  const game = (data.trackedStatGames || []).find(item => item && item.id === trackedMatch.id);
+  if (!game || game.target !== 'pug') return false;
+  addTrackedGameToSeason2Stats(data, game);
+  game.target = 'both';
+  return true;
+};
+const autoClassifyTrackedStatGames = (data, finished) => {
+  for (const report of finished) {
+    const game = (data.trackedStatGames || []).find(item => item && item.id === report.gameId);
+    if (!game || game.target !== 'pug' || (data.hiddenTrackedGameIds || []).includes(game.id)
+        || (data.season2TrackedMatches || []).some(match => match.id === game.id)) continue;
+    const exact = season2TeamsForPlayers(data, report.players);
+    const teams = exact || unclearSeason2Teams(data, report.players, report.playedAt);
+    if (!teams) continue;
     const trackedMatch = {
       id: game.id,
       matchNumber: game.matchNumber,
-      status: 'accepted',
+      status: 'pending',
       playedAt: game.playedAt || '',
-      recordedAt: game.recordedAt || new Date().toISOString(),
-      acceptedAt: new Date().toISOString(),
-      blueTeamId: [...winners][0],
-      redTeamId: [...losers][0],
-      source: 'auto-team-results',
+      recordedAt: new Date().toISOString(),
+      ...teams,
+      blueScore: report.blueScore, // the final score, not the added-up goals of the players
+      redScore: report.redScore,
+      playerCount: report.players.length,
+      players: report.players,
+      source: 'stats-import', // its stats are in trackedStatGames, counted as a PUG
     };
-    const score = trackedGameScoreForTeams(data, game, trackedMatch.blueTeamId, trackedMatch.redTeamId);
-    trackedMatch.blueScore = score.blue;
-    trackedMatch.redScore = score.red;
-    trackedMatch.playerCount = outcomes.length;
-    addTrackedGameToSeason2Stats(data, game);
-    game.target = 'both';
-    fillScheduledSeason2TrackedGameScore(data, trackedMatch, score);
+    const recent = Math.abs(Date.now() - Date.parse(report.playedAt || '')) < REVIEW_NEW_MS;
+    if (exact && recent && report.blueScore !== report.redScore && season2LineUp(data, report.players).everyoneLinked && findScheduledSeason2Slot(data, trackedMatch)
+        && acceptImportedSeason2Game(data, trackedMatch)) {
+      fillScheduledSeason2Result(data, trackedMatch);
+      trackedMatch.status = 'accepted';
+      trackedMatch.acceptedAt = new Date().toISOString();
+      trackedMatch.source = 'auto-schedule';
+      delete trackedMatch.players;
+    }
+    data.season2TrackedMatches = Array.isArray(data.season2TrackedMatches) ? data.season2TrackedMatches : [];
     data.season2TrackedMatches.unshift(trackedMatch);
-    existingMatchIds.add(game.id);
-    changed = true;
   }
-  return changed;
 };
 
 const prepareStatsImport = require('./stats-import-reports')({
@@ -5216,7 +5293,9 @@ const importStatsReports = (rawReports, logContext = null) => {
   }
 
   const data = readData();
+  const finished = newlyFinished(data, normalized.reports);
   const result = applyStatsReports(data, normalized.reports);
+  if (!result.error) autoClassifyTrackedStatGames(data, finished);
   if (result.error) {
     if (logContext) {
       appendStatsImportLog(data, { ...logContext, status: 'failed', error: result.error });
@@ -5534,7 +5613,13 @@ const handleStatsPush = async (req, res) => {
   }
 };
 
+const createPugJoin = require('./pug-join');
+const pugJoin = createPugJoin({
+  send: (...args) => send(...args), readBody: (...args) => readBody(...args), requestOrigin: req => requestOrigin(req), playerSession: req => playerSession(req),
+  discordOf: steamId => botApi.discordOf(steamId), currentSandbox, allow: req => allowPublic(publicLimitKey('pug-join', req), 30, 10 * 60 * 1000),
+});
 const botApi = require('./bot-api')({
+  savePugs: pugs => pugJoin.save(pugs),
   folder: path.join(DATA_DIR, 'bot'), apiKey: String(process.env.MHL_BOT_API_KEY || '').trim(), loginReady: () => discordLogin.ready(), signedIn: () => signedInSteamIds(),
 });
 const discordLogin = require('./discord-login')({
@@ -5565,7 +5650,7 @@ const matchHistory = require('./match-history')({
   replays: () => replayRoutes.store.list(), send: (...args) => send(...args), allowPublic, limitKey: publicLimitKey,
   sandboxed: () => !!currentSandbox(),
 });
-const scorerCard = require('./scorer-card')({ configOf: playerBannerConfigFor, badgesOf: badgeCollectionFor, slotsOf: equippedBadgeSlotsFor, unlocked: badgeIsUnlocked });
+const scorerCard = scorerCards({ configOf: playerBannerConfigFor, badgesOf: badgeCollectionFor, slotsOf: equippedBadgeSlotsFor, unlocked: badgeIsUnlocked });
 const cardsMade = new WeakMap(); // per copy of the data: a player is often the best of several games
 const topScorersOf = (data, id) => {
   if (!cardsMade.has(data)) cardsMade.set(data, new Map());
@@ -5596,6 +5681,8 @@ const handleRequest = async (req, res) => {
     if (await botApi.handleBot({ req, res, pathname: p, url, send, readBody, directory: () => botDirectory(readData()), readData, steamIdOf: signupSteamId })) return;
     if (await botApi.handlePlayer({ req, res, pathname: p, send, readBody, playerSession, currentSandbox, requestOrigin,
       allow: () => allowPublic(publicLimitKey('discord-link', req), 20, 10 * 60 * 1000) })) return;
+    if (await pugJoin.handle(req, res, p)) return;
+    if (createPugJoin.PAGE.test(p) && (req.method === 'GET' || req.method === 'HEAD')) p = '/pug';
     if (await discordLogin.handle({ req, res, pathname: p, url })) return;
     if (p === '/api/admin/website-testing/session' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 401, { error: 'Admin sign-in required.' });
@@ -5806,7 +5893,7 @@ const handleRequest = async (req, res) => {
         if (!isAdmin(req) || !proof || proof.adminToken !== adminToken || proof.expires <= Date.now())
           return send(res, 401, 'Re-enter the admin password before Steam sign-in.', 'text/plain; charset=utf-8');
       }
-      const returnPath = ['/sign-up', '/replays', '/mhl-pro', '/mhl-pro-panel', '/mhl-pro-admin', '/link-discord'].includes(requestedReturnPath)
+      const returnPath = ['/sign-up', '/replays', '/mhl-pro', '/mhl-pro-panel', '/mhl-pro-admin', '/link-discord'].includes(requestedReturnPath) || createPugJoin.PAGE.test(requestedReturnPath || '')
         ? requestedReturnPath : '/player-login';
       steamStates.set(state, { returnTo, realm, returnPath, expires: Date.now() + STEAM_STATE_MS });
       const login = new URL(STEAM_OPENID);
@@ -6017,7 +6104,7 @@ const handleRequest = async (req, res) => {
       if (payload.action === 'achievements')
         return send(res, 200, playerAchievementsPayloadFor(data, signup));
       if (payload.action === 'load')
-        return send(res, 200, { signup: playerBannerSignupPayload(data, signup) });
+        return send(res, 200, { signup: playerBannerSignupPayload(data, signup, { own: true }) });
 
       const changes = payload.bannerConfig;
       if (!changes || typeof changes !== 'object' || Array.isArray(changes))
@@ -7376,7 +7463,7 @@ const handleRequest = async (req, res) => {
       return send(res, 200, {
         profileUrl: player.profileUrl,
         donationsStatEnabled: DONATIONS_STAT_ENABLED,
-        signup: playerBannerSignupPayload(data, signup),
+        signup: playerBannerSignupPayload(data, signup, { own: true }),
       });
     }
     if (p === '/api/player/pug-profile' && ['POST', 'PUT'].includes(req.method)) {
@@ -7654,6 +7741,10 @@ const handleRequest = async (req, res) => {
       if (!score.players.some(player => player.team === 'Blue') ||
           !score.players.some(player => player.team === 'Red'))
         return send(res, 409, { error: 'The tracked game has no linked players on both selected teams.' });
+      // The result is the final score. The added-up goals are only for games nobody has reported a final score of.
+      const teamBySteamId = new Map((data.signups || []).map(signup => [signupSteamId(signup), signup.team]));
+      const gameLog = fs.existsSync(GAME_LOG_FILE) ? fs.readFileSync(GAME_LOG_FILE, 'utf8') : '';
+      Object.assign(score, finalScoreFor(readFinalScores(gameLog, game.id).get(game.id), blueTeamId, redTeamId, steamId => teamBySteamId.get(steamId)));
       const trackedMatch = {
         id: game.id,
         matchNumber: game.matchNumber,
@@ -7724,13 +7815,18 @@ const handleRequest = async (req, res) => {
         return send(res, 409, { error: 'Choose two different Season 2 teams before accepting this match.' });
       }
 
-      const normalized = normalizeStatsReports(Array.isArray(trackedMatch.reports)
-        ? trackedMatch.reports
-        : [trackedMatch.report]);
-      if (normalized.error)
-        return send(res, 409, { error: 'The pending tracked match data is invalid and cannot be accepted.' });
-      const result = applyStatsReports(data, normalized.reports);
-      if (result.error) return send(res, 409, { error: result.error });
+      if (trackedMatch.source === 'stats-import') {
+        if (!acceptImportedSeason2Game(data, trackedMatch))
+          return send(res, 409, { error: 'The stats of this match are no longer there, so it cannot be accepted.' });
+      } else {
+        const normalized = normalizeStatsReports(Array.isArray(trackedMatch.reports)
+          ? trackedMatch.reports
+          : [trackedMatch.report]);
+        if (normalized.error)
+          return send(res, 409, { error: 'The pending tracked match data is invalid and cannot be accepted.' });
+        const result = applyStatsReports(data, normalized.reports);
+        if (result.error) return send(res, 409, { error: result.error });
+      }
 
       const fixture = fillScheduledSeason2Result(data, trackedMatch);
       trackedMatch.status = 'accepted';
@@ -7796,8 +7892,10 @@ const handleRequest = async (req, res) => {
       if (normalized.error) return send(res, 400, { error: normalized.error });
 
       const data = readData();
+      const finished = newlyFinished(data, normalized.reports);
       const result = applyStatsReports(data, normalized.reports);
       if (result.error) return send(res, 409, { error: result.error });
+      autoClassifyTrackedStatGames(data, finished);
       if (result.accepted > 0 || result.achievementProgressChanged || result.profilesChanged)
         writeData(data);
       const { profilesChanged, ...response } = result;
@@ -7883,7 +7981,6 @@ const handleRequest = async (req, res) => {
       // logoUrl: pages swap the wordmark for the logo when there is one
       const logo = findLogo();
       const data = readData();
-      if (isAdmin(req) && autoClassifyTrackedStatGames(data)) writeData(data);
       const hasMhlProAdminAccess = isAdmin(req) && !!mhlProAdminSession(req);
       data.site = data.site && typeof data.site === 'object' ? { ...data.site } : { ...EMPTY.site };
       data.site.podiumStat = normalizePodiumStat(data.site.podiumStat);

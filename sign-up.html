@@ -14,6 +14,7 @@
 .signup{max-width:680px;display:grid;gap:20px}
 .steam-options{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end}
 .steam-option{display:grid;gap:6px;align-content:end;color:var(--muted);font-size:14px}
+.steam-option[hidden]{display:none}
 .steam-option .btn{width:100%}
 .steam-status{min-height:1.5em;font-size:13px}
 .signup .ed{background:var(--card);border-top:1px solid var(--rule);padding:24px;display:grid;gap:18px}
@@ -71,9 +72,11 @@
         <small>Enter your public Steam profile URL. If it does not contain your Steam ID, you will be asked to enter it.</small>
       </label>
       <div class="steam-option">
-        <span>Or sign in and add it automatically</span>
-        <a class="btn" href="/auth/steam?return=%2Fsign-up">Sign in with Steam</a>
-        <p id="steamStatus" class="steam-status" role="status" aria-live="polite"></p>
+        <div class="steam-option" id="steamSignIn" hidden>
+          <span>Or sign in and add it automatically</span>
+          <a class="btn" href="/auth/steam?return=%2Fsign-up">Sign in with Steam</a>
+        </div>
+        <p id="steamStatus" class="steam-status" role="status" aria-live="polite">Checking your sign-in…</p>
       </div>
     </div>
     <label id="steamIdField" hidden>17-digit Steam ID
@@ -218,14 +221,16 @@
 
   async function fillSteamProfile() {
     const loginStatus = new URLSearchParams(location.search).get('steam');
+    const signIn = document.getElementById('steamSignIn');
     if (loginStatus === 'failed') {
+      signIn.hidden = false;
       steamStatus.textContent = 'Steam sign-in could not be completed. You can enter the profile link manually.';
       return;
     }
     try {
-      const response = await fetch('/api/player/me', { cache: 'no-cache' });
-      if (!response.ok) throw new Error('Could not check Steam sign-in.');
-      const player = await response.json();
+      const player = await MHL.session(message => { steamStatus.textContent = message + ' You can enter the profile link manually.'; });
+      signIn.hidden = player.authenticated;
+      steamStatus.textContent = '';
       if (!player.authenticated) return;
       if (player.profileLookupFailed) {
         steamStatus.textContent = 'Steam could not resolve your profile URL. Try again later or enter it manually.';

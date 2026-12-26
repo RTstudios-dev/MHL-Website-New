@@ -1,7 +1,7 @@
 // Built from rink-viewer/ with: node rink-viewer/build.mjs. Change the sources there, not this file.
 
 // core/index.js
-import * as THREE13 from "/three.module.min.js";
+import * as THREE15 from "/three.module.min.js";
 
 // core/playback.js
 var GAP = 500;
@@ -309,8 +309,8 @@ function createContacts(world) {
     }
     for (const bar2 of world.bars || []) {
       if (Math.abs(p[0] - bar2.x) > bar2.halfWidth + puck.radius) continue;
-      const y = p[1] - bar2.y, z = p[2] - bar2.z, need = bar2.radius + low, flat2 = bar2.radius + puck.radius;
-      const d = Math.hypot(y / need, z / flat2);
+      const y = p[1] - bar2.y, z = p[2] - bar2.z, need = bar2.radius + low, flat3 = bar2.radius + puck.radius;
+      const d = Math.hypot(y / need, z / flat3);
       if (d < 1 && d > 1e-4) {
         p[1] += y * (1 / d - 1);
         p[2] += z * (1 / d - 1);
@@ -581,11 +581,11 @@ function readGlb(buffer) {
   const start = 20 + length + 8, primitive = json.meshes[0].primitives[0];
   const read = (index) => {
     const a = json.accessors[index], b = json.bufferViews[a.bufferView], size2 = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
-    const bytes = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[a.componentType], step = b.byteStride || size2 * bytes;
+    const bytes2 = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[a.componentType], step = b.byteStride || size2 * bytes2;
     const from = start + (b.byteOffset || 0) + (a.byteOffset || 0), out = a.componentType === 5126 ? new Float32Array(a.count * size2) : new Uint32Array(a.count * size2);
     for (let i = 0; i < a.count; i++) for (let k = 0; k < size2; k++) {
-      const at = from + i * step + k * bytes;
-      out[i * size2 + k] = a.componentType === 5126 ? view.getFloat32(at, true) : bytes === 4 ? view.getUint32(at, true) : bytes === 2 ? view.getUint16(at, true) : view.getUint8(at);
+      const at = from + i * step + k * bytes2;
+      out[i * size2 + k] = a.componentType === 5126 ? view.getFloat32(at, true) : bytes2 === 4 ? view.getUint32(at, true) : bytes2 === 2 ? view.getUint16(at, true) : view.getUint8(at);
     }
     return out;
   };
@@ -826,15 +826,15 @@ function createFigures(parts2, theme, scene) {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.lineJoin = "round";
-    const write = (text2, y, size2, weight, wide, edge) => {
+    const write = (text3, y, size2, weight, wide, edge) => {
       g.font = `${weight} ${size2}px ${look.font || theme.font}`;
       g.strokeStyle = look.edge;
       g.lineWidth = edge;
-      g.strokeText(text2, 128, y, wide);
+      g.strokeText(text3, 128, y, wide);
       g.strokeStyle = g.fillStyle = look.color;
       g.lineWidth = edge * 0.45;
-      g.strokeText(text2, 128, y, wide);
-      g.fillText(text2, 128, y, wide);
+      g.strokeText(text3, 128, y, wide);
+      g.fillText(text3, 128, y, wide);
     };
     write(String(player.name || "").toUpperCase(), canvas.height * 0.11, 38, 900, 240, 7);
     if (player.number !== void 0 && player.number !== null && player.number !== "") write(String(player.number), canvas.height * 0.6, canvas.height * 0.76, 900, 224, 18);
@@ -861,7 +861,7 @@ function createFigures(parts2, theme, scene) {
   const B = new THREE3.Matrix4(), T = new THREE3.Matrix4(), H = new THREE3.Matrix4(), M = new THREE3.Matrix4(), S = new THREE3.Matrix4(), I = new THREE3.Matrix4();
   const q = new THREE3.Quaternion(), q2 = new THREE3.Quaternion(), p = new THREE3.Vector3(), a = new THREE3.Vector3(), b = new THREE3.Vector3(), c = new THREE3.Vector3(), w = new THREE3.Vector3(), e = new THREE3.Euler();
   const memory = /* @__PURE__ */ new WeakMap();
-  const between = (name, from, to, color) => {
+  const between4 = (name, from, to, color) => {
     w.copy(to).sub(from);
     const length = w.length() || 0.01;
     q.setFromUnitVectors(UP, w.divideScalar(length));
@@ -933,7 +933,7 @@ function createFigures(parts2, theme, scene) {
         if (plainGoalies) continue;
         b.set(0, 0.55, PAD.back).applyQuaternion(q).add(p);
         c.set(side * 0.1, (GROIN + 0.2) * kept.stretch, 0.02).applyMatrix4(B);
-        between("thigh", c, b, color);
+        between4("thigh", c, b, color);
       }
       if (plainGoalies) return;
       const hand = track2.player.hand || -1;
@@ -960,8 +960,8 @@ function createFigures(parts2, theme, scene) {
         put("blocker", M.compose(grip, q, ONE), color);
         w.copy(c).sub(grip).normalize();
         const wrist2 = grip.clone().addScaledVector(w, 0.05), elbow = grip.clone().addScaledVector(w, 0.14), shoulder2 = c.clone();
-        between("cuff", elbow, wrist2, color);
-        between("sleeve", shoulder2, elbow, color);
+        between4("cuff", elbow, wrist2, color);
+        between4("sleeve", shoulder2, elbow, color);
       }
       const down = flags & SLIDING ? 1 : 0;
       kept.down = kept.down === void 0 || !step ? down : kept.down + (down - kept.down) * f;
@@ -970,8 +970,8 @@ function createFigures(parts2, theme, scene) {
       q.setFromEuler(e.set(-0.12, hand * 0.22, hand * 0.5, "YXZ")).premultiply(q2.setFromRotationMatrix(T));
       put("glove", M.compose(wrist, q, ONE), color);
       const cuff = shoulder.clone().sub(wrist).normalize().multiplyScalar(0.12).add(wrist);
-      between("cuff", cuff, wrist, color);
-      between("sleeve", shoulder, cuff, color);
+      between4("cuff", cuff, wrist, color);
+      between4("sleeve", shoulder, cuff, color);
     },
     setStickColor(team2, color) {
       colors[team2 + "Stick"] = new THREE3.Color(color);
@@ -979,12 +979,13 @@ function createFigures(parts2, theme, scene) {
   };
 }
 function createLabels(theme, scene) {
-  const labels = /* @__PURE__ */ new Map();
+  const labels = /* @__PURE__ */ new Map(), seen = new THREE3.Vector3();
+  let wanted = [], boxes = [];
   const make = (player) => {
-    const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), text2 = (player.number ? "#" + player.number + " " : "") + player.name;
+    const canvas = document.createElement("canvas"), g = canvas.getContext("2d"), text3 = (player.number ? "#" + player.number + " " : "") + player.name;
     const font = `600 40px ${theme.font || "system-ui, sans-serif"}`;
     g.font = font;
-    canvas.width = Math.min(640, Math.ceil(g.measureText(text2).width) + 28);
+    canvas.width = Math.min(640, Math.ceil(g.measureText(text3).width) + 28);
     canvas.height = 60;
     g.font = font;
     g.textAlign = "center";
@@ -992,9 +993,9 @@ function createLabels(theme, scene) {
     g.lineJoin = "round";
     g.lineWidth = 7;
     g.strokeStyle = "rgba(8,10,14,.8)";
-    g.strokeText(text2, canvas.width / 2, 31, canvas.width - 14);
+    g.strokeText(text3, canvas.width / 2, 31, canvas.width - 14);
     g.fillStyle = "#fff";
-    g.fillText(text2, canvas.width / 2, 31, canvas.width - 14);
+    g.fillText(text3, canvas.width / 2, 31, canvas.width - 14);
     const map = new THREE3.CanvasTexture(canvas);
     map.colorSpace = THREE3.SRGBColorSpace;
     const sprite = new THREE3.Sprite(new THREE3.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true, fog: false }));
@@ -1006,16 +1007,52 @@ function createLabels(theme, scene) {
   return {
     begin() {
       for (const s of labels.values()) s.visible = false;
+      wanted = [];
+      boxes = [];
     },
-    show(player, position, camera, zoom) {
+    // whole: in a film a name is there completely or not at all, never under what lies over the top of the picture and never over another name.
+    // first: of two names in the same place this one stays.
+    show(player, position, camera, zoom, whole = null, first = false) {
       let sprite = labels.get(player.id);
       if (!sprite) labels.set(player.id, sprite = make(player));
       const distance = camera.position.distanceTo(sprite.position.set(position[0], position[1] + 2.28, position[2]));
-      const size2 = Math.min(1.25, Math.max(0.16, distance * 0.024 * zoom));
+      const size2 = Math.min(whole ? 2.6 : 1.25, Math.max(0.16, distance * 0.024 * zoom)) * (whole ? camera.aspect < 0.7 ? 1.15 : 1 : 1);
       sprite.position.y += size2 * 0.5;
+      if (whole) {
+        const at = seen.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert()), high = Math.max(0.1, -at.z) * Math.tan(camera.fov * Math.PI / 360), wide = high * camera.aspect, half = size2 * sprite.userData.wide / 2, { top, bottom, left, right } = whole.safe, least = wide * (2 * left - 1) + half, most = wide * (1 - 2 * right) - half;
+        const x = Math.min(most, Math.max(least, at.x));
+        if (at.z > -0.5 || most < least || Math.abs(x - at.x) > half + size2 * 0.3 || at.y + size2 / 2 > high * (1 - 2 * top) || at.y - size2 / 2 < high * (2 * bottom - 1)) return;
+        const y = at.y, moved = x - at.x;
+        if (moved) sprite.position.addScaledVector(seen.setFromMatrixColumn(camera.matrixWorld, 0), moved);
+        wanted.push({ sprite, first, distance, box: { left: (1 + (x - half) / wide) / 2, right: (1 + (x + half) / wide) / 2, top: (1 - (y + size2 * 0.4) / high) / 2, bottom: (1 - (y - size2 * 0.4) / high) / 2 } });
+      }
       sprite.scale.set(size2 * sprite.userData.wide, size2, 1);
       sprite.material.opacity = Math.min(1, Math.max(0, (distance - 1.2) / 1.5));
       sprite.visible = true;
+    },
+    // Where names meet, the first one stays, then the one that was there before (so that they do not take turns), then the nearest. jumped: nothing was there before.
+    // clear, optional: a box in which there must not be a name, the puck.
+    end(jumped2, clear = null) {
+      const free = (box3) => !clear || !(clear.left < box3.right && clear.right > box3.left && clear.top < box3.bottom && clear.bottom > box3.top);
+      const was = (w) => !jumped2 && w.sprite.userData.shown === true;
+      for (const w of wanted.sort((a, b) => b.first - a.first || was(b) - was(a) || a.distance - b.distance)) {
+        w.sprite.visible = free(w.box) && !boxes.some((b) => b.left < w.box.right && b.right > w.box.left && b.top < w.box.bottom && b.bottom > w.box.top);
+        if (w.sprite.visible) boxes.push(w.box);
+      }
+      for (const s of labels.values()) s.userData.shown = s.visible;
+    },
+    /** A name in front of the puck lets it shine through. */
+    aside(puck, camera) {
+      for (const s of labels.values()) if (s.visible) {
+        seen.copy(s.position).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+        const x = seen.x / -seen.z, y = seen.y / -seen.z, away = -seen.z;
+        seen.copy(puck).applyMatrix4(camera.matrixWorldInverse);
+        if (Math.abs(x - seen.x / -seen.z) * away < s.scale.x / 2 + 0.15 && Math.abs(y - seen.y / -seen.z) * away < s.scale.y / 2 + 0.15) s.material.opacity *= 0.25;
+      }
+    },
+    /** In a film: where the names of the last picture are, 0 to 1 from the left and the top. */
+    get boxes() {
+      return boxes;
     },
     clear() {
       for (const s of labels.values()) {
@@ -1050,6 +1087,8 @@ function netHit(net, ms, path) {
 
 // core/puck.js
 import * as THREE5 from "/three.module.min.js";
+var SEEN = { puck: 0.026, trail: 0.018, ring: 0.075 };
+var MOST = 2;
 function createPuck(size2, theme, scene, body) {
   const { radius: r, height } = size2, h = height / 2;
   const drop = theme.puck.drop ? { line: new THREE5.PlaneGeometry(1, 1).translate(0, 0.5, 0), material: new THREE5.ShaderMaterial({
@@ -1078,8 +1117,26 @@ function createPuck(size2, theme, scene, body) {
     vertexShader: "varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
     fragmentShader: "uniform vec3 color; uniform float power; varying vec2 vUv; void main() { float d = length( vUv ), w = fwidth( d ); float a = smoothstep( 0.80 - w, 0.80 + w, d ) * ( 1.0 - smoothstep( 0.93 - w, 0.93 + w, d ) ) * power; if ( a < 0.004 ) discard; gl_FragColor = vec4( color, a );\n#include <colorspace_fragment>\n}"
   });
+  const filmTrail = trailMaterial.clone();
+  const haloMaterial = new THREE5.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: { color: { value: new THREE5.Color(theme.puck.marker) }, edge: { value: new THREE5.Color("#ffffff") } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+    fragmentShader: "uniform vec3 color; uniform vec3 edge; varying vec2 vUv; void main() { float d = length( vUv ), w = fwidth( d ); float all = smoothstep( 0.66 - w, 0.66 + w, d ) * ( 1.0 - smoothstep( 0.97 - w, 0.97 + w, d ) ), dark = smoothstep( 0.72 - w, 0.72 + w, d ) * ( 1.0 - smoothstep( 0.91 - w, 0.91 + w, d ) ); if ( all < 0.004 ) discard; gl_FragColor = vec4( mix( edge, color, dark ), all * 0.95 );\n#include <colorspace_fragment>\n}"
+  });
+  const edgeMaterial = new THREE5.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: haloMaterial.vertexShader,
+    fragmentShader: "varying vec2 vUv; void main() { float d = length( vUv ), w = fwidth( d ); float inner = 1.0 - smoothstep( 0.68 - w, 0.68 + w, d ), all = 1.0 - smoothstep( 0.96 - w, 0.96 + w, d ); if ( all < 0.004 ) discard; gl_FragColor = vec4( mix( vec3( 1.0 ), vec3( 0.01 ), inner ), all * mix( 0.95, 0.6, inner ) );\n#include <colorspace_fragment>\n}"
+  });
+  const hidden = new THREE5.CylinderGeometry(r * 0.98, r * 0.98, h * 1.96, 28), hiddenMaterial = new THREE5.MeshBasicMaterial({ color: "#eef3f8", blending: THREE5.CustomBlending, blendSrcAlpha: THREE5.ZeroFactor, blendDstAlpha: THREE5.OneFactor, opacity: 0.92, depthWrite: false, depthFunc: THREE5.GreaterDepth, fog: false, toneMapped: false });
   const make = () => {
     const mesh = body.make();
+    mesh.renderOrder = 2;
     const strip = new THREE5.BufferGeometry(), index = [], side2 = new Float32Array(POINTS * 2);
     strip.setAttribute("position", new THREE5.BufferAttribute(new Float32Array(POINTS * 6), 3).setUsage(THREE5.DynamicDrawUsage));
     strip.setAttribute("fade", new THREE5.BufferAttribute(new Float32Array(POINTS * 2), 1).setUsage(THREE5.DynamicDrawUsage));
@@ -1097,8 +1154,17 @@ function createPuck(size2, theme, scene, body) {
     const fall = drop ? new THREE5.Mesh(drop.line, drop.material.clone()) : new THREE5.Object3D();
     fall.visible = false;
     fall.renderOrder = 4;
-    scene.add(mesh, trail, ring, fall);
-    return { mesh, trail, ring, fall };
+    const halo = new THREE5.Mesh(new THREE5.PlaneGeometry(2, 2), haloMaterial);
+    halo.renderOrder = 20;
+    halo.visible = false;
+    const glow = new THREE5.Mesh(halo.geometry, edgeMaterial);
+    glow.renderOrder = 19;
+    glow.visible = false;
+    const through = new THREE5.Mesh(hidden, hiddenMaterial);
+    through.renderOrder = 1;
+    through.visible = false;
+    scene.add(mesh, trail, ring, fall, halo, glow, through);
+    return { mesh, trail, ring, fall, halo, glow, through };
   };
   let used = 0;
   const from = new THREE5.Vector3(), here = new THREE5.Vector3(), last = new THREE5.Vector3(), eye = new THREE5.Vector3(), way = new THREE5.Vector3(), side = new THREE5.Vector3();
@@ -1106,13 +1172,19 @@ function createPuck(size2, theme, scene, body) {
     begin() {
       used = 0;
     },
-    // path(ms) -> [x, y, z] or null: where the puck was
-    show(pose2, ms, path, camera, zoom) {
+    // path(ms) -> [x, y, z] or null: where the puck was. always: it is seen through whoever stands in front of it. only, in a film: { trail, ring, glow, tall }: the first three true or false, tall: the height of the picture through the shorter side of it. There the
+    // trail and the ring never get smaller on the screen than can be seen on a phone, and the ring goes round the puck, in the net and in the air too.
+    // With the ring or the glow the puck itself does not get too small either; without both there is only the puck as it is in the game
+    show(pose2, ms, path, camera, zoom, only = null, always = false) {
       const item = pool[used] || (pool[used] = make());
       used++;
       item.mesh.visible = true;
       item.mesh.position.fromArray(pose2.position);
       item.mesh.quaternion.fromArray(pose2.rotation);
+      const across = only ? camera.position.distanceTo(item.mesh.position) * Math.tan(camera.fov * Math.PI / 360) * 2 / only.tall : 0;
+      item.mesh.scale.setScalar(only && (only.ring || only.glow) ? Math.min(MOST, Math.max(1, across * SEEN.puck / 2 / r)) : 1);
+      if (item.mesh.scale.x > 1) item.mesh.position.y += h * (item.mesh.scale.x - 1);
+      item.trail.material = only ? filmTrail : trailMaterial;
       const at = item.trail.geometry.attributes.position, fade = item.trail.geometry.attributes.fade;
       let any = false, stopped = false;
       last.copy(item.mesh.position);
@@ -1131,19 +1203,19 @@ function createPuck(size2, theme, scene, body) {
         if (side.lengthSq() < 1e-10) side.copy(from);
         else side.normalize();
         from.copy(side);
-        const wide = r * 0.8 * (1 - i / POINTS * 0.75);
+        const wide = Math.max(r * 0.8, across * SEEN.trail / 2) * (1 - i / POINTS * 0.75);
         at.setXYZ(i * 2, here.x + side.x * wide, here.y + side.y * wide, here.z + side.z * wide);
         at.setXYZ(i * 2 + 1, here.x - side.x * wide, here.y - side.y * wide, here.z - side.z * wide);
-        const power2 = stopped || i < 2 ? 0 : Math.min(1, Math.max(0, (speed - 11) / 12)) * (1 - i / (POINTS - 1)) * theme.puck.trailPower;
+        const power2 = stopped || i < 2 ? 0 : Math.min(1, Math.max(0, only ? (speed - 6) / 6 : (speed - 11) / 12)) * (1 - i / (POINTS - 1)) * (only ? 0.9 : theme.puck.trailPower);
         fade.setX(i * 2, power2);
         fade.setX(i * 2 + 1, power2);
         if (power2 > 0.01) any = true;
         last.copy(here);
       }
-      item.trail.visible = any;
+      item.trail.visible = any && !(only && !only.trail);
       at.needsUpdate = fade.needsUpdate = true;
-      const high = pose2.position[1] - h, falls = !!drop && high > 0.25, distance = camera.position.distanceTo(item.mesh.position);
-      const power = Math.max(falls ? Math.min(1, (high - 0.25) / 0.2) * theme.puck.markerPower : 0, Math.min(1, Math.max(0, (distance * zoom - 13) / 9)) * theme.puck.markerPower);
+      const high = pose2.position[1] - h, falls = !!drop && high > 0.25 && !(only && !only.ring), distance = camera.position.distanceTo(item.mesh.position);
+      const power = only ? 0 : Math.max(falls ? Math.min(1, (high - 0.25) / 0.2) * theme.puck.markerPower : 0, Math.min(1, Math.max(0, (distance * zoom - 13) / 9)) * theme.puck.markerPower);
       item.fall.visible = falls;
       if (falls) {
         item.fall.position.set(pose2.position[0], 0.01, pose2.position[2]);
@@ -1155,19 +1227,36 @@ function createPuck(size2, theme, scene, body) {
       item.ring.material.uniforms.power.value = power;
       item.ring.position.set(pose2.position[0], 0.01, pose2.position[2]);
       item.ring.scale.setScalar(Math.min(1.1, Math.max(0.34, distance * 0.0135 * zoom)));
+      item.halo.visible = !!only && only.ring;
+      item.glow.visible = !!only && only.glow;
+      item.through.visible = always && !only;
+      if (item.through.visible) {
+        item.through.position.copy(item.mesh.position);
+        item.through.quaternion.copy(item.mesh.quaternion);
+      }
+      if (only) for (const [mark2, size3] of [[item.halo, Math.max(r * item.mesh.scale.x * 1.9, across * SEEN.ring / 2)], [item.glow, r * item.mesh.scale.x * 1.45]]) {
+        mark2.position.copy(item.mesh.position);
+        mark2.quaternion.copy(camera.quaternion);
+        mark2.scale.setScalar(size3);
+      }
     },
     end() {
-      for (let i = used; i < pool.length; i++) for (const k of ["mesh", "trail", "ring", "fall"]) pool[i][k].visible = false;
+      for (let i = used; i < pool.length; i++) for (const k of ["mesh", "trail", "ring", "fall", "halo", "glow", "through"]) pool[i][k].visible = false;
     },
     get meshes() {
       return pool.map((p) => p.mesh);
     },
+    get through() {
+      return pool.map((p) => p.through);
+    },
     dispose() {
       for (const p of pool) {
-        scene.remove(p.mesh, p.trail, p.ring, p.fall);
+        scene.remove(p.mesh, p.trail, p.ring, p.fall, p.halo, p.glow, p.through);
         p.trail.geometry.dispose();
       }
       body.dispose();
+      hidden.dispose();
+      hiddenMaterial.dispose();
     }
   };
 }
@@ -1375,9 +1464,66 @@ function disposeScene(file, group) {
 }
 
 // core/scenery.js
-function createScenery(look, scene, changed) {
+var HOLE = [0.22, 0.42];
+var OVER = [0.16, 0.21];
+var LOW = [1.5, 2.3];
+var between = (from, to, v) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+function boardsBetween(points, puck, camera) {
+  const x = camera.x - puck.x, z = camera.z - puck.z, away = Math.hypot(x, z), up = camera.y - puck.y;
+  if (away < 0.01 || up <= 0) return 0;
+  const dx = x / away, dz = z / away;
+  let most = 0;
+  for (let aside = -0.7; aside < 0.71; aside += 0.05) {
+    const here = 1 - between(0.1, 0.7, Math.abs(aside)), px = puck.x - dz * aside, pz = puck.z + dx * aside;
+    if (here > most) for (let i = 0; i < points.length; i++) {
+      const p = points[i], q = points[(i + 1) % points.length], facing = (dx * (p.nx + q.nx) + dz * (p.nz + q.nz)) / 2;
+      if (facing <= 0) continue;
+      const ex = q.x - p.x, ez = q.z - p.z, cross2 = dx * ez - dz * ex, ax = p.x - px, az = p.z - pz, far = (ax * ez - az * ex) / cross2, along = (ax * dz - az * dx) / cross2;
+      if (!(along >= 0 && along <= 1 && far > -0.5 && far < away)) continue;
+      most = Math.max(most, here * between(0.05, 0.45, facing) * between(-0.5, -0.1, far) * (1 - between(...LOW, puck.y + Math.max(0, far) * up / away)));
+    }
+  }
+  return most;
+}
+function createScenery(look, scene, changed, smooth3 = false) {
   const files = /* @__PURE__ */ new Map(), glass = look.glass ? new THREE8.MeshLambertMaterial({ color: look.glass.color, transparent: true, opacity: look.glass.opacity, side: THREE8.DoubleSide, depthWrite: false }) : null;
   let shown = null, wanted = "", sky = null;
+  const from = { value: new THREE8.Vector3() }, to = { value: new THREE8.Vector3() }, power = { value: new THREE8.Vector2() }, walls = /* @__PURE__ */ new Map();
+  const wallsOf = (rink) => {
+    if (!walls.has(rink)) walls.set(rink, outline(rink));
+    return walls.get(rink);
+  };
+  const seeThrough = (material) => {
+    if (material.userData.seeThrough) return;
+    material.userData.seeThrough = true;
+    const solid = !material.transparent;
+    if (solid && smooth3) Object.assign(material, { alphaToCoverage: true, blending: THREE8.CustomBlending, blendSrc: THREE8.OneFactor, blendDst: THREE8.ZeroFactor, blendSrcAlpha: THREE8.ZeroFactor, blendDstAlpha: THREE8.OneFactor });
+    material.customProgramCacheKey = () => "see-through " + solid + smooth3;
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { seeFrom: from, seeTo: to, seePower: power });
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeePlace;").replace("#include <project_vertex>", "#include <project_vertex>\nvec4 seePlace = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nseePlace = instanceMatrix * seePlace;\n#endif\nvSeePlace = ( modelMatrix * seePlace ).xyz;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeePlace; uniform vec3 seeFrom; uniform vec3 seeTo; uniform vec2 seePower;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+          float seeLeft = 1.0;
+          if ( seePower.y > 0.0 && vSeePlace.y > 0.03 ) {
+            vec3 way = seeTo - seeFrom; float t = dot( vSeePlace - seeFrom, way ) / dot( way, way );
+            float seeFar = distance( vSeePlace, seeFrom + way * t ), seeFront = ( 1.0 - t ) * length( way ) * step( 0.0, t );
+            float open = ( 1.0 - smoothstep( ${HOLE[0].toFixed(2)}, ${HOLE[1].toFixed(2)}, seeFar ) ) * step( 0.0, t ) * step( t, 1.0 );
+            open *= smoothstep( 0.0, 0.1, dot( vSeePlace.xz - seeTo.xz, - way.xz ) / max( 0.01, length( way.xz ) ) ) * mix( seePower.x, seePower.y, smoothstep( 1.5, 2.5, vSeePlace.y ) );
+            open = max( open, ( 1.0 - smoothstep( ${OVER[0].toFixed(3)}, ${OVER[1].toFixed(3)}, seeFar ) ) * smoothstep( 0.05, 0.12, seeFront ) );
+            float seeNoise = fract( 52.9829189 * fract( dot( floor( gl_FragCoord.xy ), vec2( 0.06711056, 0.00583715 ) ) ) );
+            seeLeft = 1.0 - open;
+            ${solid ? smooth3 ? "if ( open > 0.0 ) seeLeft = clamp( seeLeft + ( seeNoise - 0.5 ) * 0.25, 0.0, 1.0 );" : "if ( open > seeNoise ) discard;" : ""}
+            if ( seeLeft <= 0.0 ) discard;
+          }`).replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = " + (solid ? "seeLeft;" : "gl_FragColor.a * seeLeft;"));
+    };
+  };
+  const nameOf = (rink, which) => {
+    const own2 = look.files[rink.scene];
+    return own2[which] || own2[look.start];
+  };
   const load = (name) => {
     if (!files.has(name)) files.set(name, fetch(look.base + encodeURIComponent(name)).then((r) => {
       if (!r.ok) throw new Error("Not available: " + name);
@@ -1408,10 +1554,10 @@ function createScenery(look, scene, changed) {
     get shown() {
       return !!shown;
     },
-    /** The scenes the rink on screen has; empty when it always looks the same. */
-    get scenes() {
-      const names = Object.keys(look.names);
-      return shown && shown.file.nodes.some((n) => names.includes(n.scene)) ? names : [];
+    /** The scenes there are of a rink; empty when it always looks the same. */
+    scenes(rink) {
+      const names = Object.keys(look.files[rink.scene] || {}).filter((name) => look.names[name]);
+      return names.length > 1 ? names : [];
     },
     /** Shows a rink in one of its scenes. The old one stays until the new one is there. Resolves to false when it is not. */
     async show(rink, which, detail2) {
@@ -1422,7 +1568,10 @@ function createScenery(look, scene, changed) {
         try {
           if (look.sky && !sky) loadSky().catch(() => {
           });
-          const file = await readScene(await load(look.files[rink.scene]), { textureSize: detail2.textures });
+          const file = await readScene(await load(nameOf(rink, which)).catch(
+            () => load(nameOf(rink, look.start))
+            /* rather that one than no rink */
+          ), { textureSize: detail2.textures });
           if (wanted !== key) {
             disposeScene(file);
             return this.busy;
@@ -1432,6 +1581,9 @@ function createScenery(look, scene, changed) {
             material: (material, name) => glass && material === look.glass.material && !look.glass.not.test(name) ? glass : void 0
           });
           group.position.y = -(rink.ice || 0);
+          group.traverse((o) => {
+            if (o.isMesh) seeThrough(o.material);
+          });
           group.updateMatrixWorld(true);
           remove(shown);
           scene.add(group);
@@ -1443,6 +1595,14 @@ function createScenery(look, scene, changed) {
           return false;
         }
       })();
+    },
+    /** Whatever of this rink stands between these two places fades. No puck: nothing does. */
+    clear(rink, camera, puck) {
+      power.value.set(puck ? boardsBetween(wallsOf(rink), puck, camera) : 0, puck ? 1 : 0);
+      if (puck) {
+        from.value.copy(camera);
+        to.value.copy(puck);
+      }
     },
     dispose() {
       remove(shown);
@@ -1557,6 +1717,19 @@ function markRink(rink) {
 
 // core/cameras.js
 import * as THREE11 from "/three.module.min.js";
+var NEAR = [2.4, 7.5];
+var AHEAD = 450;
+var STEP2 = 50;
+var ROOM = 0.78;
+var between2 = (from, to, v) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+function toNearBoards(rink, x, z) {
+  x -= rink.middle || 0;
+  const r = Math.min(rink.corner, rink.halfWidth, rink.halfLength), ax = x - (rink.halfWidth - r), az = Math.abs(z) - (rink.halfLength - r);
+  return ax > (rink.bay ? -3 : 0) && az > 0 ? r - Math.hypot(ax, az) : rink.halfWidth - x;
+}
 function spring(value, speed, target, seconds, time) {
   const w = 2 / seconds, e = Math.exp(-w * time);
   for (const k of ["x", "y", "z"]) {
@@ -1570,6 +1743,42 @@ function createCameras(theme) {
   const aim = new THREE11.Vector3(), aimSpeed = new THREE11.Vector3(), at = new THREE11.Vector3(), atSpeed = new THREE11.Vector3(), want = new THREE11.Vector3(), see = new THREE11.Vector3(), seen = new THREE11.Vector3(), seenSpeed = new THREE11.Vector3();
   const orbit = { yaw: Math.PI / 2, pitch: 0.7, distance: 34 };
   const behind = new THREE11.Vector3(1, 0, 0);
+  const spare = pose(), turned = new THREE11.Quaternion(), across = new THREE11.Vector3(1, 0, 0), upward = new THREE11.Vector3(0, 1, 0);
+  let pucks = [], close = /* @__PURE__ */ new Map();
+  const inFor = (x, z) => {
+    const { rink } = game, r = Math.min(rink.corner, rink.halfWidth, rink.halfLength), ax = x - (rink.middle || 0) - (rink.halfWidth - r), az = Math.abs(z) - (rink.halfLength - r);
+    return (1 - between2(...NEAR, toNearBoards(rink, x, z))) * (az <= 0 ? 1 : rink.bay ? between2(-3, -2, ax) : ax > 0 ? between2(0, 0.3, ax / Math.hypot(ax, az)) : 0);
+  };
+  const inAt = (step) => {
+    if (!close.has(step)) {
+      let most = null;
+      for (const t of pucks) if (present(t, step * STEP2) && poseAt(t, step * STEP2, spare)) most = Math.max(most || 0, inFor(spare.position[0], spare.position[2]));
+      if (close.size > 4e3) close.clear();
+      close.set(step, most);
+    }
+    return close.get(step);
+  };
+  const calmIn = (ms) => {
+    const n = Math.round(AHEAD / STEP2), mid = ms / STEP2, first = Math.floor(mid) - 2 * n, list = Array.from({ length: 4 * n + 2 }, (_, i) => inAt(first + i));
+    let sum = 0, all = 0;
+    for (let i = n; i < list.length - n; i++) {
+      const w = Math.max(0, 1 - Math.abs(first + i - mid) / n);
+      if (!w) continue;
+      let most = 0;
+      for (let k = i - n; k <= i + n; k++) most = Math.max(most, list[k] || 0);
+      sum += most * w;
+      all += w;
+    }
+    return all ? sum / all : 0;
+  };
+  function keepIn(puck) {
+    const high = Math.tan(camera.fov * Math.PI / 360) * ROOM, wide = high * camera.aspect;
+    see.copy(puck).sub(camera.position).applyQuaternion(turned.copy(camera.quaternion).invert());
+    const away = Math.max(0.5, -see.z), x = see.x / away, y = see.y / away;
+    const right = Math.atan(x) - Math.atan(Math.min(wide, Math.max(-wide, x))), up = Math.atan(y) - Math.atan(Math.min(high, Math.max(-high, y)));
+    if (right) camera.quaternion.multiply(turned.setFromAxisAngle(upward, -right));
+    if (up) camera.quaternion.multiply(turned.setFromAxisAngle(across, up));
+  }
   let name = "broadcast", game = null, inside = null, end = 0, snap = true;
   return {
     camera,
@@ -1585,6 +1794,8 @@ function createCameras(theme) {
     },
     setGame(next) {
       game = next;
+      pucks = (game.tracks || []).filter((t) => t.kind === "puck");
+      close.clear();
       inside = insider({ ...game.rink, bay: null });
     },
     snap() {
@@ -1598,19 +1809,19 @@ function createCameras(theme) {
       orbit.distance = Math.min(120, Math.max(3, orbit.distance * factor));
     },
     // focus: the puck's place. time: seconds since the last picture.
-    // puck: where it is, for the camera that follows a player and keeps the puck in front of them.
-    update(focus, time, aspect, puck = null) {
+    // puck: where it is. ms: the moment of the game, so that the broadcast camera can see what comes.
+    update(focus, time, aspect, puck = null, ms = null) {
       const like = name === "player" ? "follow" : name;
       const { rink, nets } = game, narrow = Math.min(1, aspect / 1.6), jump = snap;
       if (jump) {
         aim.copy(focus);
         aimSpeed.set(0, 0, 0);
       } else spring(aim, aimSpeed, focus, look.calm[like] || 0.3, time);
-      let fov = look.fov[like] || 42, place = 0.45;
+      let fov = look.fov[like] || 42, place = 0.45, sight = 0.12;
       camera.up.set(0, 1, 0);
       if (name === "top") {
-        const wide = aspect >= 1, long = rink.halfLength + (rink.bay ? rink.bay.depth : 0) + 1.5, short2 = rink.halfWidth + 1.5, half = Math.tan(fov * Math.PI / 360);
-        want.set(0, Math.max((wide ? short2 : long) / half, (wide ? long : short2) / half / aspect), 1e-3);
+        const wide = aspect >= 1, long2 = rink.halfLength + (rink.bay ? rink.bay.depth : 0) + 1.5, short2 = rink.halfWidth + 1.5, half = Math.tan(fov * Math.PI / 360);
+        want.set(0, Math.max((wide ? short2 : long2) / half, (wide ? long2 : short2) / half / aspect), 1e-3);
         see.set(0, 0, 0);
         camera.up.set(wide ? -1 : 0, 0, wide ? 0 : -1);
         place = 0;
@@ -1619,7 +1830,7 @@ function createCameras(theme) {
         else if (aim.z * end < -7) {
           end = -end;
           snap = true;
-          return this.update(focus, 0, aspect, puck);
+          return this.update(focus, 0, aspect, puck, ms);
         }
         const net = nets.find((n) => Math.sign(n.z) === end) || nets[0];
         want.set(net.x + aim.x * 0.22, look.behind.height, net.z + end * Math.min(look.behind.distance, rink.halfLength + (rink.bay ? rink.bay.depth : 0) - Math.abs(net.z) - 0.35));
@@ -1655,6 +1866,15 @@ function createCameras(theme) {
         const b = look.broadcast;
         want.set(rink.halfWidth + b.distance, b.height, aim.z * 0.82);
         see.set(aim.x * 0.45, 0, aim.z * 0.94);
+        const k = ms === null ? inFor(focus.x, focus.z) : calmIn(ms);
+        sight += 0.13 * Math.min(1, k * 4);
+        if (k > 0) {
+          const by = inside(want.x, want.z, 1.6) || [0, 0], x = want.x + by[0], z = want.z + by[1];
+          want.set(want.x + (x - want.x) * k, want.y, want.z + (z - want.z) * k);
+          want.y += 4 * k;
+          see.x += (Math.min(x - 6, aim.x) - see.x) * k;
+          see.z += ((z + aim.z) / 2 - see.z) * k;
+        }
         place = 0.25;
       }
       if (jump || !place) {
@@ -1664,7 +1884,7 @@ function createCameras(theme) {
         seenSpeed.set(0, 0, 0);
       } else {
         spring(at, atSpeed, want, place, time);
-        spring(seen, seenSpeed, see, 0.12, time);
+        spring(seen, seenSpeed, see, sight, time);
       }
       snap = false;
       camera.position.copy(at);
@@ -1675,6 +1895,7 @@ function createCameras(theme) {
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
       }
+      if (name === "broadcast") keepIn(puck || focus);
       return camera;
     }
   };
@@ -1726,7 +1947,7 @@ function watcher(budget, lower, raise) {
 // core/finish.js
 import * as THREE12 from "/three.module.min.js";
 function createFinish(renderer) {
-  const flat2 = new THREE12.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE12.Scene(), quad = new THREE12.Mesh(new THREE12.PlaneGeometry(2, 2)), corner = new THREE12.Vector2(), size2 = new THREE12.Vector2();
+  const flat3 = new THREE12.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE12.Scene(), quad = new THREE12.Mesh(new THREE12.PlaneGeometry(2, 2)), corner = new THREE12.Vector2(), size2 = new THREE12.Vector2();
   quad.frustumCulled = false;
   scene.add(quad);
   const vertexShader = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }", base = { vertexShader, depthTest: false, depthWrite: false };
@@ -1748,7 +1969,7 @@ function createFinish(renderer) {
     const clear = renderer.autoClear;
     renderer.autoClear = false;
     quad.material = material;
-    renderer.render(scene, flat2);
+    renderer.render(scene, flat3);
     renderer.autoClear = clear;
   }
   const forget = () => {
@@ -1789,16 +2010,457 @@ function createFinish(renderer) {
   };
 }
 
+// core/framing.js
+import * as THREE14 from "/three.module.min.js";
+
+// core/goal-plan.js
+import * as THREE13 from "/three.module.min.js";
+var STEP3 = 50;
+var REACH = 3.3;
+var JUMP2 = 4;
+var RUN = { rise: 56, near: 25 };
+var LOOK = { wide: { fov: 30, rise: 36, near: 14, up: 0.65 }, narrow: { fov: 38, rise: 37, near: 13, up: 0.35 }, far: 62, most: 74, tall: 84 };
+var ANGLES = [0, 10, -10, 20, -20, 30, -30, 40, -40, 50, -50, 60, -60];
+var smooth2 = (from, to, v) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+var mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+var flat2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+var tangent = (degrees) => Math.tan(degrees * Math.PI / 360);
+function soften(list, width) {
+  const n = Math.ceil(width * 2.5), weights2 = Array.from({ length: n + 1 }, (_, i) => Math.exp(-0.5 * (i / width) ** 2));
+  return list.map((_, i) => {
+    let sum = 0, all = 0;
+    for (let k = -n; k <= n; k++) {
+      const v = list[Math.min(list.length - 1, Math.max(0, i + k))], w = weights2[Math.abs(k)];
+      sum += v * w;
+      all += w;
+    }
+    return sum / all;
+  });
+}
+var largest = (list, reach) => list.map((_, i) => Math.max(...list.slice(Math.max(0, i - reach), i + reach + 1)));
+function planGoals(game, { aspect, free, from, to, goals, puckAt, starOf, inside, calm: calm2 }) {
+  const look = aspect >= 1.5 ? LOOK.wide : LOOK.narrow, base = tangent(look.fov), spare = pose();
+  const bodies = game.tracks.filter((t) => t.kind === "body" && t.player);
+  const where = (tracks) => (ms) => {
+    for (const t of tracks) if (present(t, ms) && poseAt(t, ms, spare)) return [...spare.position];
+    return null;
+  };
+  const midX = free.left - free.right, midY = free.bottom - free.top, halfX = 1 - free.left - free.right, halfY = 1 - free.top - free.bottom;
+  const eye = new THREE13.PerspectiveCamera(), v = new THREE13.Vector3(), turned = new THREE13.Quaternion();
+  const spread = (points) => {
+    turned.copy(eye.quaternion).invert();
+    let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+    for (const [x, y, z, r] of points) {
+      v.set(x, y, z).sub(eye.position).applyQuaternion(turned);
+      const away = Math.max(0.5, -v.z), X = v.x / away, Y = v.y / away, R = r / away;
+      left = Math.min(left, X - R);
+      right = Math.max(right, X + R);
+      low = Math.min(low, Y - R);
+      high = Math.max(high, Y + R);
+    }
+    return { left, right, low, high };
+  };
+  function aim(points) {
+    let yaw = 0, pitch = 0, need = base;
+    for (let round = 0; round < 5; round++) {
+      if (!round) {
+        const c = [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length - eye.position.getComponent(k));
+        yaw = Math.atan2(-c[0], -c[2]);
+        pitch = Math.atan2(c[1], Math.hypot(c[0], c[2]));
+      }
+      eye.rotation.set(pitch, yaw, 0, "YXZ");
+      const s = spread(points);
+      need = Math.max((s.high - s.low) / 2 / halfY, (s.right - s.left) / 2 / halfX / aspect);
+      const half = Math.max(base, need);
+      yaw -= Math.atan((s.left + s.right) / 2 - midX * half * aspect);
+      pitch = Math.max(-1.5, pitch + Math.atan((s.low + s.high) / 2 - midY * half - look.up * Math.max(0, halfY * half - (s.high - s.low) / 2)));
+    }
+    eye.rotation.set(pitch, yaw, 0, "YXZ");
+    return { yaw, pitch, need };
+  }
+  const holds = (points) => {
+    const s = spread(points);
+    return Math.max(s.high / (midY + halfY), -s.low / (halfY - midY), s.right / (midX + halfX) / aspect, -s.left / (halfX - midX) / aspect);
+  };
+  function planOne(goal, start, end) {
+    const net = game.nets.find((n) => n.team !== goal.team), out = -Math.sign(net.z);
+    let star2 = starOf(goal);
+    const near = (ms) => {
+      const p = puckAt(ms);
+      let best = null, least = REACH;
+      for (const t of bodies) if (t.player.team === goal.team && !t.player.goalie && present(t, ms) && poseAt(t, ms, spare)) {
+        const d = flat2(spare.position, p);
+        if (d < least) {
+          least = d;
+          best = t;
+        }
+      }
+      return best;
+    };
+    let shot = null;
+    for (let ms = goal.ms; ms >= goal.ms - 5e3 && shot === null; ms -= STEP3) {
+      const p = puckAt(ms);
+      if (!p) break;
+      if (goal.scorer) {
+        const s = star2(ms);
+        if (s && flat2(s, p) < REACH) shot = ms;
+      } else {
+        const t = near(ms);
+        if (t) {
+          shot = ms;
+          star2 = where(bodies.filter((b) => b.player.id === t.player.id));
+        }
+      }
+    }
+    if (shot === null) shot = goal.ms - 1500;
+    {
+      const s = star2(shot);
+      if (s && flat2(s, [net.x, 0, net.z]) > 42) {
+        star2 = () => null;
+        for (let p; shot < goal.ms - STEP3 && (p = puckAt(shot)) && flat2(p, [net.x, 0, net.z]) > 38; ) shot += STEP3;
+      }
+    }
+    let ready = Math.min(shot - 600, goal.ms - 2100);
+    for (let p; ready < shot - 600 && (p = puckAt(ready)) && flat2(p, [net.x, 0, net.z]) > 30; ) ready += STEP3;
+    if (end < goal.ms) ready = end + 9e3;
+    const onAt = (ms) => smooth2(ready - 2e3, ready, ms);
+    const goalie = where(bodies.filter((t) => t.player.goalie && t.player.team !== goal.team));
+    const { halfWidth: w = 1.15, height: h = 1.25, depth: deep = 1.1 } = net, corners = [-1, 1].flatMap((sx) => [[0, 0], [0, h], [deep, 0], [deep, h * 0.8]].map(([d, y]) => [net.x + sx * w, y, net.z - out * d]));
+    let lastPuck = [0, 0, 0];
+    const pointsAt = (ms) => {
+      const puck = calm2(puckAt, ms, 260) || lastPuck, s = calm2(star2, ms, 260), on = onAt(ms);
+      lastPuck = puck;
+      const list = [[puck[0], Math.max(0.1, puck[1]), puck[2], 0.45 + 2.2 * (1 - on)]];
+      for (const c of corners) {
+        const p = mix(puck, c, on);
+        list.push([...p, 0.12]);
+      }
+      if (s) for (const y of [0, 2.7]) list.push([...mix(puck, [s[0], y, s[2]], on), 0.45]);
+      const g = goalie(ms);
+      if (g) {
+        const there = on * (1 - smooth2(4, 7, flat2(g, [net.x, 0, net.z])));
+        for (const y of [0, 2.2]) list.push([...mix(puck, [g[0], y, g[2]], there), 0.35]);
+      }
+      return list;
+    };
+    const middle = (points) => {
+      let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+      for (const [x, , z] of points) {
+        a = Math.min(a, x);
+        b = Math.max(b, x);
+        c = Math.min(c, z);
+        d = Math.max(d, z);
+      }
+      return [(a + b) / 2, (c + d) / 2];
+    };
+    const stand = ([x, z], angle2, far, inTime) => {
+      const a = angle2 * Math.PI / 180, rise = (RUN.rise + (look.rise - RUN.rise) * inTime) * Math.PI / 180, flatFar = far * Math.cos(rise), e = eye.position;
+      e.set(x + Math.sin(a) * flatFar, Math.max(4.5, far * Math.sin(rise)), z + out * Math.cos(a) * flatFar);
+      const by = inside(e.x, e.z, 1.2);
+      if (!by) return;
+      const long2 = Math.hypot(...by), left = Math.min(7, long2 * (1 - inTime)), k = 1 - left / long2;
+      e.x += by[0] * k;
+      e.z += by[1] * k;
+      e.y = Math.max(e.y + long2 * k * (0.6 + 0.8 * (1 - inTime)), 4.5 + Math.min(1, left / 2) * 7);
+    };
+    const farFor = (points, angle2, on) => {
+      const c = middle(points), run = RUN.near * Math.max(1, aspect ** -0.7), near2 = run + (look.near - run) * on, need = (far) => {
+        stand(c, angle2, far, on);
+        return aim(points).need;
+      };
+      let best = near2, least = Infinity, before = near2;
+      for (let far = near2; far <= LOOK.far; far *= 1.12) {
+        const n = need(far);
+        if (n <= base) {
+          if (far > near2) {
+            let a = before, b = far;
+            for (let i = 0; i < 5; i++) {
+              const m = (a + b) / 2;
+              if (need(m) <= base) b = m;
+              else a = m;
+            }
+            return { far: b, need: base };
+          }
+          return { far, need: n };
+        }
+        if (n < least - 2e-3) {
+          least = n;
+          best = far;
+        }
+        before = far;
+      }
+      return { far: best, need: least };
+    };
+    const hidden = (ms, puck) => {
+      const c = eye.position;
+      let sum = 0;
+      for (const t of bodies) {
+        if (!present(t, ms) || !poseAt(t, ms, spare)) continue;
+        const [x, , z] = spare.position, dx = puck[0] - c.x, dz = puck[2] - c.z, all2 = dx * dx + dz * dz, k = ((x - c.x) * dx + (z - c.z) * dz) / all2;
+        if (k <= 0 || k > 0.995) continue;
+        const beside = Math.hypot(c.x + dx * k - x, c.z + dz * k - z), high = c.y + (puck[1] - c.y) * k;
+        if (high < 1.9) sum += 1 - smooth2(0.3, 0.75, beside);
+      }
+      return Math.min(1, sum);
+    };
+    const keys = [shot - 300, shot, (shot + goal.ms) / 2, goal.ms - 100, goal.ms + 100, goal.ms + 500, goal.ms + 1e3].filter((ms) => ms >= start && ms <= end);
+    let angle = 0, cheapest = Infinity;
+    for (const a of ANGLES) {
+      let price = Math.abs(a) / 90 * 0.5;
+      for (const ms of keys) {
+        const points = pointsAt(ms), { far, need } = farFor(points, a, onAt(ms));
+        stand(middle(points), a, far, onAt(ms));
+        price += (far / 14 * Math.max(1, need / base) + hidden(ms, puckAt(ms) || [0, 0, 0]) * 0.8) / keys.length;
+      }
+      if (price < cheapest - 0.01) {
+        cheapest = price;
+        angle = a;
+      }
+    }
+    const count = Math.max(2, Math.ceil((end - start) / STEP3) + 1), times = Array.from({ length: count }, (_, i) => start + i * STEP3), all = times.map(pointsAt), mids = all.map(middle);
+    const xs = soften(mids.map((m) => m[0]), 7), zs = soften(mids.map((m) => m[1]), 7), fars = soften(largest(all.map((p, i) => Math.log(farFor(p, angle, onAt(times[i])).far)), 5), 7).map(Math.exp);
+    const at = times.map((_, i) => {
+      stand([xs[i], zs[i]], angle, fars[i], onAt(times[i]));
+      return eye.position.toArray();
+    }), px = soften(at.map((p) => p[0]), 4), py = soften(at.map((p) => p[1]), 4), pz = soften(at.map((p) => p[2]), 4);
+    let turn2 = 0;
+    const aims = all.map((points, i) => {
+      eye.position.set(px[i], py[i], pz[i]);
+      const a = aim(points);
+      if (i) while (a.yaw - turn2 > Math.PI) a.yaw -= 2 * Math.PI;
+      if (i) while (a.yaw - turn2 < -Math.PI) a.yaw += 2 * Math.PI;
+      turn2 = a.yaw;
+      return a;
+    });
+    const quiet = (key) => {
+      const list = aims.map((a) => a[key]), slow = soften(list, 12);
+      return soften(list, 4).map((v2, i) => v2 + (slow[i] - v2) * (1 - onAt(times[i])));
+    };
+    const yaws = quiet("yaw"), pitches = quiet("pitch");
+    const halves = soften(largest(all.map((points, i) => {
+      eye.position.set(px[i], py[i], pz[i]);
+      eye.rotation.set(pitches[i], yaws[i], 0, "YXZ");
+      const puck = puckAt(times[i]);
+      return Math.min(tangent(aspect < 0.8 ? LOOK.tall : LOOK.most), Math.max(base, holds(puck ? [...points, [...puck, 0.3]] : points)));
+    }), 4), 3);
+    return { start, end, goal, shot, angle, get(ms) {
+      const f = Math.min(count - 1.001, Math.max(0, (ms - start) / STEP3)), i = Math.floor(f), t = f - i;
+      return [px, py, pz, yaws, pitches, halves].map((l) => l[i] + (l[i + 1] - l[i]) * t);
+    } };
+  }
+  const cuts = [from];
+  let last = puckAt(from);
+  for (let ms = from + STEP3; ms < to; ms += STEP3) {
+    const p = puckAt(ms);
+    if (p && last && flat2(p, last) > JUMP2) cuts.push(ms - STEP3 / 2);
+    if (p) last = p;
+  }
+  goals.slice(1).forEach((g, i) => {
+    const before = goals[i];
+    if (!cuts.some((c) => c > before.ms && c < g.ms)) cuts.push(Math.max(before.ms + 2500, Math.min(g.ms - 5e3, before.ms + 5e3)));
+  });
+  cuts.sort((a, b) => a - b);
+  const ways = cuts.map((start, i) => {
+    const end = cuts[i + 1] ?? to;
+    return planOne(goals.find((g) => g.ms >= start) || goals[goals.length - 1], start, end);
+  });
+  return {
+    ways,
+    place(camera, ms) {
+      const way = ways.findLast ? ways.findLast((w) => w.start <= ms) || ways[0] : [...ways].reverse().find((w) => w.start <= ms) || ways[0], [x, y, z, yaw, pitch, half] = way.get(ms);
+      camera.position.set(x, y, z);
+      camera.up.set(0, 1, 0);
+      camera.rotation.set(pitch, yaw, 0, "YXZ");
+      camera.fov = 2 * Math.atan(half) * 180 / Math.PI;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    }
+  };
+}
+
+// core/framing.js
+var WIDE = 1.5;
+var STEP4 = 60;
+var APART = 3.2;
+var SCORER = [15, 23];
+var NET = [9, 15];
+var ACTION = { distance: [11, 25], height: [6.5, 11], fov: [32, 60], calm: 46 };
+var BROADCAST = [31, 52];
+var OTHERS = [22, 58];
+var between3 = (from, to, v) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+var mix2 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+var apart = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+function calm(at, ms, reach) {
+  const middle = at(ms);
+  if (!middle) return null;
+  const sum = [...middle], n = Math.ceil(reach / STEP4);
+  let all = 1;
+  for (const way of [-1, 1]) for (let i = 1, last = middle; i <= n; i++) {
+    const p = at(ms + way * i * STEP4);
+    if (!p || apart(p, last) > APART) break;
+    const w = Math.cos(i / (n + 1) * Math.PI / 2) ** 2;
+    for (let k = 0; k < 3; k++) sum[k] += p[k] * w;
+    all += w;
+    last = p;
+  }
+  return sum.map((v) => v / all);
+}
+function weights(goal, ms) {
+  if (!goal) return { star: 0, puck: 1 };
+  const t = ms - goal.ms, star2 = between3(-7e3, -6e3, t) * (1 - between3(4e3, 5e3, t));
+  return { star: star2, puck: 1 - star2 * between3(900, 1900, t) };
+}
+function createFraming(game, { aspect, camera: name, free = {}, safe = null, from = 0, to = game.duration }) {
+  const { top = 0.1, bottom = 0.06, left: atLeft = 0.09, right: atRight = 0.09 } = free, narrow = aspect < WIDE, inside = insider({ ...game.rink, bay: null }), spare = pose();
+  const pucks = game.tracks.filter((t) => t.kind === "puck"), bodies = game.tracks.filter((t) => t.kind === "body" && t.player), goals = game.events.filter((e) => e.type === "goal" && e.ms >= from && e.ms <= to);
+  const place = (list) => (ms) => {
+    for (let back3 = 0; list.length && back3 <= 3e3; back3 += STEP4) for (const t of list) if (present(t, ms - back3) && poseAt(t, ms - back3, spare)) return [...spare.position];
+    return null;
+  };
+  const puckAt = place(pucks), stars = /* @__PURE__ */ new Map();
+  const starOf = (goal) => {
+    if (!stars.has(goal)) stars.set(goal, place(goal && goal.scorer ? bodies.filter((t) => t.player.team === goal.team && t.player.name === goal.scorer) : []));
+    return stars.get(goal);
+  };
+  const goalNow = (ms) => goals.find((e) => ms < e.ms + 5e3) || null;
+  const netOf = (goal) => game.nets.find((n) => n.team !== goal.team);
+  let last = [0, 0, 0];
+  const wayAt = (ms) => {
+    if (goals.length) return Math.sign(netOf(goalNow(ms) || goals[goals.length - 1]).z);
+    const p = calm(puckAt, ms, 2500) || last;
+    return Math.tanh(p[2] / 7);
+  };
+  function subjects(ms, reach) {
+    const goal = goalNow(ms), w = weights(goal, ms), star2 = calm(starOf(goal), ms, reach);
+    const puck = calm(puckAt, ms, reach) || star2 || last;
+    if (!star2) return { main: puck, other: puck };
+    const near = w.star * Math.max(1 - between3(...SCORER, apart(puck, star2)), 1 - w.puck);
+    return { main: mix2(star2, puck, w.puck), other: mix2(puck, star2, near) };
+  }
+  const look = new THREE14.PerspectiveCamera(), q = new THREE14.Vector3(), aim = new THREE14.Vector3();
+  const middle = bottom - top, halfHigh = 1 - top - bottom, halfWide = 1 - atLeft - atRight, sideways = atLeft - atRight;
+  function fit2(points, least) {
+    let yaw = 0, pitch = 0, need = least;
+    for (let round = 0; round < 4; round++) {
+      let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+      if (!round) {
+        q.set(0, 0, 0);
+        for (const p of points) q.add(aim.set(...p.at));
+        q.divideScalar(points.length).sub(look.position);
+        yaw = Math.atan2(-q.x, -q.z);
+        pitch = Math.atan2(q.y, Math.hypot(q.x, q.z));
+      }
+      look.rotation.set(pitch, yaw, 0, "YXZ");
+      look.updateMatrixWorld();
+      for (const p of points) {
+        q.set(...p.at).applyMatrix4(look.matrixWorldInverse.copy(look.matrixWorld).invert());
+        const away = Math.max(0.5, -q.z), x = q.x / away, y = q.y / away, r = p.radius / away;
+        left = Math.min(left, x - r);
+        right = Math.max(right, x + r);
+        low = Math.min(low, y - r);
+        high = Math.max(high, y + r);
+      }
+      need = Math.max(least, (high - low) / 2 / halfHigh, (right - left) / 2 / halfWide / aspect);
+      yaw -= Math.atan((left + right) / 2 - sideways * need * aspect);
+      pitch = Math.min(1.5, Math.max(-1.5, pitch + Math.atan((low + high) / 2 - middle * need)));
+    }
+    look.rotation.set(pitch, yaw, 0, "YXZ");
+    return need;
+  }
+  function pointsOf({ main, other: other2 }) {
+    const net = game.nets.reduce((a, b) => Math.abs(a.z - main[2]) < Math.abs(b.z - main[2]) ? a : b), there = [net.x, 0.8, net.z], close = 1 - between3(...NET, apart(main, there));
+    return (star2, goal) => [{ at: main, radius: 0.9 }, { at: mix2(main, other2, star2).map((v, i) => i === 1 ? v + 1.5 * star2 : v), radius: 1.5 }, { at: mix2(main, there, goal * close), radius: 1.3 }];
+  }
+  const tangent2 = (degrees) => Math.tan(degrees * Math.PI / 360);
+  const plan = name === "auto" && goals.length ? planGoals(game, { aspect, free: { top, bottom, left: atLeft, right: atRight }, from, to, goals, puckAt, starOf, inside, calm }) : null;
+  return {
+    narrow,
+    plan,
+    /** Where names may be, 0 to 1 from each edge: apps and the scoreboard have the rest. */
+    safe: safe || { top, bottom: 0, left: 0.01, right: 0.01 },
+    /** Is this the one who scores the goal that is shown? */
+    scores(player, ms) {
+      const goal = goalNow(ms);
+      return !!goal && !!goal.scorer && player.team === goal.team && player.name === goal.scorer;
+    },
+    place(camera, ms) {
+      if (plan) return plan.place(camera, ms);
+      if (!narrow && name !== "auto" || name === "top" || name === "free") return;
+      const own2 = narrow && name === "auto", [least, most] = (own2 ? ACTION.fov : narrow ? OTHERS : BROADCAST).map(tangent2), now = subjects(ms, 330), way = wayAt(ms);
+      last = now.main;
+      if (own2) {
+        const slow = subjects(ms, 1300), x = (slow.main[0] + slow.other[0]) / 2, z = (slow.main[2] + slow.other[2]) / 2, turn2 = way * Math.PI / 2, all = pointsOf(slow), [near, far] = ACTION.distance, [low, high] = ACTION.height;
+        const stand = (k) => {
+          const d = near + (far - near) * k;
+          look.position.set(x * 0.85 + Math.cos(turn2) * d, low + (high - low) * k, z - Math.sin(turn2) * d);
+          const by = inside(look.position.x, look.position.z, 1);
+          if (by) {
+            look.position.x += by[0];
+            look.position.z += by[1];
+          }
+          return fit2(all(1, 1), least);
+        };
+        let from2 = 0, to2 = 1;
+        if (stand(0) > tangent2(ACTION.calm)) {
+          for (let i = 0; i < 7; i++) {
+            const m = (from2 + to2) / 2;
+            if (stand(m) > tangent2(ACTION.calm)) from2 = m;
+            else to2 = m;
+          }
+          stand(to2);
+        }
+      } else look.position.copy(camera.position);
+      const points = pointsOf(now);
+      const most1 = (list) => {
+        let low = 0, high = 1;
+        if (fit2(list(1), least) <= most) return 1;
+        for (let i = 0; i < 7; i++) {
+          const m = (low + high) / 2;
+          if (fit2(list(m), least) <= most) low = m;
+          else high = m;
+        }
+        return low;
+      };
+      let s = 1;
+      const n = most1((k) => points(1, k));
+      if (!n) s = most1((k) => points(k, 0));
+      const half = Math.min(most, fit2(points(s, n), least));
+      const hold = weights(goalNow(ms), ms).puck, puck = hold > 0 && puckAt(ms);
+      if (puck) {
+        look.updateMatrixWorld();
+        q.set(...puck).applyMatrix4(look.matrixWorldInverse.copy(look.matrixWorld).invert());
+        const away = Math.max(0.5, -q.z), x = q.x / away, y = q.y / away, w = half * aspect * halfWide, high = half * (1 - 2 * top), low = -half * (1 - 2 * bottom);
+        look.rotation.y -= hold * (Math.atan(x) - Math.atan(Math.min(w, Math.max(-w, x))));
+        look.rotation.x += hold * (Math.atan(y) - Math.atan(Math.min(high, Math.max(low, y))));
+      }
+      camera.position.copy(look.position);
+      camera.up.set(0, 1, 0);
+      camera.quaternion.setFromEuler(look.rotation);
+      camera.fov = 2 * Math.atan(half) * 180 / Math.PI;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+    }
+  };
+}
+
 // core/index.js
 function lamps(renderer, theme) {
-  const room = new THREE13.Scene(), up = new THREE13.Mesh(new THREE13.SphereGeometry(30, 16, 12), new THREE13.MeshBasicMaterial({ color: theme.light.room, side: THREE13.BackSide }));
+  const room = new THREE15.Scene(), up = new THREE15.Mesh(new THREE15.SphereGeometry(30, 16, 12), new THREE15.MeshBasicMaterial({ color: theme.light.room, side: THREE15.BackSide }));
   room.add(up);
   for (let x = -14; x <= 14; x += 7) for (let z = -16; z <= 16; z += 8) {
-    const lamp = new THREE13.Mesh(new THREE13.BoxGeometry(2.4, 0.2, 1.4), new THREE13.MeshBasicMaterial({ color: new THREE13.Color(theme.light.lamp).multiplyScalar(theme.light.lampPower) }));
+    const lamp = new THREE15.Mesh(new THREE15.BoxGeometry(2.4, 0.2, 1.4), new THREE15.MeshBasicMaterial({ color: new THREE15.Color(theme.light.lamp).multiplyScalar(theme.light.lampPower) }));
     lamp.position.set(x, 13, z);
     room.add(lamp);
   }
-  const maker = new THREE13.PMREMGenerator(renderer), made2 = maker.fromScene(room, 0.02);
+  const maker = new THREE15.PMREMGenerator(renderer), made2 = maker.fromScene(room, 0.02);
   maker.dispose();
   return made2.texture;
 }
@@ -1810,7 +2472,7 @@ var picture = (url) => new Promise((done) => {
   i.src = url;
 });
 function createSpots(scene) {
-  const max = 96, material = new THREE13.ShaderMaterial({
+  const max = 96, material = new THREE15.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     polygonOffset: true,
@@ -1819,9 +2481,9 @@ function createSpots(scene) {
     vertexShader: "attribute float power; varying float vPower; varying vec2 vUv; void main() { vPower = power; vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4( position, 1.0 ); }",
     fragmentShader: "varying float vPower; varying vec2 vUv; void main() { float d = clamp( 1.0 - length( vUv ), 0.0, 1.0 ); gl_FragColor = vec4( 0.02, 0.03, 0.05, d * d * ( 3.0 - 2.0 * d ) * vPower ); }"
   });
-  const geometry = new THREE13.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), power = new THREE13.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE13.DynamicDrawUsage);
+  const geometry = new THREE15.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), power = new THREE15.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE15.DynamicDrawUsage);
   geometry.setAttribute("power", power);
-  const mesh = new THREE13.InstancedMesh(geometry, material, max), m = new THREE13.Matrix4(), q = new THREE13.Quaternion(), up = new THREE13.Vector3(0, 1, 0), p = new THREE13.Vector3(), s = new THREE13.Vector3();
+  const mesh = new THREE15.InstancedMesh(geometry, material, max), m = new THREE15.Matrix4(), q = new THREE15.Quaternion(), up = new THREE15.Vector3(0, 1, 0), p = new THREE15.Vector3(), s = new THREE15.Vector3();
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   scene.add(mesh);
@@ -1829,10 +2491,10 @@ function createSpots(scene) {
     begin() {
       mesh.count = 0;
     },
-    add(x, z, wide, long, turn2, dark) {
+    add(x, z, wide, long2, turn2, dark) {
       if (mesh.count >= max || dark <= 0.01) return;
       power.setX(mesh.count, dark);
-      mesh.setMatrixAt(mesh.count++, m.compose(p.set(x, 6e-3, z), q.setFromAxisAngle(up, turn2), s.set(wide, 1, long)));
+      mesh.setMatrixAt(mesh.count++, m.compose(p.set(x, 6e-3, z), q.setFromAxisAngle(up, turn2), s.set(wide, 1, long2)));
     },
     end() {
       mesh.instanceMatrix.needsUpdate = true;
@@ -1841,17 +2503,17 @@ function createSpots(scene) {
   };
 }
 async function createViewer({ parent, theme, kit = null, models = null, sceneName = null, quality = null, onQuality = null, preserve = false }) {
-  const renderer = new THREE13.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: preserve });
-  renderer.shadowMap.type = theme.light.flat ? THREE13.PCFShadowMap : THREE13.PCFSoftShadowMap;
-  renderer.toneMapping = theme.light.flat ? THREE13.NoToneMapping : THREE13.ACESFilmicToneMapping;
+  const renderer = new THREE15.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: preserve });
+  renderer.shadowMap.type = theme.light.flat ? THREE15.PCFShadowMap : THREE15.PCFSoftShadowMap;
+  renderer.toneMapping = theme.light.flat ? THREE15.NoToneMapping : THREE15.ACESFilmicToneMapping;
   renderer.toneMappingExposure = theme.light.exposure;
   parent.prepend(renderer.domElement);
-  const scene = new THREE13.Scene();
-  scene.background = new THREE13.Color(theme.sky);
-  if (theme.fog) scene.fog = new THREE13.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
+  const scene = new THREE15.Scene();
+  scene.background = new THREE15.Color(theme.sky);
+  if (theme.fog) scene.fog = new THREE15.Fog(theme.fog.color, theme.fog.near, theme.fog.far);
   if (theme.light.lampPower > 0) scene.environment = lamps(renderer, theme);
-  const hemisphere = new THREE13.HemisphereLight(theme.light.above, theme.light.below, theme.light.ambient);
-  const main = new THREE13.DirectionalLight(theme.light.main, theme.light.power), fill = new THREE13.DirectionalLight(theme.light.fill, theme.light.fillPower);
+  const hemisphere = new THREE15.HemisphereLight(theme.light.above, theme.light.below, theme.light.ambient);
+  const main = new THREE15.DirectionalLight(theme.light.main, theme.light.power), fill = new THREE15.DirectionalLight(theme.light.fill, theme.light.fillPower);
   fill.position.set(-20, 18, -14);
   main.shadow.bias = -4e-4;
   main.shadow.normalBias = 0.02;
@@ -1883,15 +2545,19 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
   const view = { names: theme.names !== false, blur: false, brightness: 1 }, finish = createFinish(renderer), SHUTTER = 0.5, LONGEST = 34;
   let drawn = { calls: 0, triangles: 0 };
   let game = null, contacts = null, arena = null, ice = null, nets = [], puck = null, mirror = null, builtFor = "", ready = Promise.resolve(true);
-  let which = sceneName || theme.scenes && theme.scenes.start || null;
+  let chosen = sceneName;
+  const played = () => {
+    const names = theme.scenes ? theme.scenes.names : {};
+    return game && Object.hasOwn(names, game.sceneName || "") ? game.sceneName : theme.scenes ? theme.scenes.start : null;
+  }, which = () => chosen || played();
   const scenery = theme.scenes ? createScenery(theme.scenes, scene, () => {
     if (arena) {
       scene.remove(arena.group);
       arena.dispose();
       arena = null;
     }
-  }) : null;
-  const hits = /* @__PURE__ */ new Map(), focus = new THREE13.Vector3(), poses = /* @__PURE__ */ new Map(), moves = /* @__PURE__ */ new Map();
+  }, renderer.getContext().getParameter(renderer.getContext().SAMPLES) >= 4) : null;
+  const hits = /* @__PURE__ */ new Map(), focus = new THREE15.Vector3(), poses = /* @__PURE__ */ new Map(), moves = /* @__PURE__ */ new Map();
   const stickParts = (track2) => (track2.player && track2.player.goalie && parts2.goalieStick || parts2.stick).plates;
   const slow = watcher(level <= 2 ? 32 : 19, () => {
     if (quality !== null || level === 0) return false;
@@ -1926,7 +2592,7 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     if (onQuality) onQuality(detail2.name);
   }
   function build() {
-    const wanted = JSON.stringify([game.rink, game.nets, game.puck, level]);
+    const wanted = JSON.stringify([game.rink, game.nets, game.puck, level, which()]);
     if (wanted === builtFor) return;
     builtFor = wanted;
     for (const old of [arena && arena.group, ice && ice.mesh, ...nets.map((n) => n.group)]) if (old) scene.remove(old);
@@ -1934,7 +2600,7 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     arena = ice = null;
     if (scenery && scenery.has(game.rink)) {
       if (!scenery.shown) arena = markRink(game.rink);
-      ready = scenery.show(game.rink, which, { ...detail2, textures: Math.min(detail2.textures, renderer.capabilities.maxTextureSize) });
+      ready = scenery.show(game.rink, which(), { ...detail2, textures: Math.min(detail2.textures, renderer.capabilities.maxTextureSize) });
     } else if (kit) {
       ice = kit.ice(game, theme, { pixels: Math.min(detail2.ice, renderer.capabilities.maxTextureSize), logo });
       arena = kit.arena(game, theme, detail2);
@@ -1967,8 +2633,8 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     if (!p) poses.set(track2, p = pose());
     return p;
   };
-  let clock2 = 0, last = null, filmed = null, followed = null, puckThere = false;
-  const puckPlace = new THREE13.Vector3(), onScreen = new THREE13.Vector3();
+  let clock2 = 0, last = null, filmed = null, framing = null, showing = null, followed = null, puckThere = false;
+  const puckPlace = new THREE15.Vector3(), onScreen = new THREE15.Vector3();
   setLevel(level);
   return {
     canvas: renderer.domElement,
@@ -1996,22 +2662,41 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
       return ready;
     },
     get sceneName() {
-      return which;
+      return which();
     },
-    /** The scenes to choose from on the rink on screen, once it is ready: none when it has only one. */
+    /** The scene the game was played in, whatever is chosen. */
+    get playedScene() {
+      return played();
+    },
+    /** The scenes to choose from on the rink of the game: none when it has only one. */
     get scenes() {
-      return scenery ? scenery.scenes : [];
+      return scenery && game ? scenery.scenes(game.rink) : [];
     },
+    /** null: the one the game was played in. */
     setScene(next) {
-      which = next;
+      chosen = next;
       builtFor = "";
       if (game) build();
       return ready;
     },
-    /** { width, height }: pictures of this size in pixels, however large the element is, for a film of them. null: as before. */
-    film(size2) {
+    /**
+     * { width, height }: pictures of this size in pixels, however large the element is, for a film of them. null: as before.
+     * frame, optional: what a film for a phone or a square needs, see framing.js: { camera, free: { top, bottom, left, right }, safe, from, to }. Names stay whole then.
+     * frame.show: { names, trail, ring }, true or false, for this film only; set() is left alone.
+     */
+    film(size2, frame = null) {
       filmed = size2;
       last = null;
+      showing = size2 && frame && frame.show || null;
+      framing = size2 && frame && game ? createFraming(game, { ...frame, aspect: size2.width / size2.height }) : null;
+    },
+    /** The names in the last picture of a film: [{ left, right, top, bottom }], 0 to 1. */
+    get names() {
+      return labels.boxes;
+    },
+    /** The graphics card has stopped: nothing is drawn any more. */
+    get lost() {
+      return renderer.getContext().isContextLost();
     },
     /** Whom the camera 'player' follows: a function that knows them, player => true. While they are not on the ice it follows the puck. */
     follow(is) {
@@ -2099,8 +2784,10 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
         focus.fromArray(p.position);
       }
     }
-    cameras.lastFocus = (cameras.lastFocus || new THREE13.Vector3()).copy(focus);
-    const camera = cameras.update(focus, jumped2 ? 0 : Math.min(0.1, since / 1e3), aspect, puckPlace), zoom = Math.tan(camera.fov * Math.PI / 360) / 0.384;
+    cameras.lastFocus = (cameras.lastFocus || new THREE15.Vector3()).copy(focus);
+    const camera = cameras.update(focus, jumped2 ? 0 : Math.min(0.1, since / 1e3), aspect, puckPlace, ms);
+    if (framing) framing.place(camera, ms);
+    const zoom = Math.tan(camera.fov * Math.PI / 360) / 0.384;
     const held = /* @__PURE__ */ new Map();
     for (const track2 of sticks) {
       const p = keep(track2);
@@ -2125,7 +2812,7 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
       poseAt(track2, ms, p);
       const far = camera.position.distanceTo(spare3.fromArray(p.position)) * zoom;
       figures.player(track2, ms, p, held.get(track2.player.id), step, far < detail2.fine);
-      if (view.names) labels.show(track2.player, p.position, camera, zoom);
+      if (showing ? showing.names : view.names) labels.show(track2.player, p.position, camera, zoom, framing, !!framing && framing.scores(track2.player, ms));
       spots.add(p.position[0], p.position[2], 0.62, 0.5, 2 * Math.atan2(p.rotation[1], p.rotation[3]), softAt(p.position) * 0.42 * Math.max(0, 1 - Math.max(0, p.position[1]) / 1.6));
       if (track2.player.goalie && (parts2.padLeft || parts2.pad)) for (const side of [-1, 1]) {
         const pad = padInRink(track2, ms, side, p), turn2 = 2 * Math.atan2(p.rotation[1], p.rotation[3]);
@@ -2135,10 +2822,12 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     }
     for (const track2 of shown) {
       const p = keep(track2);
-      puck.show(p, ms, pathOf(track2, detail2.mirror > 0), camera, zoom);
+      puck.show(p, ms, pathOf(track2, detail2.mirror > 0), camera, zoom, showing && { ...showing, tall: Math.max(1, 1 / aspect) }, cameras.name === "broadcast");
       spots.add(p.position[0], p.position[2], 0.25, 0.25, 0, softAt(p.position) * 0.75 * Math.max(0, 1 - (p.position[1] - 0.05) / 0.9));
     }
     figures.end();
+    labels.end(jumped2, showing && puckThere ? puckBox(camera, aspect) : null);
+    if (!showing && puckThere && cameras.name === "broadcast") labels.aside(puckPlace, camera);
     spots.end();
     puck.end();
     for (const mesh of puck.meshes) mesh.layers.enable(1);
@@ -2155,7 +2844,7 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
       nets[i].move(hit2, after);
     }
     if (detail2.shadow) {
-      const half = cameras.name === "top" ? game.rink.halfLength + 2 : cameras.name === "broadcast" ? 25 : 17, s = main.shadow.camera, grid = half * 2 / detail2.shadow * 8;
+      const half = cameras.name === "top" ? game.rink.halfLength + 2 : cameras.name === "broadcast" || framing && (framing.narrow || framing.plan) ? 25 : 17, s = main.shadow.camera, grid = half * 2 / detail2.shadow * 8;
       if (s.right !== half) {
         s.left = s.bottom = -half;
         s.right = s.top = half;
@@ -2172,13 +2861,19 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
       if (mirror) mirror.render(scene, camera, ice.uniforms);
       ice.uniforms.mirrorPower.value = mirror ? theme.ice.mirror : 0;
     }
+    if (scenery) scenery.clear(game.rink, camera.position, cameras.name === "broadcast" && puckThere ? puckPlace : null);
     renderer.render(scene, camera);
+  }
+  function puckBox(camera, aspect) {
+    onScreen.copy(puckPlace).project(camera);
+    const x = (onScreen.x + 1) / 2, y = (1 - onScreen.y) / 2, half = 0.03 * Math.min(1, aspect), wide = half / aspect, high = half;
+    return { left: x - wide, right: x + wide, top: y - high, bottom: y + high };
   }
   function focusZ() {
     return cameras.lastFocus.z;
   }
 }
-var spare3 = new THREE13.Vector3();
+var spare3 = new THREE15.Vector3();
 
 // player/icons.js
 var PATHS = {
@@ -2226,7 +2921,8 @@ function runs(values) {
   }
   return list;
 }
-function mp4File({ width, height, fps, config, samples, colour = null }) {
+var sizeOf = (s) => s.size ?? s.data.length;
+function mp4File({ width, height, fps, config, samples, media = samples.map((s) => s.data), colour = null }) {
   const SCALE = fps * 1e3, step = 1e3, length = samples.length * step, table = (list) => u32(list.length, ...list.flat());
   const late = samples.map((s, i) => Math.round((s.time - samples[0].time) * SCALE / 1e6) - i * step), first = Math.min(...late), shift = late.map((v) => v - first);
   const colr = colour && COLOURS.matrix[colour.matrix] !== void 0 ? [box2("colr", text("nclx"), u16(COLOURS.primaries[colour.primaries] || 2, COLOURS.transfer[colour.transfer] || 2, COLOURS.matrix[colour.matrix]), [colour.fullRange ? 128 : 0])] : [];
@@ -2254,34 +2950,139 @@ function mp4File({ width, height, fps, config, samples, colour = null }) {
             ...shift.some((v) => v) ? [full("ctts", 0, 0, table(runs(shift)))] : [],
             full("stss", 0, 0, table(samples.flatMap((s, i) => s.key ? [[i + 1]] : []))),
             full("stsc", 0, 0, table([[1, samples.length, 1]])),
-            full("stsz", 0, 0, u32(0), table(samples.map((s) => [s.data.length]))),
+            full("stsz", 0, 0, u32(0), table(samples.map((s) => [sizeOf(s)]))),
             full("stco", 0, 0, table([[from]]))
           )
         )
       )
     )
   );
-  const moov = build(start.length + build(0).length + 8), bytes = samples.reduce((sum, s) => sum + s.data.length, 0);
-  return [start, moov, new Uint8Array([...u32(bytes + 8), ...text("mdat")]), ...samples.map((s) => s.data)];
+  const moov = build(start.length + build(0).length + 8), bytes2 = samples.reduce((sum, s) => sum + sizeOf(s), 0);
+  return [start, moov, new Uint8Array([...u32(bytes2 + 8), ...text("mdat")]), ...media];
+}
+
+// player/webm.js
+var bytes = (value, least = 1) => {
+  const out = [];
+  for (let v = value; v > 0 || out.length < least; v = Math.floor(v / 256)) out.unshift(v % 256);
+  return out;
+};
+var text2 = (s) => [...s].map((c) => c.charCodeAt(0));
+var float = (v) => [...new Uint8Array(new Float64Array([v]).buffer)].reverse();
+var long = (n) => [1, ...bytes(n, 7)];
+var el = (id, ...parts2) => {
+  const body = parts2.flat();
+  return [...bytes(id), ...long(body.length), ...body];
+};
+var PIECES = 1e3;
+function webmFile({ width, height, fps, codec, samples, media }) {
+  const at = (s) => Math.round(s.time / 1e3), length = samples.length * 1e3 / fps, clusters = [];
+  for (const s of samples) {
+    const last = clusters[clusters.length - 1];
+    if (!last || s.key && at(s) - last.time >= PIECES || at(s) - last.time > 3e4) clusters.push({ time: at(s), key: s.key, list: [s] });
+    else last.list.push(s);
+  }
+  for (const c of clusters) {
+    c.head = el(231, bytes(c.time));
+    c.size = c.head.length + c.list.reduce((sum, s) => sum + 1 + 8 + 4 + s.size, 0);
+  }
+  const head = el(440786851, el(17030, [1]), el(17143, [1]), el(17138, [4]), el(17139, [8]), el(17026, text2("webm")), el(17031, [4]), el(17029, [2]));
+  const info = el(357149030, el(2807729, bytes(1e6)), el(17545, float(length)), el(19840, text2("rink viewer")), el(22337, text2("rink viewer")));
+  const tracks = el(374648427, el(174, el(215, [1]), el(29637, [1]), el(156, [0]), el(131, [1]), el(134, text2(codec === "vp8" ? "V_VP8" : "V_VP9")), el(2352003, bytes(Math.round(1e9 / fps))), el(224, el(176, bytes(width)), el(186, bytes(height)))));
+  const number = (n) => bytes(n, 8);
+  const cues = (from) => {
+    let place = from;
+    return el(475249515, ...clusters.map((c) => {
+      const cue = c.key ? el(187, el(179, bytes(c.time, 4)), el(183, el(247, [1]), el(241, number(place)))) : [];
+      place += 12 + c.size;
+      return cue;
+    }));
+  };
+  const front = info.length + tracks.length, table = cues(front + cues(0).length), whole = front + table.length + clusters.reduce((sum, c) => sum + 12 + c.size, 0);
+  const out = [new Uint8Array([...head, ...bytes(408125543), ...long(whole), ...info, ...tracks, ...table])], take = taker(media);
+  for (const c of clusters) {
+    out.push(new Uint8Array([...bytes(524531317), ...long(c.size), ...c.head]));
+    for (const s of c.list) {
+      const t = at(s) - c.time;
+      out.push(new Uint8Array([163, ...long(4 + s.size), 129, t >> 8 & 255, t & 255, s.key ? 128 : 0]), ...take(s.size));
+    }
+  }
+  return out;
+}
+function taker(media) {
+  let i = 0, used = 0;
+  return (n) => {
+    const out = [];
+    while (n > 0) {
+      const piece = media[i], size2 = piece.size ?? piece.length, part = Math.min(n, size2 - used);
+      if (part) out.push(piece instanceof Uint8Array ? piece.subarray(used, used + part) : piece.slice(used, used + part));
+      n -= part;
+      used += part;
+      if (used >= size2) {
+        i++;
+        used = 0;
+      }
+    }
+    return out;
+  };
 }
 
 // player/clip.js
 var LENGTH = { min: 5e3, max: 3e4 };
 var SIZE2 = { width: 1280, height: 720 };
-var CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"];
-var ROOM = 0.8;
-var rateFor = (ms, maxBytes) => Math.round(Math.min(9e6, maxBytes * 8 * ROOM / (ms / 1e3)));
-async function canClip({ width, height } = SIZE2, fps = 60, bitrate = 6e6) {
-  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
-  for (const codec of CODECS) {
-    const config = { codec, width, height, framerate: fps, bitrate, bitrateMode: "variable", latencyMode: "quality", avc: { format: "avc" } };
-    try {
-      if ((await VideoEncoder.isConfigSupported(config)).supported) return config;
-    } catch {
-    }
-  }
-  return null;
+var ROOM2 = 0.8;
+var PIECE = 16 * 1024 * 1024;
+var rateFor = (ms, maxBytes) => Math.round(Math.min(9e6, maxBytes * 8 * ROOM2 / (ms / 1e3)));
+function h264For({ width, height }, fps) {
+  const blocks = Math.ceil(width / 16) * Math.ceil(height / 16), level = blocks <= 8192 && blocks * fps <= 245760 ? "28" : blocks <= 8704 && blocks * fps <= 522240 ? "2a" : "33";
+  return ["6400", "4d00", "42e0"].map((profile) => "avc1." + profile + level);
 }
+var tried = /* @__PURE__ */ new Map();
+function works(config) {
+  const key = [config.codec, config.width, config.height, config.framerate].join();
+  if (!tried.has(key)) tried.set(key, (async () => {
+    let encoder = null, given = 0, right = false;
+    try {
+      if (!(await VideoEncoder.isConfigSupported(config)).supported) return false;
+      const canvas = document.createElement("canvas");
+      canvas.width = config.width;
+      canvas.height = config.height;
+      canvas.getContext("2d").fillRect(0, 0, 9, 9);
+      encoder = new VideoEncoder({ error() {
+        right = false;
+      }, output(chunk, meta) {
+        given++;
+        right = !config.avc || !!(meta && meta.decoderConfig && meta.decoderConfig.description);
+      } });
+      encoder.configure(config);
+      const picture2 = new VideoFrame(canvas, { timestamp: 0 });
+      encoder.encode(picture2, { keyFrame: true });
+      picture2.close();
+      let timer;
+      await Promise.race([encoder.flush(), new Promise((_, no) => {
+        timer = setTimeout(() => no(new Error("no answer")), 8e3);
+      })]);
+      clearTimeout(timer);
+      return given === 1 && right;
+    } catch {
+      return false;
+    } finally {
+      if (encoder && encoder.state !== "closed") encoder.close();
+    }
+  })());
+  return tried.get(key);
+}
+async function encodersFor({ width, height } = SIZE2, fps = 60, bitrate = 6e6, types = ["mp4"]) {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return [];
+  const all = [...h264For({ width, height }, fps).map((codec) => ["mp4", codec, { avc: { format: "avc" } }]), ["webm", "vp09.00.41.08", {}], ["webm", "vp8", {}]], able = [];
+  for (const [type, codec, more] of all) {
+    if (!types.includes(type) || able.length) continue;
+    const config = { codec, width, height, framerate: fps, bitrate, bitrateMode: "variable", latencyMode: "quality", ...more };
+    if (await works(config)) able.push({ type, config });
+  }
+  return able;
+}
+var canClip = async (size2, fps, bitrate) => ((await encodersFor(size2, fps, bitrate))[0] || { config: null }).config;
 var breath = () => new Promise((done) => {
   const c = new MessageChannel();
   c.port1.onmessage = () => {
@@ -2290,64 +3091,114 @@ var breath = () => new Promise((done) => {
   };
   c.port2.postMessage(0);
 });
-async function makeClip({ viewer, from, to, fps = 60, maxBytes = 25 * 1024 * 1024, draw, signal, progress = () => {
+var taken = (encoder) => new Promise((done) => {
+  const end = () => {
+    clearTimeout(timer);
+    encoder.removeEventListener("dequeue", end);
+    done();
+  }, timer = setTimeout(end, 100);
+  encoder.addEventListener("dequeue", end);
+});
+function moments(parts2, fps) {
+  const list = [];
+  parts2.forEach(({ from, to, speed = 1 }, part) => {
+    for (let i = 0, n = Math.round((to - from) / speed / 1e3 * fps); i < n; i++) list.push({ ms: from + i * 1e3 / fps * speed, part, first: !i });
+  });
+  return list;
+}
+async function encode({ viewer, canvas, ctx, list, parts: parts2, config, fps, begin, draw, signal, progress }) {
+  const { width, height } = config, samples = [], pieces = [];
+  let failed = null, decoder = null, poster = null, pile = [], heavy = 0;
+  const encoder = new VideoEncoder({
+    error: (error) => {
+      failed = failed || error;
+    },
+    output(chunk, meta) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      samples.push({ size: data.length, key: chunk.type === "key", time: chunk.timestamp });
+      pile.push(data);
+      heavy += data.length;
+      if (heavy > PIECE) {
+        pieces.push(new Blob(pile));
+        pile = [];
+        heavy = 0;
+      }
+      if (meta && meta.decoderConfig && !decoder) decoder = meta.decoderConfig;
+    }
+  });
+  try {
+    encoder.configure(config);
+    for (let i = 0; i < list.length; i++) {
+      if (signal && signal.aborted) throw new DOMException("Stopped", "AbortError");
+      if (failed) throw failed;
+      const { ms, part, first } = list[i];
+      if (first) begin(parts2[part]);
+      viewer.draw(ms, first ? 0 : 1e3 / fps);
+      if (viewer.lost) throw new Error("The graphics card stopped.");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(viewer.canvas, 0, 0, width, height);
+      draw(ctx, ms, parts2[part]);
+      const picture2 = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      encoder.encode(picture2, { keyFrame: first || i % (fps * 2) === 0 });
+      picture2.close();
+      if (i === Math.floor(list.length / 2)) poster = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.82));
+      progress((i + 1) / list.length, i + 1, list.length);
+      await breath();
+      while (encoder.encodeQueueSize > 6 && !failed) await taken(encoder);
+    }
+    await encoder.flush();
+    if (failed) throw failed;
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+  if (samples.length !== list.length) throw new Error(`The encoder gave ${samples.length} of ${list.length} pictures.`);
+  return { samples, media: [...pieces, ...pile], decoder: decoder || {}, poster };
+}
+async function makeFilm({ viewer, parts: parts2, size: size2 = SIZE2, fps = 60, bitrate = 6e6, types = ["mp4"], maxBytes = Infinity, begin = () => {
+}, draw, signal, progress = () => {
 } }) {
-  const { width, height } = SIZE2, count = Math.round((to - from) / 1e3 * fps), canvas = document.createElement("canvas");
+  const { width, height } = size2, list = moments(parts2, fps), canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { alpha: false });
-  let bitrate = rateFor(to - from, maxBytes);
-  for (let attempt = 0; ; attempt++) {
-    const config = await canClip(SIZE2, fps, bitrate);
-    if (!config) throw Object.assign(new Error("This browser cannot make H.264 films."), { name: "NotSupportedError" });
-    const samples = [];
-    let failed = null, decoder = null, poster = null;
-    const encoder = new VideoEncoder({
-      error: (error) => {
-        failed = failed || error;
-      },
-      output(chunk, meta) {
-        const data = new Uint8Array(chunk.byteLength);
-        chunk.copyTo(data);
-        samples.push({ data, key: chunk.type === "key", time: chunk.timestamp });
-        if (meta && meta.decoderConfig && !decoder) decoder = meta.decoderConfig;
+  let able = await encodersFor(size2, fps, bitrate, types), smaller = false;
+  if (!able.length) throw Object.assign(new Error("This browser cannot make films."), { name: "NotSupportedError" });
+  let lock = null;
+  try {
+    lock = await navigator.wakeLock.request("screen");
+  } catch {
+  }
+  viewer.film(size2);
+  try {
+    while (able.length) {
+      const { type, config } = able[0];
+      let made2;
+      try {
+        made2 = await encode({ viewer, canvas, ctx, list, parts: parts2, config: { ...config, bitrate }, fps, begin, draw, signal, progress });
+      } catch (error) {
+        if (error.name === "AbortError" || viewer.lost) throw error;
+        tried.set([config.codec, width, height, fps].join(), Promise.resolve(false));
+        able = await encodersFor(size2, fps, bitrate, types);
+        if (!able.length) throw error;
+        console.warn("[film]", config.codec, error);
+        continue;
       }
+      const { samples, media, decoder, poster } = made2;
+      const file = type === "webm" ? webmFile({ width, height, fps, codec: config.codec, samples, media }) : mp4File({ width, height, fps, config: new Uint8Array(decoder.description.buffer || decoder.description, decoder.description.byteOffset || 0, decoder.description.byteLength), samples, media, colour: decoder.colorSpace });
+      const video = new Blob(file, { type: "video/" + type });
+      if (video.size <= maxBytes) return { video, poster, type, codec: config.codec, width, height, fps, seconds: list.length / fps, pictures: list.length };
+      if (smaller) throw new Error("The film got too large.");
+      smaller = true;
+      bitrate = Math.round(bitrate * maxBytes / video.size * 0.7);
+    }
+  } finally {
+    viewer.film(null);
+    if (lock) lock.release().catch(() => {
     });
-    viewer.film(SIZE2);
-    try {
-      encoder.configure(config);
-      for (let i = 0; i < count; i++) {
-        if (signal && signal.aborted) throw new DOMException("Stopped", "AbortError");
-        if (failed) throw failed;
-        const ms = from + i * 1e3 / fps;
-        viewer.draw(ms, i ? 1e3 / fps : 0);
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(viewer.canvas, 0, 0, width, height);
-        draw(ctx, ms);
-        const picture2 = new VideoFrame(canvas, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
-        encoder.encode(picture2, { keyFrame: i % (fps * 2) === 0 });
-        picture2.close();
-        if (i === Math.floor(count / 2)) poster = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.82));
-        progress(i / count);
-        do
-          await breath();
-        while (encoder.encodeQueueSize > 6 && !failed);
-      }
-      await encoder.flush();
-      if (failed) throw failed;
-    } finally {
-      if (encoder.state !== "closed") encoder.close();
-      viewer.film(null);
-    }
-    const video = new Blob(mp4File({ width, height, fps, config: new Uint8Array(decoder.description.buffer || decoder.description, decoder.description.byteOffset || 0, decoder.description.byteLength), samples, colour: decoder.colorSpace }), { type: "video/mp4" });
-    if (video.size <= maxBytes) {
-      progress(1);
-      return { video, poster, width, height, seconds: count / fps };
-    }
-    if (attempt) throw new Error("The clip got too large.");
-    bitrate = Math.round(bitrate * maxBytes / video.size * 0.7);
   }
 }
+var makeClip = ({ from, to, maxBytes = 25 * 1024 * 1024, ...what }) => makeFilm({ ...what, parts: [{ from, to }], bitrate: rateFor(to - from, maxBytes), maxBytes });
 
 // player/store.js
 function createStore(name) {
@@ -2591,7 +3442,7 @@ function createPanel({ element, texts, go, follow, signal }) {
 
 // player/timeline.js
 var EDGE = 8;
-var NEAR = { mouse: 7, touch: 14 };
+var NEAR2 = { mouse: 7, touch: 14 };
 function nearest(events, x, xOf, reach) {
   let best = null, least = reach;
   for (const e of events) {
@@ -2604,12 +3455,12 @@ function nearest(events, x, xOf, reach) {
   return best;
 }
 function createTimeline({ element, seek, texts, go, signal }) {
-  let duration = 1, events = [], drawn = "", leaving = 0;
-  const marks = element.querySelector(".rv-marks"), tip = element.querySelector(".rv-tip");
+  let duration = 1, events = [], drawn = "", leaving = 0, periods = [], cut2 = "";
+  const bars = element.querySelector(".rv-periods"), marks = element.querySelector(".rv-marks"), tip = element.querySelector(".rv-tip");
   const width = () => seek.getBoundingClientRect().width - EDGE * 2, xOf = (event) => EDGE + event.ms / duration * width();
   const at = (pointer) => {
     const box3 = seek.getBoundingClientRect(), x = pointer.clientX - box3.left;
-    return { x, ms: Math.min(1, Math.max(0, (x - EDGE) / width())) * duration, event: nearest(events, x, xOf, pointer.pointerType === "touch" ? NEAR.touch : NEAR.mouse) };
+    return { x, ms: Math.min(1, Math.max(0, (x - EDGE) / width())) * duration, event: nearest(events, x, xOf, pointer.pointerType === "touch" ? NEAR2.touch : NEAR2.mouse) };
   };
   function hide() {
     clearTimeout(leaving);
@@ -2618,7 +3469,7 @@ function createTimeline({ element, seek, texts, go, signal }) {
   }
   function show(pointer) {
     clearTimeout(leaving);
-    const { x, ms, event } = at(pointer), key = event ? "e" + events.indexOf(event) : clock(ms);
+    const { x, ms, event } = at(pointer), part = periods.find((p) => ms >= p.from && ms < p.to) || (periods.length && ms >= periods[periods.length - 1].to && periods[periods.length - 1].to >= duration ? periods[periods.length - 1] : null), key = event ? "e" + events.indexOf(event) : clock(ms) + (part ? texts.section(part) : "");
     if (tip.dataset.key !== key || tip.hidden) {
       hide();
       tip.dataset.key = key;
@@ -2629,7 +3480,8 @@ function createTimeline({ element, seek, texts, go, signal }) {
         const time = [texts.period(event.period, event.overtime), event.clock == null ? "" : clock(event.clock * 1e3)].filter(Boolean).join(" "), more = detail(event, texts);
         tip.innerHTML = `<b>${esc(event.kind === "goal" ? texts.goalMark : texts.saveMark)}${event.score ? ` ${event.score.blue}:${event.score.red}` : ""}</b><strong>${esc(event.name || (event.kind === "goal" ? texts.noScorer : texts.unknown))}</strong>
           ${more ? `<span>${esc(more)}</span>` : ""}<small>${esc([time, event.speed ? texts.speedOf(event.speed) : ""].filter(Boolean).join(" · "))}</small>`;
-      } else tip.textContent = clock(ms);
+      } else if (part) tip.innerHTML = `<span><b class="${part.overtime ? "overtime" : "period"}">${esc(texts.section(part))}</b> ${clock(ms)}</span>`;
+      else tip.textContent = clock(ms);
     }
     const half = tip.offsetWidth / 2, whole = seek.getBoundingClientRect().width;
     tip.style.left = Math.min(Math.max(event ? xOf(event) : x, half), Math.max(half, whole - half)) + "px";
@@ -2649,7 +3501,7 @@ function createTimeline({ element, seek, texts, go, signal }) {
   let from = null;
   const meant = (event) => {
     const { event: found } = at(event);
-    if (found && from !== null && Math.abs(event.clientX - from) < 5) go(startOf(found), true);
+    if (found && from !== null && Math.abs(event.clientX - from) < 5) go(startOf(found), true, found);
     from = null;
   };
   seek.addEventListener("pointerdown", (event) => {
@@ -2660,9 +3512,27 @@ function createTimeline({ element, seek, texts, go, signal }) {
   }, { signal });
   seek.addEventListener("click", meant, { signal });
   return {
-    /** list: events as eventsOf() makes them. */
-    show(list, length) {
+    /** list: events as eventsOf() makes them. played: the periods, [{ from, to, period, overtime }]; without them the line is one piece. */
+    show(list, length, played = []) {
       duration = Math.max(1, length);
+      periods = played || [];
+      const said = duration + JSON.stringify(periods);
+      if (said !== cut2) {
+        cut2 = said;
+        const parts2 = [], add = (from2, to, part) => {
+          if (to > from2) parts2.push(`<i class="${part ? part.overtime ? "overtime" : "period" : "none"}" style="left:${(from2 / duration * 100).toFixed(3)}%;width:${((to - from2) / duration * 100).toFixed(3)}%">${part ? `<b>${esc(texts.section(part))}</b>` : ""}</i>`);
+        };
+        let at2 = 0;
+        for (const p of periods) {
+          add(at2, p.from, null);
+          add(p.from, p.to, p);
+          at2 = p.to;
+        }
+        add(at2, duration, null);
+        bars.innerHTML = periods.length ? `<div>${parts2.join("")}</div><div class="gone">${parts2.join("")}</div>` : "";
+        bars.hidden = !periods.length;
+        element.classList.toggle("parts", periods.length > 0);
+      }
       events = list.filter((e) => e.kind === "goal" || e.kind === "save");
       const key = duration + JSON.stringify(events.map((e) => [e.ms, e.kind, e.team, e.name]));
       if (key === drawn) return;
@@ -2677,13 +3547,13 @@ function createTimeline({ element, seek, texts, go, signal }) {
 var BRIGHT = { min: 0.6, max: 1.4, step: 0.05 };
 var CHECKS = ["names", "chat", "shotSpeed", "goalReplay", "blur", "skip"];
 var QUALITIES = [null, 0, 1, 2, 3, 4];
-function readSettings(store, theme) {
-  const names = theme.scenes ? theme.scenes.names : {}, scenery = store.get("scenery"), brightness = Number(store.get("brightness", 1)), quality = store.get("quality", null), yes = (key, otherwise) => {
+function readSettings(store) {
+  const brightness = Number(store.get("brightness", 1)), quality = store.get("quality", null), yes = (key, otherwise) => {
     const v = store.get(key, otherwise);
     return typeof v === "boolean" ? v : otherwise;
   };
   return {
-    scenery: Object.hasOwn(names, scenery || "") ? scenery : theme.scenes ? theme.scenes.start : null,
+    scenery: null,
     quality: QUALITIES.includes(quality) ? quality : null,
     brightness: brightness >= BRIGHT.min && brightness <= BRIGHT.max ? brightness : 1,
     names: yes("names", true),
@@ -2695,19 +3565,20 @@ function readSettings(store, theme) {
   };
 }
 function createSettings({ element, store, texts, theme, signal }) {
-  const values = readSettings(store, theme), scenes = theme.scenes ? theme.scenes.names : {};
+  const values = readSettings(store), scenes = theme.scenes ? theme.scenes.names : {};
   let viewer = null;
   const choice = (key, options) => `<label class="rv-choice" data-row="${key}"><span>${esc(texts.settingNames[key])}</span><select data-setting="${key}">${options.map(([value, name]) => `<option value="${value}">${esc(name)}</option>`).join("")}</select></label>`;
   const check = (key) => `<label class="rv-choice"><span>${esc(texts.settingNames[key])}${texts.settingNotes[key] ? `<small>${esc(texts.settingNotes[key])}</small>` : ""}</span><input type="checkbox" data-setting="${key}"></label>`;
-  element.innerHTML = choice("scenery", Object.entries(scenes)) + choice("quality", QUALITIES.map((q) => [q === null ? "auto" : q, q === null ? texts.automatic("") : texts.qualities[q]])) + `<label class="rv-choice rv-bright"><span>${esc(texts.settingNames.brightness)} <output></output></span><input class="rv-range" type="range" data-setting="brightness" min="${BRIGHT.min}" max="${BRIGHT.max}" step="${BRIGHT.step}"></label>` + CHECKS.map(check).join("") + `<button type="button" class="rv-reset">${esc(texts.reset)}</button>`;
+  element.innerHTML = choice("scenery", [["played", texts.automatic("")], ...Object.entries(scenes)]) + choice("quality", QUALITIES.map((q) => [q === null ? "auto" : q, q === null ? texts.automatic("") : texts.qualities[q]])) + `<label class="rv-choice rv-bright"><span>${esc(texts.settingNames.brightness)} <output></output></span><input class="rv-range" type="range" data-setting="brightness" min="${BRIGHT.min}" max="${BRIGHT.max}" step="${BRIGHT.step}"></label>` + CHECKS.map(check).join("") + `<button type="button" class="rv-reset">${esc(texts.reset)}</button>`;
   const input = (key) => element.querySelector(`[data-setting="${key}"]`), output = element.querySelector("output");
   function show() {
     for (const key of CHECKS) input(key).checked = values[key];
-    input("scenery").value = values.scenery;
+    input("scenery").value = values.scenery || "played";
     input("quality").value = values.quality === null ? "auto" : values.quality;
     input("brightness").value = values.brightness;
     output.textContent = Math.round(values.brightness * 100) + " %";
     element.querySelector("[data-row=scenery]").hidden = !viewer || !viewer.scenes.length;
+    input("scenery").options[0].textContent = texts.automatic(viewer ? scenes[viewer.playedScene] || "" : "");
     input("quality").options[0].textContent = texts.automatic(viewer && values.quality === null ? texts.qualities[viewer.level] : "");
   }
   function apply(key) {
@@ -2720,15 +3591,15 @@ function createSettings({ element, store, texts, theme, signal }) {
     const { setting: key } = event.target.dataset;
     if (!key) return;
     const t = event.target;
-    values[key] = t.type === "checkbox" ? t.checked : key === "quality" ? t.value === "auto" ? null : Number(t.value) : key === "brightness" ? Math.round(t.value * 100) / 100 : t.value;
-    store.set(key, values[key]);
+    values[key] = t.type === "checkbox" ? t.checked : key === "scenery" ? t.value === "played" ? null : t.value : key === "quality" ? t.value === "auto" ? null : Number(t.value) : key === "brightness" ? Math.round(t.value * 100) / 100 : t.value;
+    if (key !== "scenery") store.set(key, values[key]);
     apply(key);
     show();
   }, { signal });
   element.querySelector(".rv-reset").addEventListener("click", () => {
-    Object.assign(values, readSettings({ get: (key, otherwise) => otherwise }, theme));
+    Object.assign(values, readSettings({ get: (key, otherwise) => otherwise }));
     for (const key of Object.keys(values)) {
-      store.set(key, values[key]);
+      if (key !== "scenery") store.set(key, values[key]);
       apply(key);
     }
     show();
@@ -2751,12 +3622,12 @@ function plainScoreboard(theme) {
   const font = theme.ui && theme.ui.font || theme.font, colors = { blue: theme.teams.blue.mark || theme.teams.blue.color, red: theme.teams.red.mark || theme.teams.red.color };
   const texts = { period: (period, overtime) => overtime ? "OT" : "P" + Math.max(1, period), ...theme.texts };
   const W = 420, H = 40, NAME = 120, SCORE = 50;
-  const write = (ctx, text2, x, y, size2, room, weight = 700) => {
+  const write = (ctx, text3, x, y, size2, room, weight = 700) => {
     ctx.font = `${weight} ${size2}px ${font}`;
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text2, x, y, room);
+    ctx.fillText(text3, x, y, room);
   };
   return {
     width: W,
@@ -2782,9 +3653,9 @@ function plainScoreboard(theme) {
 
 // player/chat.js
 var SHOWN = { lines: 5, ms: 9e3, fade: 1500, letters: 90 };
-function short(text2, most = SHOWN.letters) {
-  const letters = [...text2];
-  if (letters.length <= most) return text2;
+function short(text3, most = SHOWN.letters) {
+  const letters = [...text3];
+  if (letters.length <= most) return text3;
   const cut2 = letters.slice(0, most - 1).join(""), space = cut2.lastIndexOf(" ");
   return (space > most * 0.6 ? cut2.slice(0, space) : cut2) + "…";
 }
@@ -2875,7 +3746,7 @@ function createChat({ element }) {
 
 // player/clip-box.js
 var WINDOW = 4e4;
-var STEP2 = 500;
+var STEP5 = 500;
 var tenth = (ms) => `${clock(ms)}.${Math.floor(ms % 1e3 / 100)}`;
 function fit(range, moved, low, high) {
   let { from, to } = range;
@@ -2904,7 +3775,7 @@ function createClipBox({ element, texts, signal, hooks, clips: clips2 }) {
   function choose() {
     step = "choose";
     forget();
-    const slide = (key, name) => `<label class="rv-choice rv-end"><span>${esc(name)} <output data-at="${key}"></output></span><input class="rv-range" type="range" data-end="${key}" min="${low}" max="${high}" step="${STEP2}"></label>`;
+    const slide = (key, name) => `<label class="rv-choice rv-end"><span>${esc(name)} <output data-at="${key}"></output></span><input class="rv-range" type="range" data-end="${key}" min="${low}" max="${high}" step="${STEP5}"></label>`;
     element.innerHTML = `<h2>${esc(texts.clip.title)}</h2>${slide("from", texts.clip.start)}${slide("to", texts.clip.end)}
       <p class="rv-clip-line"><b data-length></b> <button type="button" data-clip="try">${esc(texts.clip.preview)}</button></p>
       <label class="rv-choice"><span>${esc(texts.camera)}</span><select data-clip-camera>${hooks.cameras().map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join("")}</select></label>
@@ -2922,11 +3793,11 @@ function createClipBox({ element, texts, signal, hooks, clips: clips2 }) {
     $("[data-length]").textContent = texts.clip.seconds((range.to - range.from) / 1e3);
     hooks.range(range);
   }
-  const problem = (text2) => {
+  const problem = (text3) => {
     const p = $(".rv-clip-problem");
     if (p) {
-      p.textContent = text2;
-      p.hidden = !text2;
+      p.textContent = text3;
+      p.hidden = !text3;
     }
   };
   async function make() {
@@ -3088,6 +3959,496 @@ function stretches(goals, saves = [], duration = Infinity) {
   }
   return out;
 }
+function onlyPlay(parts2, goals, states, pucks = []) {
+  return parts2.map(({ from, to }) => {
+    const own2 = goals.filter((e) => e.ms >= from && e.ms < to), last = own2[own2.length - 1];
+    if (!last) return { from, to };
+    const gone = states.find((s) => s.ms > last.ms && s.ms < to && !s.playing);
+    const quiet = states.findLastIndex((s) => s.ms <= own2[0].ms && !s.playing), faceoff = quiet < 0 ? null : states[quiet + 1];
+    const start = faceoff && faceoff.ms > from && faceoff.ms < own2[0].ms ? faceoff.ms : from;
+    const drop = Math.min(...pucks.map((p) => p.times.subarray(0, p.count).find((ms) => ms >= start) ?? Infinity));
+    return { from: drop < own2[0].ms ? drop : start, to: gone ? Math.max(gone.ms, last.ms + 1e3) : to };
+  });
+}
+var AGAIN = { wait: 1500, before: 2e3, after: 700, speed: 0.4 };
+function withAgain(parts2, goals, duration = Infinity) {
+  return parts2.flatMap((part) => {
+    const out = [], whole = { from: part.from, to: part.to };
+    let from = part.from;
+    for (const goal of goals) {
+      if (goal.ms < part.from || goal.ms >= part.to) continue;
+      let cut2 = Math.min(part.to, goal.ms + AGAIN.wait);
+      if (part.to - cut2 < 500) cut2 = part.to;
+      if (cut2 > from) out.push({ from, to: cut2, whole });
+      out.push({ from: Math.max(0, goal.ms - AGAIN.before), to: Math.min(duration, goal.ms + AGAIN.after), speed: AGAIN.speed, hold: cut2 - 1, whole });
+      from = Math.max(from, cut2);
+    }
+    if (from < part.to) out.push({ from, to: part.to, whole });
+    return out;
+  });
+}
+var lasts = (parts2) => parts2.reduce((sum, p) => sum + (p.to - p.from) / (p.speed || 1), 0);
+
+// player/export-box.js
+var SHAPES2 = { wide: [16, 9], tall: [9, 16], square: [1, 1] };
+var LIMITS = { least: 320, most: 1920, pixels: 1920 * 1080, ratio: 2.4 };
+var SWITCHES = { board: true, goal: true, names: true, trail: true, ring: false, glow: false, speed: false, slow: true };
+var even = (v) => Math.round(v / 2) * 2;
+function sizeFor(shape, lines, own2 = {}) {
+  if (shape === "custom") return { width: even(Number(own2.width) || 0), height: even(Number(own2.height) || 0) };
+  const [w, h] = SHAPES2[shape], k = lines / Math.min(w, h);
+  return { width: even(w * k), height: even(h * k) };
+}
+function wrongWith({ width, height }) {
+  if (!(Math.min(width, height) >= LIMITS.least && Math.max(width, height) <= LIMITS.most)) return "side";
+  return width * height > LIMITS.pixels ? "pixels" : Math.max(width / height, height / width) > LIMITS.ratio ? "ratio" : "";
+}
+var bitrateFor = ({ width, height }, fps) => Math.round(width * height * (fps > 30 ? 6 : 4));
+function createExportBox({ element, texts, signal, hooks }) {
+  const t = texts.film, $ = (s) => element.querySelector(s);
+  const wish = { what: "goals", shape: "wide", lines: 1080, fps: 60, camera: "auto", ...SWITCHES, width: 1080, height: 1350 };
+  for (const key in wish) {
+    const v = hooks.store.get("film-" + key, wish[key]);
+    if (typeof v === typeof wish[key] && key !== "what") wish[key] = v;
+  }
+  if (wish.shape !== "custom" && !SHAPES2[wish.shape]) wish.shape = "wide";
+  let step = "choose", goals = [], clips2 = [], job = null, address = "", type = null, asked = 0, look = null, at = 0, part = 0, playing = true, from = null, dirty = false;
+  const ticked = /* @__PURE__ */ new Set();
+  let peek = null, seen = 0, held = false, waiting = 0;
+  const forget = () => {
+    if (address) URL.revokeObjectURL(address);
+    address = "";
+  };
+  const size2 = () => sizeFor(wish.shape, wish.lines, wish), some = () => goals.length + clips2.length > 0, ofGoals = () => wish.what === "goals";
+  const partsOf = (numbers) => hooks.parts(hooks.goalParts(numbers), wish.slow, numbers), inOrder = () => goals.map((g) => g.n).filter((n) => ticked.has(n));
+  const partsNow = () => ofGoals() ? partsOf(inOrder()) : hooks.parts(clips2.find((c) => c.key === wish.what).parts, wish.slow);
+  const alone = () => ofGoals() && (peek !== null || !ticked.size), partsSeen = () => alone() ? partsOf([peek ?? seen]) : partsNow();
+  const nameOf = () => {
+    const n = inOrder();
+    return !ofGoals() ? wish.what : n.length === goals.length && n.length > 1 ? "goals" : n.length === 1 ? "goal-" + (n[0] + 1) : n.length < 6 ? "goals-" + n.map((i) => i + 1).join("-") : `${n.length}-of-${goals.length}-goals`;
+  };
+  const switches = () => Object.fromEntries(Object.keys(SWITCHES).map((key) => [key, wish[key]])), mb = (bytes2) => bytes2 >= 1e7 ? Math.round(bytes2 / 1048576) + " MB" : (bytes2 / 1048576).toFixed(1) + " MB";
+  function choose() {
+    step = "choose";
+    forget();
+    ({ goals, clips: clips2 } = hooks.choices());
+    peek = null;
+    seen = Math.min(seen, Math.max(0, goals.length - 1));
+    if (ofGoals() ? !goals.length : !clips2.some((c) => c.key === wish.what)) wish.what = goals.length ? "goals" : clips2.length ? clips2[0].key : "";
+    const cards = (name, options) => `<fieldset class="rv-cards"><legend>${esc(t[name])}</legend><div>${options.map(([value, label, more]) => `<label><input type="radio" name="rv-film-${name}" data-film="${name}" value="${value}"${String(wish[name]) === String(value) ? " checked" : ""}><span>${label}${more ? `<small>${more}</small>` : ""}</span></label>`).join("")}</div></fieldset>`;
+    const shape = (key, [w, h]) => [key, `<i style="aspect-ratio:${w}/${h};${w >= h ? "width:26px" : "height:26px"}"></i>${esc(t.shapes[key])}`, key === "custom" ? "" : `${w}:${h}`];
+    const option = (key, name) => `<option value="${esc(key)}">${esc(name)}</option>`, number = (key) => `<input type="number" inputmode="numeric" data-film="${key}" min="${LIMITS.least}" max="${LIMITS.most}" step="2" value="${wish[key]}" aria-label="${esc(t[key])}">`;
+    element.innerHTML = `<header><h2>${esc(t.title)}</h2><button type="button" class="rv-second" data-act="close">${esc(t.close)}</button></header>
+      <div class="rv-film-look"><canvas role="img" aria-label="${esc(t.preview)}"></canvas><button type="button" data-act="look"></button></div>
+      <div class="rv-film-form">${!some() ? `<p class="rv-film-none">${esc(t.empty)}</p>` : `
+        ${cards("shape", [...Object.entries(SHAPES2).map(([key, s]) => shape(key, s)), shape("custom", [4, 5])])}
+        <p class="rv-film-own" hidden>${number("width")} × ${number("height")} <span>${esc(t.pixels)}</span></p>
+        ${clips2.length ? `<label class="rv-choice"><span>${esc(t.what)}</span><select data-film="what">${goals.length ? option("goals", t.goals) : ""}<optgroup label="${esc(t.clips)}">${clips2.map((c) => option(c.key, c.name)).join("")}</optgroup></select></label>` : ""}
+        ${goals.length ? `<fieldset class="rv-picks"><legend>${esc(clips2.length ? t.goals : t.what)} <output></output></legend><p><button type="button" class="rv-second" data-act="all">${esc(t.all)}</button><button type="button" class="rv-second" data-act="none">${esc(t.none)}</button></p>
+        <ul>${goals.map((g) => `<li><label data-team="${g.team}"><input type="checkbox" data-goal="${g.n}"${ticked.has(g.n) ? " checked" : ""} aria-label="${esc(g.said)}"><b><i${g.team === "blue" ? ' class="rv-scored"' : ""}>${g.score.blue}</i>:<i${g.team === "red" ? ' class="rv-scored"' : ""}>${g.score.red}</i></b><span>${esc(g.scorer)}<small>${esc(g.assists)}</small></span><small>${esc(g.when)}</small></label></li>`).join("")}</ul></fieldset>` : ""}
+        ${hooks.saved() ? "" : `<p class="rv-film-hint">${esc(t.noClips)}</p>`}
+        <fieldset class="rv-film-switches"><legend>${esc(t.show)}</legend>${Object.keys(SWITCHES).filter((key) => key !== "speed" || hooks.hasSpeed).map((key) => `<label><input type="checkbox" data-film="${key}"${wish[key] ? " checked" : ""}><span>${esc(t.switches[key])}</span></label>`).join("")}</fieldset>
+        <div class="rv-film-pair">${cards("lines", [[720, "720p"], [1080, "1080p"]])}${cards("fps", [[30, "30 fps"], [60, "60 fps"]])}</div>
+        <label class="rv-choice"><span>${esc(texts.camera)}</span><select data-film="camera">${hooks.cameras().map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join("")}</select></label>
+        <div class="rv-film-foot"><p class="rv-film-sum" id="rv-film-sum" role="status"></p><p class="rv-film-note" hidden>${esc(t.webm)}</p><p class="rv-clip-problem" role="alert" hidden></p>
+        <button type="button" class="rv-main-button" data-act="make" aria-describedby="rv-film-sum">${esc(t.make)}</button></div>`}</div>`;
+    if (some()) {
+      if ($("[data-film=what]")) $("[data-film=what]").value = wish.what;
+      const camera = $("[data-film=camera]");
+      camera.value = wish.camera;
+      if (!camera.value) camera.value = wish.camera = "auto";
+      restart();
+    }
+    show();
+  }
+  const problem = (text3) => {
+    const p = $(".rv-clip-problem");
+    if (p) {
+      p.textContent = text3;
+      p.hidden = !text3;
+    }
+  };
+  function show() {
+    const button = $("[data-act=look]");
+    if (button) {
+      button.hidden = !some();
+      button.textContent = playing ? texts.pause : texts.play;
+    }
+    if (step !== "choose" || !some()) return;
+    const now = size2(), wrong = wrongWith(now), nothing = ofGoals() && !ticked.size, own2 = wish.shape === "custom";
+    $(".rv-film-own").hidden = !own2;
+    for (const input of element.querySelectorAll("[data-film=lines]")) input.disabled = own2;
+    if (goals.length) {
+      $(".rv-picks").hidden = !ofGoals();
+      $(".rv-picks output").textContent = t.count(ticked.size, goals.length);
+      $("[data-act=all]").disabled = ticked.size === goals.length;
+      $("[data-act=none]").disabled = !ticked.size;
+      for (const row of element.querySelectorAll(".rv-picks label")) row.classList.toggle("rv-seen", Number(row.firstElementChild.dataset.goal) === peek);
+    }
+    $(".rv-film-sum").textContent = wrong ? "" : nothing ? t.nothing : t.sum(clock(lasts(partsNow())), `${now.width}×${now.height}`, mb(bitrateFor(now, wish.fps) * lasts(partsNow()) / 8e3));
+    problem(wrong ? t.wrong[wrong](LIMITS) : type === "" ? t.cannot : "");
+    $(".rv-film-note").hidden = wrong || type !== "webm";
+    $("[data-act=make]").disabled = !!wrong || nothing || type === "";
+    if (!wrong) {
+      const mine = ++asked;
+      encodersFor(now, wish.fps, bitrateFor(now, wish.fps), ["mp4", "webm"]).then((able) => {
+        const next = able.length ? able[0].type : "";
+        if (mine === asked && next !== type) {
+          type = next;
+          show();
+        }
+      });
+    }
+  }
+  function restart() {
+    part = 0;
+    from = null;
+    dirty = true;
+    playing = true;
+  }
+  function lookAt(n, hold) {
+    clearTimeout(waiting);
+    held = hold;
+    if (peek === n) return;
+    peek = seen = n;
+    restart();
+    const first = partsSeen()[0];
+    from = at = Math.max(first.from, goals[n].ms - 2500);
+    show();
+  }
+  function lookAway() {
+    clearTimeout(waiting);
+    held = false;
+    if (peek === null) return;
+    const n = peek;
+    peek = null;
+    if (ticked.has(n)) {
+      const parts2 = partsNow(), now = parts2.findIndex((p) => !p.speed && at >= p.from && at < p.to), whole = parts2.findIndex((p) => goals[n].ms >= p.from && goals[n].ms < p.to);
+      part = Math.max(0, now >= 0 ? now : whole);
+      if (now < 0) from = null;
+      dirty = true;
+    } else restart();
+    show();
+  }
+  function moveOn() {
+    const { ms } = goals[peek], after = ticked.has(peek) ? partsNow().findLastIndex((p) => ms >= p.from && ms < p.to) + 1 : 0;
+    peek = null;
+    part = after < partsNow().length ? after : 0;
+    show();
+  }
+  const lookSize = () => {
+    const s = size2(), place = $(".rv-film-look"), k = Math.min(1, Math.min(place.clientWidth / s.width, place.clientHeight / s.height) * Math.min(2, devicePixelRatio || 1));
+    return { width: Math.max(2, even(s.width * k)), height: Math.max(2, even(s.height * k)) };
+  };
+  function prepare() {
+    dirty = false;
+    look = null;
+    if (wrongWith(size2())) return;
+    const small = lookSize(), canvas = $(".rv-film-look canvas"), parts2 = partsSeen();
+    if (small.width < 40 || small.height < 40) return;
+    if (canvas.width !== small.width || canvas.height !== small.height) {
+      canvas.width = small.width;
+      canvas.height = small.height;
+    }
+    part = Math.min(part, parts2.length - 1);
+    if (from === null) {
+      from = parts2[part].from;
+      at = from;
+    }
+    look = { ...small, parts: parts2, ctx: canvas.getContext("2d", { alpha: false }), draw: hooks.stage({ size: small, camera: wish.camera, show: switches(), parts: parts2, part, film: alone() ? [...partsNow(), ...parts2] : parts2 }) };
+  }
+  function tick(passed) {
+    if (step !== "choose" || !some()) return;
+    if (look) {
+      const s = lookSize();
+      if (Math.abs(s.width - look.width) > 2 || Math.abs(s.height - look.height) > 2) dirty = true;
+    }
+    const fresh = dirty;
+    if (dirty) prepare();
+    if (!look || !playing && !fresh) return;
+    if (playing && !fresh) at += passed * (look.parts[part].speed || 1);
+    if (at >= look.parts[part].to) {
+      if (peek !== null && !held && part === look.parts.length - 1) moveOn();
+      else part = (part + 1) % look.parts.length;
+      from = null;
+      prepare();
+      if (!look) return;
+      passed = 0;
+    }
+    look.draw(look.ctx, at, fresh ? 0 : passed);
+  }
+  async function make() {
+    if (job || step !== "choose" || wrongWith(size2()) || !partsNow().length) return;
+    clearTimeout(waiting);
+    peek = null;
+    const name = nameOf(), now = size2(), mine = job = new AbortController(), start = performance.now();
+    step = "making";
+    look = null;
+    element.querySelector(".rv-film-form").innerHTML = `<h3>${esc(t.making)}</h3><p class="rv-clip-line"><progress max="1" value="0" aria-label="${esc(t.making)}"></progress><b data-done>0 %</b></p>
+      <p class="rv-film-sum" data-left></p><p class="rv-film-hint">${esc(t.stay)}</p><button type="button" class="rv-second" data-act="stop">${esc(t.cancel)}</button>`;
+    $("[data-act=close]").hidden = true;
+    $("[data-act=look]").hidden = true;
+    const canvas = $(".rv-film-look canvas"), small = canvas.getContext("2d", { alpha: false });
+    let shown = 0;
+    $("[data-act=stop]").focus();
+    try {
+      const film = await hooks.film({
+        make: makeFilm,
+        size: now,
+        fps: wish.fps,
+        bitrate: bitrateFor(now, wish.fps),
+        types: ["mp4", "webm"],
+        parts: partsNow(),
+        camera: wish.camera,
+        show: switches(),
+        signal: mine.signal,
+        drawn(ctx) {
+          const now2 = performance.now();
+          if (now2 - shown < 200) return;
+          shown = now2;
+          small.drawImage(ctx.canvas, 0, 0, canvas.width, canvas.height);
+        },
+        progress(done2, picture2, all) {
+          const p = $("progress");
+          if (!p) return;
+          p.value = done2;
+          const percent = Math.floor(done2 * 100) + " %", b = $("[data-done]");
+          if (b.textContent !== percent) b.textContent = percent;
+          const gone = performance.now() - start, left = $("[data-left]"), words = t.left(picture2, all, gone > 3e3 ? clock(gone / done2 * (1 - done2) + 999) : "");
+          if (left.textContent !== words && (picture2 % 10 === 0 || picture2 === all)) left.textContent = words;
+        }
+      });
+      job = null;
+      if (signal.aborted) return;
+      done(film, name);
+    } catch (error) {
+      job = null;
+      if (signal.aborted) return;
+      choose();
+      if (error.name !== "AbortError") {
+        console.error("[film]", error);
+        problem(error.name === "NotSupportedError" ? t.cannot : t.failed);
+      }
+      $("[data-act=make]").focus();
+    }
+  }
+  function done(film, name) {
+    step = "done";
+    address = URL.createObjectURL(film.video);
+    element.innerHTML = `<header><h2>${esc(t.ready)}</h2><button type="button" class="rv-second" data-act="close">${esc(t.close)}</button></header>
+      <div class="rv-film-look"><video controls loop muted playsinline></video></div>
+      <div class="rv-film-form"><a class="rv-main-button" download="${esc(hooks.fileName(name, film))}">${esc(t.download)} <small>${mb(film.video.size)}</small></a>
+      <p class="rv-film-sum">${esc(t.made(clock(film.seconds * 1e3), `${film.width}×${film.height}`, film.fps, film.type === "mp4" ? "MP4 (H.264)" : "WebM"))}</p>${film.type === "mp4" ? "" : `<p class="rv-film-note">${esc(t.webm)}</p>`}
+      <button type="button" class="rv-reset" data-act="again">${esc(t.again)}</button></div>`;
+    const video = $("video");
+    video.src = address;
+    $("a").href = address;
+    video.play().catch(() => {
+    });
+    $("a").focus();
+  }
+  element.addEventListener("input", (event) => {
+    const { film: key, goal } = event.target.dataset, input = event.target;
+    if (goal !== void 0) {
+      const n = Number(goal), before = peek;
+      if (input.checked) ticked.add(n);
+      else ticked.delete(n);
+      lookAt(n, held && before === n);
+      show();
+    }
+    if (!key) return;
+    wish[key] = input.type === "checkbox" ? input.checked : ["lines", "fps", "width", "height"].includes(key) ? Number(input.value) : input.value;
+    if (key !== "what") hooks.store.set("film-" + key, wish[key]);
+    if (key === "what") {
+      peek = null;
+      restart();
+    } else if (key === "slow") {
+      restart();
+      const parts2 = partsSeen(), first = parts2.findIndex((p) => p.speed);
+      if (first > 0) {
+        part = first - 1;
+        from = at = Math.max(parts2[part].from, parts2[part].to - 700);
+      }
+    } else dirty = true;
+    show();
+  }, { signal });
+  const rowOf = (target) => target && target.closest && target.closest(".rv-picks label"), numberOf = (row) => Number(row.firstElementChild.dataset.goal);
+  element.addEventListener("pointerover", (event) => {
+    if (event.pointerType !== "mouse") return;
+    const row = rowOf(event.target);
+    clearTimeout(waiting);
+    if (row) waiting = setTimeout(() => {
+      if (row.isConnected && step === "choose") lookAt(numberOf(row), true);
+    }, 120);
+    else if (held && !(event.target.closest && event.target.closest(".rv-picks ul")) && !element.querySelector(".rv-picks input:focus-visible")) lookAway();
+  }, { signal });
+  element.addEventListener("focusin", (event) => {
+    const row = rowOf(event.target);
+    if (row && event.target.matches(":focus-visible")) lookAt(numberOf(row), true);
+  }, { signal });
+  element.addEventListener("focusout", (event) => {
+    if (step === "choose" && rowOf(event.target) && !rowOf(event.relatedTarget) && event.relatedTarget) lookAway();
+  }, { signal });
+  element.addEventListener("keydown", (event) => {
+    if (!rowOf(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const all = [...element.querySelectorAll(".rv-picks input")], i = all.indexOf(event.target), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[event.key];
+    if (to === void 0) return;
+    event.preventDefault();
+    if (all[to]) all[to].focus();
+  }, { signal });
+  element.addEventListener("click", (event) => {
+    const b = event.target.closest("[data-act]");
+    if (!b) return;
+    const what = b.dataset.act;
+    if (what === "all" || what === "none") {
+      ticked.clear();
+      if (what === "all") for (const g of goals) ticked.add(g.n);
+      for (const input of element.querySelectorAll("[data-goal]")) input.checked = ticked.has(Number(input.dataset.goal));
+      if (document.activeElement === b) $(`[data-act=${what === "all" ? "none" : "all"}]`).disabled = false, $(`[data-act=${what === "all" ? "none" : "all"}]`).focus();
+      peek = null;
+      restart();
+      show();
+    } else if (what === "close") hooks.close();
+    else if (what === "make") make();
+    else if (what === "stop") job.abort();
+    else if (what === "again") {
+      choose();
+      $("[data-act=make]").focus();
+    } else if (what === "look") {
+      playing = !playing;
+      show();
+    }
+  }, { signal });
+  signal.addEventListener("abort", () => {
+    clearTimeout(waiting);
+    if (job) job.abort();
+    forget();
+  });
+  return {
+    get busy() {
+      return !!job;
+    },
+    tick,
+    /** There is a new viewer. */
+    renew() {
+      dirty = true;
+    },
+    /** only: the number of the goal to begin with, null: all of them. A film that is ready is still there when the window is opened again. */
+    open(only = null) {
+      ticked.clear();
+      for (const g of hooks.choices().goals) if (only === null || g.n === only) ticked.add(g.n);
+      wish.what = "goals";
+      seen = only ?? 0;
+      if (step === "done") {
+        $("video").play().catch(() => {
+        });
+        return;
+      }
+      choose();
+      const row = only !== null && $(`[data-goal="${only}"]`);
+      if (row) {
+        const list = row.closest("ul"), at2 = row.closest("li");
+        list.scrollTop = at2.offsetTop - (list.clientHeight - at2.offsetHeight) / 2;
+      }
+    },
+    close() {
+      clearTimeout(waiting);
+      peek = null;
+      look = null;
+      const v = $("video");
+      if (v) v.pause();
+    }
+  };
+}
+
+// player/overlay.js
+var BANNER = { size: 26, least: 13, line: 1.3, lines: 3 };
+var PHONE = { top: 0.14, bottom: 0.35, left: 0.06, right: 0.172, aside: 0.112 };
+var CHIP = { width: 124, height: 34 };
+function layoutOf({ width, height }, board, withBoard = true, { banner = 48 * Math.min(width, height) / 720 } = {}) {
+  const unit = Math.min(width, height) / 720, phone = height >= width * 1.6, tall = height > width * 1.2, gap = 8 * unit;
+  const top = phone ? height * PHONE.top : tall ? height * 0.055 : 14 * unit, scale = (phone ? width * (1 - 2 * PHONE.aside) : Math.min(width * 0.9, height * 0.676)) / board.width;
+  const under = top + (withBoard ? board.solid * scale + gap : 0), popup = withBoard ? (board.height - board.solid) * scale : 0;
+  const speed = under + Math.max(banner, popup) + gap, chip = { ...CHIP, scale };
+  const full2 = (top + board.solid * scale + gap + Math.max(banner, (board.height - board.solid) * scale) + gap + CHIP.height * scale + gap) / height;
+  const free = phone ? { top: full2, bottom: PHONE.bottom, left: PHONE.left, right: PHONE.right } : { top: full2, bottom: tall ? 0.12 : 0.07, left: 0.06, right: 0.06 };
+  return { unit, scale, top, left: (width - board.width * scale) / 2, under, speed, chip, phone, free, safe: phone ? { ...free } : { top: full2, bottom: 0.05, left: 0.012, right: 0.012 } };
+}
+function afterGoal(states, i) {
+  const now = states[i], sum = (s) => s.score.blue + s.score.red;
+  if (!now || now.inPlay || now.clock == null) return now;
+  for (let j = i; j > 0 && !states[j].inPlay && states[j].period === now.period; j--) if (sum(states[j]) > sum(states[j - 1])) return { ...now, timer: now.clock };
+  return now;
+}
+function wrap(text3, width, measure, { size: size2, least, lines: most } = BANNER) {
+  const words = text3.split(" ").filter(Boolean);
+  for (let now = size2; ; now -= 1) {
+    const lines = [];
+    for (const word of words) {
+      const last = lines[lines.length - 1];
+      if (last !== void 0 && measure(last + " " + word, now) <= width) lines[lines.length - 1] = last + " " + word;
+      else lines.push(word);
+    }
+    if (now <= least || lines.length <= most && lines.every((l) => measure(l, now) <= width)) return { size: now, lines };
+  }
+}
+function createOverlay({ size: size2, board, font, colour, credit, goal, view, speed = null, banners = [] }) {
+  const { width, height } = size2, u = Math.min(width, height) / 720, room = height >= width * 1.6 ? width * (1 - 2 * PHONE.right) : width - 88 * u, letters = (s) => `800 ${s * u}px ${font}`;
+  const wrapped = (ctx, text3) => wrap(text3, room, (t, s) => {
+    ctx.font = letters(s);
+    return ctx.measureText(t).width;
+  }), highOf = ({ size: s, lines }) => lines.length * s * BANNER.line * u + 14 * u;
+  const test = document.createElement("canvas").getContext("2d"), l = layoutOf(size2, board, !!view, { banner: Math.max(48 * u, ...banners.map((t) => highOf(wrapped(test, t)))) });
+  const draw = (ctx, ms, part = {}) => {
+    const still = part.hold ?? ms, now = view && view(still), scored = goal(still);
+    if (now) {
+      ctx.save();
+      ctx.translate(l.left, l.top);
+      ctx.scale(l.scale, l.scale);
+      board.draw(ctx, now);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+    if (scored) {
+      const banner = wrapped(ctx, scored.text), { size: s, lines } = banner;
+      ctx.font = letters(s);
+      const wide = Math.min(room, Math.max(...lines.map((t) => ctx.measureText(t).width))) + 44 * u, line2 = s * BANNER.line * u, high = highOf(banner);
+      ctx.fillStyle = colour(scored.team);
+      ctx.fillRect((width - wide) / 2, l.under, wide, high);
+      ctx.fillStyle = "#fff";
+      lines.forEach((text4, i) => ctx.fillText(text4, width / 2, l.under + 8 * u + line2 * (i + 0.5), room));
+    }
+    const text3 = speed ? speed(ms) : "";
+    if (text3) {
+      const { width: w, height: h, scale } = l.chip;
+      ctx.save();
+      ctx.translate((width - w * scale) / 2, l.speed);
+      ctx.scale(scale, scale);
+      if (board.chip) board.chip(ctx, text3, w, h);
+      else {
+        ctx.fillStyle = "rgba(16,18,22,.86)";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#fff";
+        ctx.font = `800 ${h * 0.62}px ${font}`;
+        ctx.fillText(text3, w / 2, h * 0.54, w - 10);
+      }
+      ctx.restore();
+    }
+    if (credit) {
+      ctx.font = `500 ${14 * u}px ${font}`;
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#ffffffb0";
+      ctx.shadowColor = "#000";
+      ctx.shadowBlur = 3 * u;
+      ctx.fillText(credit, width - 14 * u, height - 16 * u, width - 28 * u);
+    }
+    ctx.restore();
+  };
+  draw.layout = l;
+  return draw;
+}
 
 // player/index.js
 var esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -3097,6 +4458,7 @@ var clock = (ms) => {
 };
 var TEXTS = {
   title: "3D replay",
+  graphics: "The 3D picture has stopped. Reload the page to go on.",
   loading: "Loading…",
   back: "Back",
   play: "Play",
@@ -3121,6 +4483,7 @@ var TEXTS = {
   goal: "GOAL",
   live: "LIVE",
   period: (period, overtime) => overtime ? "OT" : "P" + Math.max(1, period),
+  section: ({ period, overtime }) => overtime ? "OT" + overtime : "P" + period,
   settings: "Settings",
   settingNames: { scenery: "Scenery", quality: "Quality", brightness: "Brightness", names: "Player names", chat: "Chat in the picture", shotSpeed: "Shot speed", goalReplay: "Goals again in slow motion", blur: "Motion blur", skip: "Skip breaks" },
   settingNotes: { blur: "Needs a fast graphics card" },
@@ -3178,6 +4541,46 @@ var TEXTS = {
     cannot: "This browser cannot make MP4 clips. Chrome, Edge and Safari can.",
     failed: "The clip could not be made. Try again."
   },
+  film: {
+    open: "Export highlight video",
+    title: "Export highlight video",
+    close: "Close",
+    preview: "Preview of the video",
+    what: "What to export",
+    goals: "Goals",
+    all: "All",
+    none: "None",
+    count: (n, all) => `${n} of ${all}`,
+    nothing: "Tick at least one goal to make a video.",
+    clips: "Saved clips",
+    saved: (from, to) => `Clip ${from} to ${to}`,
+    noClips: "Clips you make with the scissors are saved here too.",
+    empty: "This game has no goals. Make a clip with the scissors, then you can export it here in any shape.",
+    shape: "Shape",
+    shapes: { wide: "PC", tall: "Mobile", square: "Square", custom: "Custom" },
+    width: "Width",
+    height: "Height",
+    pixels: "pixels",
+    lines: "Quality",
+    fps: "Pictures a second",
+    show: "In the video",
+    switches: { board: "Scoreboard", goal: "Goal banner", names: "Player names", trail: "Puck trail", ring: "Puck ring", glow: "Puck glow", speed: "Puck speed", slow: "Slow motion after goals" },
+    automatic: "Automatic",
+    sum: (time, size2, mb) => `${time} long, ${size2}, about ${mb}`,
+    wrong: { side: (l) => `Width and height have to be between ${l.least} and ${l.most}.`, pixels: () => "That is too large. Width times height can be at most 1920 × 1080.", ratio: (l) => `One side can be at most ${l.ratio} times as long as the other.` },
+    webm: "This browser cannot make MP4 files in this size, so you get a WebM. It plays in browsers, VLC and Discord, but not in every phone app. For an MP4 use Chrome, Edge or Safari.",
+    cannot: "This browser cannot make videos. Use a new version of Chrome, Edge, Firefox or Safari on a computer.",
+    failed: "The video could not be made. Try again, or choose 720p.",
+    make: "Make the video",
+    making: "Making the video…",
+    left: (n, all, time) => `Picture ${n} of ${all}${time ? `, about ${time} left` : ""}`,
+    stay: "Keep this page open. A slow computer takes longer, but no picture is left out.",
+    cancel: "Cancel",
+    ready: "Your video",
+    made: (time, size2, fps, type) => `${time} long, ${size2}, ${fps} fps, ${type}`,
+    download: "Download",
+    again: "Make another one"
+  },
   shortcuts: "Keyboard shortcuts",
   shortcutList: [["Space", "Play or pause"], ["← →", "Five seconds back or on"], ["G", "Next goal"], ["Shift G", "Previous goal"], ["H", "Highlights: goals and big saves"], ["< >", "Slower or faster"], ["1 – 5", "Cameras"], ["C", "Make a clip"], ["P", "Events, line-ups and chat"], ["S", "Settings"], ["F", "Full screen"], ["?", "This help"], ["Esc", "Close, or back to the page"]],
   closeHelp: "Close",
@@ -3197,27 +4600,28 @@ var TEXTS = {
 };
 var CAMERAS = { broadcast: "Broadcast", follow: "Follow the puck", behind: "Behind the goal", top: "From above", free: "Free (drag)" };
 var SPEEDS = [0.25, 0.5, 1, 2, 4];
-var AGAIN = { wait: 1500, before: 2e3, after: 700, speed: 0.4 };
 var LABEL = 1400;
 var LEAD2 = { goal: 6e3, after: 4e3 };
 var REST = 3e3;
-var WIDE = 1100;
+var WIDE2 = 1100;
 var LIVE_EDGE = 15e3;
-function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null, clipName = (from) => `clip-${clock(from).replace(":", "-")}.mp4`, store = createStore("rink-viewer"), texts: own2 = {} }) {
+var LIVE = { still: 150, jump: 8e3, over: 4e3, slower: 0.15, faster: 0.25 };
+function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null, clipName = (from) => `clip-${clock(from).replace(":", "-")}.mp4`, store = createStore("rink-viewer"), gameId = "", filmName = "highlights", texts: own2 = {} }) {
   const texts = { ...TEXTS, ...theme.texts, ...own2 }, ui = theme.ui || {}, off = new AbortController(), on = { signal: off.signal };
   for (const [key, value] of Object.entries(ui)) root.style.setProperty("--rv-" + key, value);
   for (const team of ["blue", "red"]) root.style.setProperty("--rv-" + team, theme.teams[team].mark || theme.teams[team].color);
-  const button = (name, picture2, text2, more = "") => `<button class="rv-button" type="button" data-do="${name}" aria-label="${esc(text2)}" title="${esc(text2)}"${more}>${icon(picture2)}</button>`;
+  const button = (name, picture2, text3, more = "") => `<button class="rv-button" type="button" data-do="${name}" aria-label="${esc(text3)}" title="${esc(text3)}"${more}>${icon(picture2)}</button>`;
   root.innerHTML = `<div class="rv-main"><div class="rv-stage" tabindex="-1"></div>
     <div class="rv-goal" role="status" hidden></div><b class="rv-speed" aria-hidden="true" hidden></b><div class="rv-chat" aria-hidden="true"></div><p class="rv-note" role="status">${esc(texts.loading)}</p>
     <header class="rv-top"><button class="rv-back" type="button" data-do="close" title="${esc(texts.back)} (Esc)">${icon("back")}<span>${esc(texts.back)}</span></button>
       <canvas class="rv-score" role="img" hidden></canvas>
       <span class="rv-side"><button class="rv-live" type="button" data-do="live" title="${esc(texts.toLive)}" hidden><i></i>${esc(texts.live)}</button></span></header>
     <button class="rv-again" type="button" data-do="skip" hidden><b>${esc(texts.slowMotion)}</b> ${esc(texts.skipReplay)}</button>
+    <button class="rv-export-open" type="button" data-do="export" hidden>${icon("camera")}${esc(texts.film.open)}</button>
     <footer class="rv-bar">
       <div class="rv-settings" role="group" aria-label="${esc(texts.settings)}" hidden></div>
       <div class="rv-settings rv-clip" role="group" aria-label="${esc(texts.clip.title)}" hidden></div>
-      <div class="rv-line"><i class="rv-cut" hidden></i><div class="rv-marks"></div><input class="rv-seek" type="range" min="0" max="1" step="1" value="0" aria-label="${esc(texts.position)}" disabled><div class="rv-tip" hidden></div></div>
+      <div class="rv-line"><div class="rv-periods" aria-hidden="true" hidden></div><i class="rv-cut" hidden></i><div class="rv-marks"></div><input class="rv-seek" type="range" min="0" max="1" step="1" value="0" aria-label="${esc(texts.position)}" disabled><div class="rv-tip" hidden></div></div>
       <div class="rv-row">
         ${button("play", "play", texts.play, " disabled")}${button("previous", "prev", texts.previousGoal, " disabled")}${button("next", "next", texts.nextGoal, " disabled")}
         <span class="rv-time">0:00 / 0:00</span>
@@ -3229,17 +4633,20 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         ${analyse ? button("panel", "panel", texts.panel + " (P)", ' aria-expanded="false"') : ""}${button("clip", "clip", texts.clip.title + " (C)", ' aria-expanded="false" hidden')}${button("settings", "settings", texts.settings + " (S)", ' aria-expanded="false"')}${button("full", "full", texts.full + " (F)")}
       </div>
     </footer>
-    <div class="rv-help" role="dialog" aria-label="${esc(texts.shortcuts)}" tabindex="-1" hidden><h2>${esc(texts.shortcuts)}</h2><dl>${texts.shortcutList.map(([key, what]) => `<div><dt>${key.split(" ").map((k) => k === "–" ? k : `<kbd>${esc(k)}</kbd>`).join(" ")}</dt><dd>${esc(what)}</dd></div>`).join("")}</dl><button class="rv-second" type="button" data-do="help">${esc(texts.closeHelp)}</button></div></div>${analyse ? `<aside class="rv-panel" aria-label="${esc(texts.panel)}" hidden></aside>` : ""}`;
+    <div class="rv-help" role="dialog" aria-label="${esc(texts.shortcuts)}" tabindex="-1" hidden><h2>${esc(texts.shortcuts)}</h2><dl>${texts.shortcutList.map(([key, what]) => `<div><dt>${key.split(" ").map((k) => k === "–" ? k : `<kbd>${esc(k)}</kbd>`).join(" ")}</dt><dd>${esc(what)}</dd></div>`).join("")}</dl><button class="rv-second" type="button" data-do="help">${esc(texts.closeHelp)}</button></div></div>${analyse ? `<aside class="rv-panel" aria-label="${esc(texts.panel)}" hidden></aside>` : ""}
+    <div class="rv-export" role="dialog" aria-modal="true" aria-label="${esc(texts.film.title)}" tabindex="-1" hidden></div>`;
   const $ = (selector) => root.querySelector(selector), act = (name) => $(`[data-do="${name}"]`), set = (name) => $(`[data-set="${name}"]`);
   const stage = $(".rv-stage"), seek = $(".rv-seek"), speed = set("speed"), camera = set("camera");
   const banner = $(".rv-goal"), timeText = $(".rv-time"), toLive = act("live");
-  const write = (element, text2) => {
-    if (element.shown !== text2) {
-      element.shown = text2;
-      element.textContent = text2;
+  const write = (element, text3) => {
+    if (element.shown !== text3) {
+      element.shown = text3;
+      element.textContent = text3;
     }
   };
   let viewer = null, game = null, live = false, alive = true, frameId = 0, time = 0, playing = false, before = 0, stateIndex = 0, snap = true, tour = null, ranges = [];
+  let leader = null, following = false;
+  const liveAt = (now) => leader ? leader.ms + now - leader.at : null;
   let due = null, again = null;
   let filming = false, trying = null;
   const board = (theme.scoreboard || plainScoreboard)(theme), screen2 = $(".rv-score"), pictures = {};
@@ -3301,11 +4708,12 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   };
   const play = (value) => {
     playing = value;
+    if (!value) following = false;
     if (playing && time >= game.duration && !live) jump(0);
-    const b = act("play"), text2 = playing ? texts.pause : texts.play;
+    const b = act("play"), text3 = playing ? texts.pause : texts.play;
     b.innerHTML = icon(playing ? "pause" : "play");
-    b.title = text2;
-    b.setAttribute("aria-label", text2);
+    b.title = text3;
+    b.setAttribute("aria-label", text3);
     wake();
   };
   function startAgain(goal2) {
@@ -3341,16 +4749,18 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       useCamera("broadcast");
     }
   }
+  let picked = null;
   function showTour(next) {
     tour = next && next.i < next.list.length ? next : null;
+    if (tour) picked = null;
     if (tour) {
       jump(tour.list[tour.i].from);
       play(true);
     }
-    for (const [name, text2, of] of [["goals", texts.allGoals, texts.goalOf], ["highlights", texts.highlights, texts.highlightOf]]) {
+    for (const [name, text3, of] of [["goals", texts.allGoals, texts.goalOf], ["highlights", texts.highlights, texts.highlightOf]]) {
       const on2 = !!tour && tour.name === name;
       act(name).setAttribute("aria-pressed", String(on2));
-      act(name).querySelector("span").textContent = on2 ? `${of(tour.i + 1, tour.list.length)} · ${texts.stop}` : text2;
+      act(name).querySelector("span").textContent = on2 ? `${of(tour.i + 1, tour.list.length)} · ${texts.stop}` : text3;
     }
   }
   const endTour = () => {
@@ -3359,34 +4769,52 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   const highlights = () => stretches(game.events, found ? bigSaves(found.shots) : [], game.duration);
   const toggleTour = (name) => {
     if (tour && tour.name === name) return endTour();
+    if (name === "highlights") act("export").hidden = false;
     showTour({ name, i: 0, list: name === "goals" ? stretches(game.events, [], game.duration) : highlights() });
   };
-  const go = (ms, start = false) => {
+  const go = (ms, start = false, event = null) => {
     trying = null;
+    following = false;
     endTour();
     jump(ms);
     if (start) play(true);
+    picked = event && event.kind !== "save" && event.kind !== "hit" && game.events.find((e) => Math.abs(e.ms - event.ms) < 300) || null;
+    if (picked && !live) act("export").hidden = false;
   };
   const goal = (event) => {
-    if (event) go(event.ms - LEAD2.goal, true);
+    if (event) go(event.ms - LEAD2.goal, true, event);
   };
   const isFull = () => document.fullscreenElement || document.webkitFullscreenElement || null;
   const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
-  let leftFull = -Infinity;
+  let leftFull = -Infinity, filled = false;
   const full2 = () => {
     if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else if (canFull) Promise.resolve((root.requestFullscreen || root.webkitRequestFullscreen).call(root)).catch(() => {
-    });
+    else if (filled || !canFull) fill(!filled);
+    else Promise.resolve((root.requestFullscreen || root.webkitRequestFullscreen).call(root)).catch(() => fill(true));
   };
-  act("full").hidden = !canFull;
-  for (const name of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(name, () => {
-    const b = act("full"), text2 = isFull() ? texts.leaveFull : texts.full;
-    if (!isFull()) leftFull = performance.now();
-    b.innerHTML = icon(isFull() ? "small" : "full");
-    b.title = text2 + " (F)";
+  function fill(value) {
+    filled = value;
+    root.classList.toggle("rv-filled", value);
+    fullButton();
+    if (!value) return wake();
+    if (side) openPanel(false);
+    openSettings(false);
+    openClip(false);
+    if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
+    clearTimeout(resting);
+    if (playing) root.classList.add("rv-rest");
+  }
+  function fullButton() {
+    const b = act("full"), on2 = isFull() || filled, text3 = on2 ? texts.leaveFull : texts.full;
+    b.innerHTML = icon(on2 ? "small" : "full");
+    b.title = text3 + " (F)";
     b.setAttribute("aria-label", b.title);
+  }
+  for (const name of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(name, () => {
+    if (!isFull()) leftFull = performance.now();
+    fullButton();
   }, on);
-  const side = $(".rv-panel"), panel = side && createPanel({ element: side, texts, signal: off.signal, go: (ms) => go(ms, true), follow: ({ team, name }) => {
+  const side = $(".rv-panel"), panel = side && createPanel({ element: side, texts, signal: off.signal, go: (ms, event) => go(ms, true, event), follow: ({ team, name }) => {
     camera.value = `player|${team}|${name}`;
     if (camera.value) {
       endAgain();
@@ -3397,7 +4825,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     side.hidden = !value;
     act("panel").setAttribute("aria-expanded", String(value));
   }
-  if (side) openPanel(store.get("panel", innerWidth >= WIDE));
+  if (side) openPanel(store.get("panel", innerWidth >= WIDE2));
   const togglePanel = () => {
     if (!side) return;
     const inside = side.contains(document.activeElement);
@@ -3405,7 +4833,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     store.set("panel", !side.hidden);
     if (side.hidden && inside) act("panel").focus();
   };
-  const line2 = createTimeline({ element: $(".rv-line"), seek, texts, signal: off.signal, go: (ms, start) => go(ms, start) });
+  const line2 = createTimeline({ element: $(".rv-line"), seek, texts, signal: off.signal, go });
   const lines = createChat({ element: $(".rv-chat") });
   const bar2 = new ResizeObserver(([entry]) => root.style.setProperty("--rv-bar", Math.round(entry.target.offsetHeight) + "px"));
   bar2.observe($(".rv-bar"));
@@ -3417,7 +4845,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       const { period, overtime, clock: left } = game.states[i] || {};
       return { kind: "goal", start: e.ms, ms: e.ms, team: e.team, name: e.scorer, assists: e.assists, score: e.score, period, overtime, clock: left };
     });
-    line2.show(found ? [...eventsOf(found), ...goalsOnly().filter((e) => e.ms > foundUntil)] : goalsOnly(), game.duration);
+    line2.show(found ? [...eventsOf(found), ...goalsOnly().filter((e) => e.ms > foundUntil)] : goalsOnly(), game.duration, game.periods);
   }
   let asked = 0, busyWith = null;
   function lookInto(which) {
@@ -3503,7 +4931,9 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       root.classList.add("rv-filming");
       useCamera(which);
       try {
-        return await make({ viewer, draw: over(chat ? lines.list : []), ...what });
+        const made2 = await make({ viewer, draw: over(chat ? lines.list : []), ...what });
+        saveClip({ from: what.from, to: what.to });
+        return made2;
       } finally {
         filming = false;
         root.classList.remove("rv-filming");
@@ -3534,11 +4964,11 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       ctx.textAlign = "center";
       if (scored) {
         ctx.font = `800 24px ${font}`;
-        const text2 = goalText(scored), wide = Math.min(width - 60, ctx.measureText(text2).width + 44), top = 14 + board.solid * scale + 12;
+        const text3 = goalText(scored), wide = Math.min(width - 60, ctx.measureText(text3).width + 44), top = 14 + board.solid * scale + 12;
         ctx.fillStyle = colour(scored.team);
         ctx.fillRect((width - wide) / 2, top, wide, 46);
         ctx.fillStyle = "#fff";
-        ctx.fillText(text2, width / 2, top + 24, wide - 30);
+        ctx.fillText(text3, width / 2, top + 24, wide - 30);
       }
       const speed2 = speedAt(ms), at = speed2 && viewer.puckAt();
       if (at) {
@@ -3563,6 +4993,113 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       }
       if (said.length) drawChat(ctx, said, ms, { x: 16, bottom: height - 18, width: 460, font, colours });
     };
+  }
+  const exportElement = $(".rv-export"), savedClips = () => {
+    const list = store.get("clips", []);
+    return Array.isArray(list) ? list.filter((c) => c && gameId && c.game === gameId && c.from >= 0 && c.to <= game.duration && c.to - c.from >= 1e3) : [];
+  };
+  function saveClip({ from, to }) {
+    if (!gameId || savedClips().some((c) => c.from === from && c.to === to)) return;
+    const list = store.get("clips", []);
+    store.set("clips", [...Array.isArray(list) ? list : [], { game: gameId, from, to }].slice(-100));
+  }
+  function filmStage({ size: size2, camera: which, show: on2, film }) {
+    const look = getComputedStyle(root), auto = which === "auto";
+    const draw = createOverlay({
+      size: size2,
+      board,
+      credit,
+      font: look.fontFamily,
+      colour: (team) => look.getPropertyValue("--rv-" + team).trim(),
+      view: on2.board ? (ms) => clipView(ms, true) : null,
+      goal: (ms) => {
+        const e = on2.goal && scoredAt(ms);
+        return e ? { team: e.team, text: goalText(e) } : null;
+      },
+      speed: on2.speed ? shotSpeedAt : null,
+      banners: game.events.filter((e) => film.some((p) => e.ms > p.from - 4e3 && e.ms < p.to)).map(goalText)
+    }), { free, safe } = draw.layout;
+    return { draw, begin(part) {
+      const { from, to } = part.whole || part;
+      useCamera(auto ? "broadcast" : which);
+      viewer.film(size2, { camera: auto ? "auto" : which.split("|")[0], free, safe, show: on2, from, to });
+    } };
+  }
+  const goalsOf = () => game.events.filter((e) => e.type === "goal");
+  const exporter = createExportBox({ element: exportElement, texts, signal: off.signal, hooks: {
+    store,
+    close: () => openExport(false),
+    saved: () => savedClips().length > 0,
+    choices() {
+      const when = (e) => {
+        const s = [...game.states].reverse().find((s2) => s2.ms <= e.ms) || {};
+        return `${texts.period(s.period, s.overtime)}${s.clock == null ? "" : " " + clock(s.clock * 1e3)}`;
+      };
+      return {
+        goals: goalsOf().map((e, n) => {
+          const scorer = e.scorer || texts.noScorer, assists = e.assists.length ? texts.assists(e.assists) : e.scorer ? texts.noAssist : "";
+          return { n, ms: e.ms, team: e.team, score: e.score, scorer, assists, when: when(e), said: [`${e.score.blue}:${e.score.red} ${scorer}`, teamName(e.team), assists, when(e)].filter(Boolean).join(", ") };
+        }),
+        clips: savedClips().map((c) => ({ key: `clip-${Math.floor(c.from / 1e3)}s-${Math.round((c.to - c.from) / 1e3)}s`, name: texts.film.saved(clock(c.from), clock(c.to)), parts: [{ from: c.from, to: c.to }] }))
+      };
+    },
+    goalParts: (numbers) => {
+      const goals = goalsOf();
+      return onlyPlay(stretches(numbers.map((n) => goals[n]), [], game.duration), goals, game.states, game.tracks.filter((t) => t.kind === "puck"));
+    },
+    parts: (parts2, slow, numbers = null) => slow ? withAgain(parts2, goalsOf().filter((_, n) => !numbers || numbers.includes(n)), game.duration) : parts2,
+    hasSpeed: !!analyse,
+    cameras: () => [["auto", texts.film.automatic], ...[...camera.options].filter((o) => o.value !== "free").map((o) => [o.value, o.textContent])],
+    fileName: (key, { width, height, type }) => `${filmName}-${key}-${width}x${height}.${type}`,
+    stage({ parts: parts2, part, ...what }) {
+      const stage2 = filmStage(what);
+      stage2.begin(parts2[part]);
+      return (ctx, ms, passed) => {
+        viewer.draw(ms, passed);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(viewer.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+        stage2.draw(ctx, ms, parts2[part]);
+      };
+    },
+    async film({ make, drawn: drawn2, camera: which, show: on2, ...what }) {
+      const stage2 = filmStage({ size: what.size, camera: which, show: on2, film: what.parts }), font = getComputedStyle(root).fontFamily;
+      filming = true;
+      try {
+        await Promise.race([Promise.allSettled([board.ready, ...[800, 500].map((w) => document.fonts.load(`${w} 20px ${font}`))]), new Promise((r) => setTimeout(r, 4e3))]);
+        for (let i = 0; !found && busyWith && alive && i < 200 && !what.signal.aborted; i++) await new Promise((r) => setTimeout(r, 100));
+        return await make({ viewer, begin: stage2.begin, draw(ctx, ms, part) {
+          stage2.draw(ctx, ms, part);
+          drawn2(ctx);
+        }, ...what });
+      } finally {
+        filming = false;
+      }
+    }
+  } });
+  let beforeExport = null;
+  function openExport(value) {
+    if (exportElement.hidden !== value || exporter.busy) return;
+    exportElement.hidden = !value;
+    for (const e of [$(".rv-main"), $(".rv-panel")]) if (e) e.inert = value;
+    if (value) {
+      openSettings(false);
+      openClip(false);
+      endAgain();
+      const only = !tour && picked && time >= picked.ms - 12e3 && time <= picked.ms + 12e3 ? goalsOf().indexOf(picked) : -1;
+      beforeExport = { time, playing, tour };
+      play(false);
+      exporter.open(only < 0 ? null : only);
+      exportElement.focus();
+    } else {
+      exporter.close();
+      viewer.film(null);
+      useCamera(camera.value);
+      const { time: at, playing: on2, tour: was } = beforeExport;
+      jump(at);
+      tour = was;
+      play(on2);
+      act("export").focus({ preventScroll: true });
+    }
   }
   function openClip(value) {
     if (clipElement.hidden !== value) return;
@@ -3594,7 +5131,13 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     close,
     full: full2,
     play: () => play(!playing),
-    live: () => go(game.duration, true),
+    live: () => {
+      if (!leader) return go(game.duration, true);
+      go(Math.min(liveAt(performance.now()), game.duration), true);
+      speed.value = "1";
+      following = true;
+    },
+    export: () => openExport(true),
     previous: () => goal([...game.events].reverse().find((e) => e.ms - LEAD2.goal < time - 1500)),
     next: () => goal(game.events.find((e) => e.ms - LEAD2.goal > time + 100)),
     goals: () => toggleTour("goals"),
@@ -3619,13 +5162,17 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     if (key === "Escape") {
       if (isFull() || performance.now() - leftFull < 400) return;
       event.preventDefault();
+      if (!exportElement.hidden) {
+        openExport(false);
+        return;
+      }
       if (!help.hidden) openHelp(false);
       else if (!clipElement.hidden) openClip(false);
       else if (box3.hidden) close();
       else openSettings(false);
       return;
     }
-    if (filming) return;
+    if (filming || !exportElement.hidden) return;
     if (at.matches && at.matches("input:not([type=range]):not([type=checkbox]),textarea,select")) return;
     if (key === "?") {
       event.preventDefault();
@@ -3703,7 +5250,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   }, { capture: true, ...on });
   box3.insertAdjacentHTML("beforeend", `<button type="button" class="rv-reset rv-keys" data-do="help">${esc(texts.shortcuts)} (?)</button>`);
   let resting = 0;
-  const busy = () => !playing || !box3.hidden || !clipElement.hidden || !!root.querySelector(".rv-bar :focus-visible, .rv-top :focus-visible") || !!root.querySelector(".rv-bar:hover");
+  const busy = () => !playing || !exportElement.hidden || !box3.hidden || !clipElement.hidden || !!root.querySelector(".rv-bar :focus-visible, .rv-top :focus-visible") || !!root.querySelector(".rv-bar:hover");
   function wake() {
     root.classList.remove("rv-rest");
     clearTimeout(resting);
@@ -3719,11 +5266,12 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   root.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "touch") wake();
   }, on);
-  root.addEventListener("focusin", wake, on);
-  root.addEventListener("pointerdown", (event) => {
-    if (!stage.contains(event.target)) wake();
-  }, on);
-  const fingers = /* @__PURE__ */ new Map(), apart = () => {
+  const waking = (event) => {
+    if (!stage.contains(event.target) && !act("skip").contains(event.target)) wake();
+  };
+  root.addEventListener("focusin", waking, on);
+  root.addEventListener("pointerdown", waking, on);
+  const fingers = /* @__PURE__ */ new Map(), apart2 = () => {
     const [a, b] = [...fingers.values()];
     return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
   };
@@ -3739,9 +5287,9 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     if (!from) return;
     if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) press = null;
     if (camera.value !== "free" || !viewer) return;
-    const was = fingers.size > 1 ? apart() : 0;
+    const was = fingers.size > 1 ? apart2() : 0;
     fingers.set(event.pointerId, [event.clientX, event.clientY]);
-    if (was) viewer.cameras.zoom(was / apart());
+    if (was) viewer.cameras.zoom(was / apart2());
     else viewer.cameras.turn(event.clientX - from[0], event.clientY - from[1]);
   }, on);
   for (const name of ["pointerup", "pointercancel"]) stage.addEventListener(name, (event) => {
@@ -3761,6 +5309,39 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     event.preventDefault();
     viewer.cameras.zoom(Math.exp(event.deltaY * 1e-3));
   }, { passive: false, ...on });
+  let remake = null, lostAt = 0, remade = 0;
+  function mend(now) {
+    if (!viewer.lost) {
+      lostAt = 0;
+      return false;
+    }
+    if (!lostAt) lostAt = now;
+    if (!remake || now - lostAt < 1200) return true;
+    lostAt = Infinity;
+    if (++remade > 3) {
+      $(".rv-note").textContent = texts.graphics;
+      $(".rv-note").hidden = false;
+      return true;
+    }
+    viewer.dispose();
+    remake().then((made2) => {
+      if (!alive) return made2.dispose();
+      viewer = made2;
+      settings.use(viewer);
+      viewer.setGame(game);
+      useCamera(camera.value);
+      snap = true;
+      lostAt = 0;
+      exporter.renew();
+    }, (error) => {
+      console.error("[graphics]", error);
+      if (alive) {
+        $(".rv-note").textContent = texts.graphics;
+        $(".rv-note").hidden = false;
+      }
+    });
+    return true;
+  }
   function stateAt(ms) {
     const { states } = game;
     while (stateIndex + 1 < states.length && states[stateIndex + 1].ms <= ms) stateIndex++;
@@ -3776,16 +5357,29 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     }
     const passed = before ? now - before : 0, step = Math.min(100, passed);
     before = now;
+    if (mend(now)) return;
+    if (!exportElement.hidden) {
+      exporter.tick(step);
+      return;
+    }
     if (again) {
       if (playing) again.ms += step * AGAIN.speed;
       if (again.ms >= again.to) endAgain();
     } else if (playing) {
-      const was = time;
-      time += step * Number(speed.value);
+      const was = time, there = live ? liveAt(now) : null;
+      if (there === null || Number(speed.value) !== 1) following = false;
+      if (following) {
+        const off2 = there - time;
+        if (Math.abs(off2) > LIVE.jump) {
+          time = Math.max(0, there);
+          stateIndex = 0;
+          snap = true;
+        } else time += step * (Math.abs(off2) < LIVE.still ? 1 : 1 + Math.min(LIVE.faster, Math.max(-LIVE.slower, off2 / LIVE.over)));
+      } else time += step * Number(speed.value);
       if (!live && !trying && settings.values.goalReplay && Number(speed.value) <= 1) due = game.events.find((e) => e.ms > was && e.ms <= time) || due;
       if (due && time >= due.ms + AGAIN.wait) startAgain(due);
       if (trying && time >= trying.to) jump(trying.from);
-      if (due || again) {
+      if (due || again || following) {
       } else if (tour) {
         if (time >= Math.min(game.duration, tour.list[tour.i].to)) {
           const last = tour.i + 1 >= tour.list.length;
@@ -3797,8 +5391,9 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         if (range && time < range[0]) {
           time = range[0];
           snap = true;
-        } else if (!range) time = game.duration;
+        } else if (!range && !live) time = game.duration;
       }
+      if (there !== null && !following && time > there) time = Math.max(0, there);
       if (time >= game.duration) {
         time = game.duration;
         if (!live) play(false);
@@ -3809,16 +5404,17 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     show();
   }
   const scoredAt = (ms) => game.events.find((e) => ms >= e.ms && ms < e.ms + 4e3);
-  const speedAt = (ms) => {
-    if (!found || !settings.values.shotSpeed) return "";
+  const speedAt = (ms) => settings.values.shotSpeed ? shotSpeedAt(ms) : "";
+  const shotSpeedAt = (ms) => {
+    if (!found) return "";
     const s = found.shots.findLast ? found.shots.findLast((x) => x.ms <= ms) : [...found.shots].reverse().find((x) => x.ms <= ms);
     return s && s.speed && ms - s.ms < LABEL ? texts.speedOf(s.speed) : "";
   };
   const goalText = (scored) => `${texts.goal} ${scored.scorer || teamName(scored.team)}${scored.assists.length ? ` (${scored.assists.join(", ")})` : ""}`;
-  const clipView = (ms) => {
+  const clipView = (ms, film = false) => {
     let i = game.states.length - 1;
     while (i > 0 && game.states[i].ms > ms) i--;
-    return game.states[i] ? boardView(ms, game.states[i]) : null;
+    return game.states[i] ? boardView(ms, film ? afterGoal(game.states, i) : game.states[i]) : null;
   };
   function show() {
     const state = stateAt(time);
@@ -3831,7 +5427,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       write(banner, goalText(scored));
     }
     if (document.activeElement !== seek || playing) seek.value = String(time);
-    seek.style.setProperty("--at", (time / game.duration * 100).toFixed(2) + "%");
+    seek.parentElement.style.setProperty("--at", (time / game.duration * 100).toFixed(2) + "%");
     const said = clock(time) + " / " + clock(game.duration);
     if (timeText.shown !== said) seek.setAttribute("aria-valuetext", said);
     write(timeText, said);
@@ -3844,7 +5440,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     $(".rv-chat").hidden = !settings.values.chat;
     if (settings.values.chat) lines.at(time);
     if (panel && !side.hidden) panel.at(time);
-    if (live) toLive.classList.toggle("behind", game.duration - time > LIVE_EDGE * 2);
+    if (live) toLive.classList.toggle("behind", leader ? !following : game.duration - time > LIVE_EDGE * 2);
   }
   function update(next, isLive = false) {
     game = next;
@@ -3860,6 +5456,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     });
     seek.max = String(game.duration);
     act("previous").disabled = act("next").disabled = !game.events.length;
+    if (live) act("export").hidden = true;
     act("goals").hidden = live || !game.events.length;
     act("highlights").hidden = live || !game.events.length && !(found && bigSaves(found.shots).length);
     listPlayers();
@@ -3884,33 +5481,42 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     jump: go,
     play,
     update,
+    /** Where a live game is now: { ms, at: performance.now() when it was there }. The picture keeps to it until somebody stops it or goes somewhere else; the LIVE button brings it back. */
+    follow(moment) {
+      leader = moment || null;
+    },
+    get following() {
+      return following;
+    },
     /** What was said, see chat.js; null when the recording has no chat. moderate: { hidden, set(number or null for all, hide) }, only for staff. */
     chat(list, moderate = null) {
       lines.show(moderate && moderate.hidden ? [] : list || []);
       if (panel) panel.chat(list, moderate);
     },
     /** Shows a text instead of the picture; nothing or '' takes it away. */
-    note(text2 = "") {
-      $(".rv-note").textContent = text2;
-      $(".rv-note").hidden = !text2;
+    note(text3 = "") {
+      $(".rv-note").textContent = text3;
+      $(".rv-note").hidden = !text3;
     },
-    credit(text2) {
-      credit = text2;
+    credit(text3) {
+      credit = text3;
       const p = document.createElement("p");
       p.className = "rv-credit";
-      p.textContent = text2;
+      p.textContent = text3;
       $(".rv-bar").prepend(p);
     },
-    /** from: the moment to start at; goals: show all goals one after the other. */
-    start({ viewer: made2, game: first, live: isLive = false, from = null, goals: all = false }) {
+    /** remake(): resolves to a new viewer like this one, for when the graphics card has stopped. from: the moment to start at; goals: show all goals one after the other. */
+    start({ viewer: made2, remake: again2 = null, game: first, live: isLive = false, from = null, goals: all = false }) {
       viewer = made2;
+      remake = again2;
       settings.use(viewer);
       update(first, isLive);
       for (const control of [seek, act("play")]) control.disabled = false;
       useCamera(camera.value);
-      time = live ? Math.max(0, game.duration - LIVE_EDGE) : ranges.length ? ranges[0][0] : 0;
+      time = live ? Math.max(0, leader ? Math.min(liveAt(performance.now()), game.duration) : game.duration - LIVE_EDGE) : ranges.length ? ranges[0][0] : 0;
       if (from !== null && !live) jump(Math.min(from, Math.max(0, game.duration - 1e3)));
       play(true);
+      following = live && !!leader;
       if (all && !live && game.events.length) toggleTour("goals");
       frameId = requestAnimationFrame(frame);
     },
@@ -3989,7 +5595,7 @@ var BLADE_PIVOT = [0, 0.118, -1.328];
 var GOALIE_PIVOT = [0, 0.0902, -1.337];
 var TEAMS = { 1: "blue", 2: "red" };
 var POSTS_BEFORE_LINE = 0.414;
-var NET = { halfWidth: 1.62, height: 1.685, tube: 0.065, depth: 1.84, topDepth: 1, opening: 1.49 };
+var NET2 = { halfWidth: 1.62, height: 1.685, tube: 0.065, depth: 1.84, topDepth: 1, opening: 1.49 };
 var RINKS = {
   // creaseForward: how far the crease's circle is moved towards the middle. scene: which of the theme's scenes it is.
   // The edges are those of the boards in r_607's bundles, which are also what the game collides with; Square stands 10 cm to one side.
@@ -3998,6 +5604,12 @@ var RINKS = {
   circlerink: { scene: "circle", creaseForward: -0.23, halfWidth: 27.31, halfLength: 27.31, corner: 27.31, line: 27.799, ice: 0.0108, circles: null, center: 6.4, crease: 3.7, noGoalLine: true, bay: { halfWidth: 2.05, depth: 2.76 } }
 };
 var FULL = { halfWidth: 22.5, halfLength: 45.75, corner: 12.75, line: 40.259, ice: 0.0366, circles: { x: 10.06, z: 29.73, radius: 6.7 }, center: 6.57, crease: 3.7, blue: 13.27 };
+function sceneryOf({ scenery = "", recordedUnixMs = 0 } = {}) {
+  const said = [["halloween", /hall?ow/i], ["autumn", /autumn|fall/i], ["christmas", /christ|xmas/i]].find(([, word]) => word.test(scenery));
+  if (said) return said[0];
+  const month = recordedUnixMs > 0 ? new Date(recordedUnixMs).getUTCMonth() + 1 : 0;
+  return month === 10 ? "halloween" : month === 9 || month === 11 ? "autumn" : "christmas";
+}
 var median = (list) => {
   const s = [...list].sort((a, b) => a - b);
   return s[s.length >> 1];
@@ -4141,14 +5753,16 @@ function mhlAdapter() {
     const front = rink.line - POSTS_BEFORE_LINE;
     return {
       live,
+      sceneName: sceneryOf(replay.header),
       duration: replay.duration,
       tracks: list,
       states,
+      periods: replay.periods || [],
       teams: { blue: { name: "Blue", ...teams.blue }, red: { name: "Red", ...teams.red } },
       events: replay.goals.map((g) => ({ type: "goal", ms: g.ms, team: g.team, scorer: g.scorer, assists: g.assists, score: { blue: g.blue, red: g.red } })),
       rink: { ...rink, name: replay.header.rink },
       // The blue team's net is at the far end of the game's z axis, which is -z here. z: where the posts stand.
-      nets: [{ team: "blue", x: 0, z: -front, facing: 1, line: POSTS_BEFORE_LINE, ...NET }, { team: "red", x: 0, z: front, facing: -1, line: POSTS_BEFORE_LINE, ...NET }],
+      nets: [{ team: "blue", x: 0, z: -front, facing: 1, line: POSTS_BEFORE_LINE, ...NET2 }, { team: "red", x: 0, z: front, facing: -1, line: POSTS_BEFORE_LINE, ...NET2 }],
       // drag and gravity: measured on a local server with the live servers' mods, 23 December 2026
       puck: { radius: 0.152, height: 0.1, drag: 0.3, gravity: 9.81 }
     };
@@ -4219,7 +5833,7 @@ var OVERTIME = rgba(160, 218, 241);
 var FADE = 64;
 var FONT = "Puck Noto Sans Condensed";
 var FAMILY = `"${FONT}", "Noto Sans", "Arial Narrow", sans-serif`;
-var LOOK = { thicker: 0.06, spacing: 0.06, shadow: [0, 1, 0, 0.9], down: 0.03 };
+var LOOK2 = { thicker: 0.06, spacing: 0.06, shadow: [0, 1, 0, 0.9], down: 0.03 };
 var parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 var linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 var back2 = (v) => 255 * (v <= 31308e-7 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -4264,7 +5878,7 @@ function mhlScoreboard({ font = null } = {}) {
   const ready = !font || typeof FontFace === "undefined" ? Promise.resolve() : fetch(font).then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.arrayBuffer();
-  }).then((bytes) => new FontFace(FONT, bytes).load()).then((face) => {
+  }).then((bytes2) => new FontFace(FONT, bytes2).load()).then((face) => {
     document.fonts.add(face);
   }).catch((error) => console.warn("[scoreboard] its font is missing", error));
   let told = null, list = [];
@@ -4273,14 +5887,14 @@ function mhlScoreboard({ font = null } = {}) {
     ctx.fillStyle = color;
     ctx.fillRect((X - e) / k, (Y - f) / k, (right - X) / k, (bottom - Y) / k);
   };
-  const text2 = (ctx, words, x, y, size2, color, align) => {
+  const text3 = (ctx, words, x, y, size2, color, align) => {
     ctx.font = `700 ${size2}px ${FAMILY}`;
     ctx.textAlign = align;
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = ctx.strokeStyle = color;
-    if ("letterSpacing" in ctx) ctx.letterSpacing = LOOK.spacing * size2 + "px";
-    const base = y + size2 * (1.069 - 0.293) / 2 + LOOK.down * size2;
-    const k = ctx.getTransform().a, [dx, dy, soft, dark] = LOOK.shadow;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = LOOK2.spacing * size2 + "px";
+    const base = y + size2 * (1.069 - 0.293) / 2 + LOOK2.down * size2;
+    const k = ctx.getTransform().a, [dx, dy, soft, dark] = LOOK2.shadow;
     ctx.save();
     ctx.shadowColor = `rgba(0,0,0,${dark})`;
     ctx.shadowOffsetX = dx * k;
@@ -4288,7 +5902,7 @@ function mhlScoreboard({ font = null } = {}) {
     ctx.shadowBlur = soft * k;
     ctx.fillText(words, x, base);
     ctx.restore();
-    ctx.lineWidth = size2 * LOOK.thicker;
+    ctx.lineWidth = size2 * LOOK2.thicker;
     ctx.lineJoin = "round";
     ctx.strokeText(words, x, base);
   };
@@ -4313,11 +5927,11 @@ function mhlScoreboard({ font = null } = {}) {
     ctx.beginPath();
     ctx.rect(left ? from : from - room, 1, room, HEIGHT - 2);
     ctx.clip();
-    text2(ctx, team.name, from, middle, team.name.length > 13 ? 9 : 12, TEXT, left ? "left" : "right");
+    text3(ctx, team.name, from, middle, team.name.length > 13 ? 9 : 12, TEXT, left ? "left" : "right");
     ctx.restore();
     const number = out(width - 58, 48) + 24;
-    text2(ctx, String(score), number, 23, 30, TEXT, "center");
-    text2(ctx, "S: " + (shots ?? "–"), number, 48, 10, MUTED, "center");
+    text3(ctx, String(score), number, 23, 30, TEXT, "center");
+    text3(ctx, "S: " + (shots ?? "–"), number, 48, 10, MUTED, "center");
   }
   function draw(ctx, { game, state, time, shots, teams }) {
     const { timer, period, overtime, warmup } = state, segments = 3 + (!warmup && overtime ? Math.max(1, period - 3) : 0), now = warmup ? 0 : Math.max(1, period);
@@ -4337,7 +5951,7 @@ function mhlScoreboard({ font = null } = {}) {
     box3(ctx, outer, WIDTH - 1, 1, 1, HEIGHT - 2);
     box3(ctx, ACCENT, 0, 0, WIDTH, 1);
     const left = Math.max(0, timer || 0) % 3600;
-    text2(ctx, two(Math.floor(left / 60)) + ":" + two(left % 60), WIDTH / 2, 26.4, 24, (timer || 0) <= 10 ? CRITICAL : timer <= 30 ? WARNING : TEXT, "center");
+    text3(ctx, two(Math.floor(left / 60)) + ":" + two(left % 60), WIDTH / 2, 26.4, 24, (timer || 0) <= 10 ? CRITICAL : timer <= 30 ? WARNING : TEXT, "center");
     for (let i = 0; i < segments; i++) box3(ctx, i >= 3 ? OVERTIME : i < now ? ACCENT : INACTIVE, WIDTH / 2 - segments * 10 + i * 20 + 2, 45.4, 16, 4);
     if (told !== game.states || list.of !== game.states.length) {
       told = game.states;
@@ -4357,10 +5971,19 @@ function mhlScoreboard({ font = null } = {}) {
     ctx.lineTo(x + POPUP.width - POPUP.taper, y + POPUP.height);
     ctx.lineTo(x + POPUP.taper, y + POPUP.height);
     ctx.fill();
-    text2(ctx, popup.text, WIDTH / 2, y + POPUP.height / 2, 11, "#fff", "center");
+    text3(ctx, popup.text, WIDTH / 2, y + POPUP.height / 2, 11, "#fff", "center");
     ctx.restore();
   }
-  return { width: WIDTH, height: HEIGHT + POPUP.height, solid: HEIGHT, ready, draw };
+  function chip(ctx, words, w, h) {
+    const outer = layers(PANEL, BORDER);
+    box3(ctx, layers(PANEL, PANEL, PANEL), 1, 1, w - 2, h - 2);
+    box3(ctx, outer, 0, h - 1, w, 1);
+    box3(ctx, outer, 0, 1, 1, h - 2);
+    box3(ctx, outer, w - 1, 1, 1, h - 2);
+    box3(ctx, ACCENT, 0, 0, w, 1);
+    text3(ctx, words, w / 2, h / 2, h * 0.68, TEXT, "center");
+  }
+  return { width: WIDTH, height: HEIGHT + POPUP.height, solid: HEIGHT, ready, draw, chip };
 }
 
 // themes/mhl.js
@@ -4382,18 +6005,17 @@ var mhl_default = {
   cameras: { ...neutral_default.cameras, broadcast: { distance: 4.5, height: 20 } },
   // Flat, warm light from everywhere and one lamp straight above with hard shadows, nothing shiny. contact: soft dark spots, on top of real shadows.
   light: { flat: true, exposure: 1, above: "#989183", below: "#989183", ambient: Math.PI, main: "#ffffff", power: 1.32, from: [0, 30, 0], fill: "#ffffff", fillPower: 0, room: "#000000", lamp: "#ffffff", lampPower: 0, contact: 0.2 },
-  // r_607's rinks and scenery as they are in his mod, one file per rink. Stubby's has his Christmas
-  // scene and the same without the lights; Square and Circle have one scene and so no switch on the page. They
-  // are not in this repository; the site serves them from a private folder. Nothing here is made by the viewer.
+  // r_607's rinks and scenery as they are in his mod, one file per rink and theme. Christmas is his default one,
+  // which on Square and Circle has snow but no lights. The adapter says which one a game was played with. They are not in this repository; the site serves them from a private folder. Nothing here is made by the viewer.
   scenes: {
     base: "/viewer-scenes/",
-    files: { stubby: "stubby.glb", square: "square.glb", circle: "circle.glb" },
+    files: Object.fromEntries(["stubby", "square", "circle"].map((rink) => [rink, { christmas: `${rink}.glb`, autumn: `${rink}-autumn.glb`, halloween: `${rink}-halloween.glb` }])),
     sky: "night-sky.webp",
-    names: { christmas: "Christmas", normal: "Normal" },
+    names: { christmas: "Christmas", autumn: "Autumn", halloween: "Halloween" },
     start: "christmas",
     glass: { material: "Glass", not: /Barier/, color: "#ffffff", opacity: 0.13 },
     // the mod gives the panes the game's clear glass
-    distant: /Pine/
+    distant: /Pine|Halloween_Tree/
     // left out far away on slow devices
   },
   // Players, sticks, goalie gear, puck and goals are Puck's own, used with permission for MHL only: also private files, and not
@@ -4401,23 +6023,13 @@ var mhl_default = {
   models: { base: "/viewer-models/", file: "puck-models.glb" },
   texts: { goal: "GOAL", live: "LIVE, delayed" },
   // The buttons round the picture, in the site's own colours and font.
-  ui: { accent: "#c9a35c", onAccent: "#141215", surface: "#111013", panel: "#1d1b21", line: "#37343d", ink: "#ece6da", muted: "#a49c90", font: "'Montserrat', system-ui, sans-serif" },
+  // period, overtime: as in the bars of the scoreboard in the game
+  ui: { period: "#d8b15d", overtime: "#a0daf1", accent: "#c9a35c", onAccent: "#141215", surface: "#111013", panel: "#1d1b21", line: "#37343d", ink: "#ece6da", muted: "#a49c90", font: "'Montserrat', system-ui, sans-serif" },
   credit: "Rinks by r_607. Puck models used with permission."
 };
 
 // adapters/mhl-page.js
-function choices() {
-  const store = createStore("mhl-viewer");
-  try {
-    const old = localStorage.getItem("mhl-replay-scenery");
-    if (old) {
-      if (!store.get("scenery")) store.set("scenery", old);
-      localStorage.removeItem("mhl-replay-scenery");
-    }
-  } catch {
-  }
-  return store;
-}
+var choices = () => createStore("mhl-viewer");
 var getJson = async (url) => {
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error(response.status);
@@ -4425,33 +6037,36 @@ var getJson = async (url) => {
 };
 function liveFeed(id) {
   const reader = window.MHLR.createReader();
-  let next = 0, replay = null, missing = 0;
+  let next = 0, replay = null, missing = 0, moment = null;
   return {
-    // Resolves to { replay, ended }. ended: the game is over, and replay is the whole file if kept.
+    // Resolves to { replay, ended, fresh, moment }. ended: the game is over, and replay is the whole file if kept. fresh: there is something new.
+    // moment: where in the recording the live picture is now, as the website says.
     async poll() {
-      const response = await fetch(`/api/live/${encodeURIComponent(id)}.mhlr?from=${next}`, { cache: "no-store" });
+      const asked = performance.now(), response = await fetch(`/api/live/${encodeURIComponent(id)}.mhlr?from=${next}`, { cache: "no-store" }), way = (performance.now() - asked) / 2;
       if (response.headers.get("X-MHL-Ended")) {
         const kept = (await response.json()).replay;
         const whole = kept && await fetch("/replays/" + encodeURIComponent(id) + ".mhlr");
-        if (whole && whole.ok) return { ended: true, replay: await window.MHLR.read(await whole.arrayBuffer()) };
+        if (whole && whole.ok) return { ended: true, fresh: true, replay: await window.MHLR.read(await whole.arrayBuffer()) };
         return { ended: !replay || ++missing > 30, replay };
       }
       if (!response.ok) throw new Error("The live view is not available right now.");
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength) {
-        replay = await reader.push(bytes);
+      const said = Number(response.headers.get("X-MHL-Live") || NaN), came = performance.now() - way;
+      const bytes2 = await response.arrayBuffer();
+      moment = Number.isFinite(said) ? { ms: said, at: came } : null;
+      if (bytes2.byteLength) {
+        replay = await reader.push(bytes2);
         next = Number(response.headers.get("X-MHL-Next"));
       }
-      return { ended: false, replay };
+      return { ended: false, replay, moment, fresh: bytes2.byteLength > 0 };
     }
   };
 }
 function chatFeed(id, player, open) {
   let admin = null, last = "";
   const show = (answer) => {
-    const text2 = JSON.stringify(answer);
-    if (!open() || text2 === last) return;
-    last = text2;
+    const text3 = JSON.stringify(answer);
+    if (!open() || text3 === last) return;
+    last = text3;
     player.chat(answer.recorded ? answer.messages : null, admin ? { hidden: answer.hidden, set } : null);
   };
   const set = async (message, hidden) => {
@@ -4471,7 +6086,12 @@ function chatFeed(id, player, open) {
 var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var clips = (id) => ({
   account: async () => {
-    const { on, signedIn, left } = await getJson("/api/clips/account");
+    const read = async (response) => {
+      const answer = response.ok ? await response.json() : {};
+      if (typeof answer.signedIn !== "boolean") throw new Error("No answer about the sign-in.");
+      return answer;
+    };
+    const { on, signedIn, left } = await (window.MHL && MHL.ask ? MHL.ask("/api/clips/account", read) : fetch("/api/clips/account", { cache: "no-store" }).then(read));
     return on ? { signedIn, left, signIn: "/auth/steam?return=/replays" } : null;
   },
   share: ({ video, poster, from }, progress) => new Promise((done, failed) => {
@@ -4502,6 +6122,8 @@ function openReplay({ root, query, close }) {
     analyse: analyst.analyse,
     store: choices(),
     clips: query.get("id") ? clips(query.get("id")) : null,
+    gameId: query.get("id") || "",
+    filmName: `mhl-${String(query.get("id")).slice(0, 8)}`,
     clipName: (from) => `mhl-clip-${String(query.get("id") || query.get("live")).slice(0, 8)}-${Math.floor(from / 1e3)}s.mp4`
   });
   let open = true;
@@ -4516,22 +6138,26 @@ function openReplay({ root, query, close }) {
   } };
 }
 async function watch(player, query, open) {
-  let live = !!query.get("live"), replay = null, entry = null, feed = null;
+  let live = !!query.get("live"), replay = null, entry = null, feed = null, moment = null;
   const id = query.get("live") || query.get("id");
   try {
     if (!("DecompressionStream" in window)) throw new Error("This browser is too old to play replays. Update it and try again.");
     if (live) {
       feed = liveFeed(id);
-      for (; ; ) {
+      for (let i = 0, short2 = true; ; i++) {
         const got = await feed.poll();
         if (!open()) return;
         if (got.ended) live = false;
         replay = got.replay;
+        moment = got.moment;
         if (replay && replay.segments.length && replay.duration) break;
         if (got.ended) throw new Error("That game has ended and no replay was kept.");
-        const { delayMinutes } = await getJson("/api/replays/active");
-        player.note(`The live view runs ${delayMinutes} minutes behind the game. Waiting for the first part…`);
-        await wait(1e4);
+        if (i % 10 === 0) {
+          const { delay, delaySeconds } = await getJson("/api/replays/active");
+          short2 = delaySeconds < 90;
+          player.note(`The live view runs ${delay} behind the game. Waiting for the first part…`);
+        }
+        await wait(short2 ? 1e3 : 1e4);
         if (!open()) return;
       }
     } else {
@@ -4548,8 +6174,9 @@ async function watch(player, query, open) {
   if (!open()) return;
   let viewer;
   const quality = query.get("quality");
+  const make = () => createViewer({ parent: player.stage, theme: mhl_default, models: mhl_default.models, sceneName: player.settings.values.scenery, quality: /^[0-4]$/.test(quality) ? Number(quality) : player.settings.values.quality, onQuality: () => player.settings.show() });
   try {
-    viewer = await createViewer({ parent: player.stage, theme: mhl_default, models: mhl_default.models, sceneName: player.settings.values.scenery, quality: /^[0-4]$/.test(quality) ? Number(quality) : player.settings.values.quality, onQuality: () => player.settings.show() });
+    viewer = await make();
   } catch (error) {
     if (open()) player.note(/not available/.test(error.message) ? "The 3D view is not available right now." : "This browser cannot show 3D graphics.");
     return;
@@ -4563,12 +6190,14 @@ async function watch(player, query, open) {
   await Promise.race([viewer.ready, wait(8e3)]);
   if (!open()) return viewer.dispose();
   player.note("");
+  if (live) player.follow(moment);
   const from = query.get("t");
-  player.start({ viewer, game, live, from: /^\d{1,9}$/.test(from || "") ? Number(from) : null, goals: query.get("play") === "goals" });
+  player.start({ viewer, remake: make, game, live, from: /^\d{1,9}$/.test(from || "") ? Number(from) : null, goals: query.get("play") === "goals" });
   const chat = chatFeed(id, player, open);
   chat();
+  let failed = false, chatAt = performance.now();
   while (live) {
-    await wait(1e4);
+    await wait(failed ? 5e3 : 1e3);
     if (!open()) return;
     try {
       const got = await feed.poll();
@@ -4577,10 +6206,16 @@ async function watch(player, query, open) {
         live = false;
         convert = mhlAdapter();
       }
+      failed = false;
       if (got.replay && got.replay.duration) replay = got.replay;
-      player.update(convert(replay, { live, teams }), live);
-      chat();
+      if (live) player.follow(got.moment);
+      if (got.fresh || !live) player.update(convert(replay, { live, teams }), live);
+      if (!live || performance.now() - chatAt > 4e3) {
+        chatAt = performance.now();
+        chat();
+      }
     } catch {
+      failed = true;
     }
   }
 }

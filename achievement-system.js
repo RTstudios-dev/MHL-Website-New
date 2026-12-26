@@ -166,7 +166,7 @@ const statXpFor = (stats, config) => {
   const metrics = metricValues(stats);
   let total = 0;
   for (const [key, rawRate] of Object.entries(config && config.statXp || {})) {
-    if (key === 'level') continue;
+    if (key === 'level' || key === 'pugMmr') continue;
     const rate = Number(rawRate);
     if (!Number.isFinite(rate) || rate <= 0) continue;
     total = Math.min(Number.MAX_SAFE_INTEGER,
@@ -199,6 +199,7 @@ const applyCompletedGame = ({
   gameStats,
   lifetimeStats,
   lifetimeStatsBefore,
+  mmr, // the current value, if the player has one; it is compared, never counted
   config,
   timestamp = Date.now(),
 }) => {
@@ -231,7 +232,7 @@ const applyCompletedGame = ({
     for (const achievement of achievements) {
       if (!achievement || completedIds.includes(achievement.id)) continue;
       const state = requirementProgress(
-        achievement.requirements, achievement.requireAllStats, { ...stats, level });
+        achievement.requirements, achievement.requireAllStats, { ...stats, level, pugMmr: mmr });
       if (!state.complete) continue;
       completedIds.push(achievement.id);
       progress.completedAt = progress.completedAt || {};
@@ -282,7 +283,7 @@ const applyCompletedGame = ({
   return { progress, xpGained, completions, leveledUp };
 };
 
-const playerAchievementList = (config, progress, lifetimeStats) => {
+const playerAchievementList = (config, progress, lifetimeStats, mmr) => {
   const current = ensureProgress(progress);
   const definitions = [];
   for (const category of ['daily', 'weekly', 'base']) {
@@ -292,7 +293,7 @@ const playerAchievementList = (config, progress, lifetimeStats) => {
     const completed = category === 'daily'
       ? current.dailyCompletedIds
       : category === 'weekly' ? current.weeklyCompletedIds : current.baseCompletedIds;
-    const statsWithLevel = { ...stats, level: levelForXp(current.xp) };
+    const statsWithLevel = { ...stats, level: levelForXp(current.xp), pugMmr: mmr };
     for (const achievement of Array.isArray(config && config[category]) ? config[category] : []) {
       const state = requirementProgress(
         achievement.requirements, achievement.requireAllStats, statsWithLevel);

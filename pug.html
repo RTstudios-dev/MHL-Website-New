@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a PUG | MHL</title>
+<meta name="description" content="Starts Puck and joins the server of your PUG.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07111d">
+<link rel="icon" href="data:,">
+<style>
+/* Only what this page needs, in the colours of site.css: the frame of the site and its fonts would make players wait. */
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;background:#07111d;color:#f1f5f8;font:16px/1.55 Montserrat,system-ui,-apple-system,'Segoe UI',sans-serif}
+main{width:100%;max-width:480px;display:grid;gap:18px;justify-items:start}
+h1{font-size:26px;line-height:1.2}
+a{color:#d8b15d}
+.btn{min-height:46px;display:inline-flex;align-items:center;padding:0 24px;background:#d8b15d;color:#10151d;border:0;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.btn:hover{background:#f1ce7b}
+:focus-visible{outline:2px solid #f1ce7b;outline-offset:3px}
+.tip{padding:12px 14px;border:1px solid #d8b15d;font-size:14px}
+.help{display:grid;gap:10px;color:#9aabba;font-size:14px}
+.help strong{color:#f1f5f8}
+.home{font-size:14px}
+[hidden]{display:none!important}
+</style>
+<script src="/pug-page.js" defer></script>
+</head>
+<body>
+<main>
+<h1 id="pugTitle">Join your PUG</h1>
+<p id="pugState" role="status">Looking for the server…</p>
+<p class="tip" id="pugTip" hidden><strong>Tip:</strong> your browser asks whether it may open Steam. Tick “Always allow” there, and Puck starts right away the next time.</p>
+<a class="btn" id="pugStart" hidden>Start Puck</a>
+<a class="btn" id="pugSignIn" hidden>Sign in with Steam</a>
+<button class="btn" type="button" id="pugAgain" hidden>Try again</button>
+<div class="help" id="pugHelp" hidden>
+<p><strong>Puck opened but stays in its menu?</strong> Press Start Puck again. When the game has just been started, it sometimes tries to join before it is signed in.</p>
+<p><strong>Nothing opens?</strong> Press Start Puck, or use the address and password from Discord. Puck and Steam have to be installed on this device.</p>
+</div>
+<a class="home" href="/">MHL website</a>
+</main>
+</body>
+</html>

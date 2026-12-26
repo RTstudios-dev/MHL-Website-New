@@ -7,6 +7,7 @@
   const statLabels = {
     goals: 'Goals',
     volleyGoals: 'Volley goals',
+    pugMmr: 'MMR',
     assists: 'Assists',
     saves: 'Saves',
     wins: 'Wins',
@@ -246,9 +247,9 @@
     if (!response.ok) throw new Error('Achievements loaded, but notifications could not be marked as read.');
   };
   const refresh = async showNotifications => {
-    const response = await fetch('/api/player/achievements', { cache: 'no-cache' });
+    const response = await MHL.ask('/api/player/achievements');
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || 'Could not load achievements.');
+    if (!response.ok) throw Object.assign(new Error(result.error || 'Could not load achievements.'), { signedOut: response.status === 401 });
     achievementData = result;
     renderLevel();
     renderAchievements();
@@ -268,7 +269,7 @@
   });
   refresh(true).catch(error => {
     setStatus(error.message || 'Could not load achievements. Please reload and try again.', true);
-    if (error.message && /sign|auth/i.test(error.message)) {
+    if (error.signedOut) {
       const link = document.createElement('a');
       link.href = '/player-login';
       link.textContent = ' Open your player profile to sign in.';

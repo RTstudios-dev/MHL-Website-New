@@ -2,7 +2,7 @@
 // servers need no key and no upload. It only reads there: files are copied into the website's own folder.
 //   <id>.mhlr       a finished replay; its <id>.json is complete before the file gets this name
 //   <id>.recording  the game being played, only ever appended to
-//   live.json       the running game: id, score, players; rewritten every 10 s
+//   live.json       the running game: id, score, players; rewritten every 10 s, the recording grows more often (MHL_LIVE_PART_SECONDS of the mod)
 // Setting: MHL_REPLAY_FOLDERS=server1=/path/one;server2=/path/two
 'use strict';
 const fs = require('node:fs');
@@ -10,6 +10,7 @@ const path = require('node:path');
 
 const ID = /^[0-9a-f]{32}$/;
 const STALE_MS = 60 * 1000;
+const BEAT_MS = 20 * 1000; // what live.json says is passed on when it has changed, and this often
 const PART = 4 * 1024 * 1024;
 
 const parse = text => String(text || '').split(';').map(item => item.trim()).filter(Boolean).map(item => {
@@ -17,8 +18,8 @@ const parse = text => String(text || '').split(';').map(item => item.trim()).fil
   return { name: item.slice(0, at).trim(), folder: item.slice(at + 1).trim() };
 }).filter(({ name, folder }) => /^[\w-]{1,40}$/.test(name) && path.isAbsolute(folder));
 
-module.exports = function createReplayFolders({ setting, store, live, describe, beat, maxFileBytes, liveMs = 5000, finishedMs = 20000 }) {
-  const sources = parse(setting).map(source => ({ ...source, running: null, checked: 0 }));
+module.exports = function createReplayFolders({ setting, store, live, describe, beat, maxFileBytes, liveMs = 1000, finishedMs = 20000 }) {
+  const sources = parse(setting).map(source => ({ ...source, running: null, checked: 0, told: '', toldAt: 0 }));
   const said = new Map();
   // Each problem once, not every few seconds.
   const complain = (key, message) => { if (said.get(key) !== message) { said.set(key, message); console.warn(`[replay] ${key}: ${message}`); } };
@@ -65,7 +66,10 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
         && !store.file(source.running)) beat({ gameId: source.running, ended: true });
     source.running = id;
     if (!id || store.file(id)) return;
-    let { have } = beat(now.value);
+    // The game server is this machine, so both have the same clock. The time in the file is as old as the file and would only be wrong.
+    const { serverNow, ...body } = now.value, told = id + now.changed;
+    if (source.told !== told || Date.now() - source.toldAt > BEAT_MS) { beat(body); source.told = told; source.toldAt = Date.now(); }
+    let have = live.have(id);
     let opened;
     try { opened = open(path.join(source.folder, id + '.recording')); } catch { return; } // just finished
     try {

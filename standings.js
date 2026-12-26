@@ -25,6 +25,7 @@
     { key: 'volleyGoals', label: 'Volley goals' },
     { key: 'gameWinningGoals', label: 'Game-winning goals' },
     { key: 'goalsAgainst', label: 'Goals against' },
+    { key: 'pugMmr', label: 'MMR' },
   ];
   const seasonFor = (data, requested) => requested === 'season1' || requested === 'season2'
     ? requested

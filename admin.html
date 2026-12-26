@@ -430,9 +430,10 @@ const MHLA = (() => {
     { key: 'gamesWith20Saves', label: '20-save games' },
     { key: 'gamesWith30Saves', label: '30-save games' },
     { key: 'donations', label: 'Donations' },
+    { key: 'pugMmr', label: 'MMR' }, // from the bot: only shown and compared, never edited, counted or worth XP
   ];
   const GAME_TRACKED_STATS = PLAYER_TRACKED_STATS.filter(stat =>
-    stat.key !== 'goalPercentage' && stat.key !== 'savePercentage' && stat.key !== 'donations');
+    stat.key !== 'goalPercentage' && stat.key !== 'savePercentage' && stat.key !== 'donations' && stat.key !== 'pugMmr');
   const ACHIEVEMENT_TRACKED_STATS = [
     ...PLAYER_TRACKED_STATS.filter(stat => stat.key !== 'donations'),
     { key: 'points', label: 'Points' },
@@ -2762,7 +2763,7 @@ const MHLA = (() => {
       matchSeasonToggle,
       trackedMatchError ? h('p', { class: 'err', role: 'alert' }, trackedMatchError) : null,
       trackedMatchSeason === 'season2'
-        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. Games with more than 6 players with linked Steam accounts are sent here automatically. Set teams for unassigned matches, then accept to publish player stats and fill a matching scheduled fixture. Delete removes a match from this admin list.')
+        ? h('p', { class: 'help' }, 'Season 2 matches are retained without a history limit. A game of two MHL teams (at least 2 linked players on each side) comes here by itself. It is accepted at once when every player is linked, the two teams have an open match in the schedule and the game was played in the last 24 hours. Otherwise it waits for you, also when a substitute played and the teams have an open match. Set teams for unassigned matches, then accept to publish player stats and fill a matching scheduled fixture. Delete removes a match from this admin list.')
         : h('p', { class: 'help' }, 'Pug history keeps the newest 20 games, plus any older games with unresolved reports. Delete hides a match here without changing its stats. Move to S2 copies its stats into Season 2 and publishes the selected teams’ score.'),
       trackedMatchSeason === 'season2'
         ? matchReviewRows.length
@@ -2937,6 +2938,7 @@ const MHLA = (() => {
           },
         }));
       }
+      if (selectedStat.key === 'pugMmr') return h('td', { class: 'tot' }, stats.pugMmr ?? '-');
       if (selectedStat.key === 'donations') {
         const formatDonations = new Intl.NumberFormat('en-IE', {
           style: 'currency',
@@ -3050,7 +3052,7 @@ const MHLA = (() => {
       hidden: list.some(matchesPlayerSearch),
     }, 'No players match your search.');
     const statOptions = ['pug', 'season2'].flatMap(source =>
-      PLAYER_TRACKED_STATS.filter(stat => stat.key !== 'donations').map(stat =>
+      PLAYER_TRACKED_STATS.filter(stat => stat.key !== 'donations' && !(source === 'season2' && stat.key === 'pugMmr')).map(stat =>
         h('option', {
           value: `${source}:${stat.key}`,
           selected: playerStatField === `${source}:${stat.key}`,
@@ -3637,7 +3639,7 @@ const MHLA = (() => {
       canvas.append(element);
       if (showEditorGuides) makeDraggable(element, transform, key, name, scaleKey);
     };
-    const defaultLayerOrder = ['border', 'badges', 'stick', 'torso', 'background', 'helmet'];
+    const defaultLayerOrder = ['border', 'badges', 'stick', 'torso', 'helmet'];
     const getLayerOrder = () => {
       const validKeys = new Set([
         ...Object.keys(categoryMap),
@@ -3649,12 +3651,12 @@ const MHLA = (() => {
         : [];
       if (!order.includes('border')) order.unshift('border');
       for (const key of defaultLayerOrder.slice(1))
-        if (key !== 'background' && !order.includes(key)) order.push(key);
+        if (!order.includes(key)) order.push(key);
       for (const item of D.bannerLayers) {
         const key = 'custom:' + item.id;
         if (!order.includes(key)) order.unshift(key);
       }
-      order.push('background');
+      order.splice(order.indexOf('torso') + 1, 0, 'background'); // always directly behind the torso, as on the players' cards
       D.bannerDefaults.layerOrder = order;
       return order;
     };
@@ -3889,8 +3891,12 @@ const MHLA = (() => {
           : layerKey === 'stick' ? 'stick'
           : 'puck'
         ];
-        const selected = items.find(item => item.id === defaultId && item.image)
-          || items.find(item => item.image);
+        const shown = (list, id) => list.find(item => item.id === id && item.image) || list.find(item => item.image);
+        const nameOf = item => String(item && item.name || '').trim().toLowerCase();
+        const torso = layerKey === 'background' && shown((D.torsoSprites || []).filter(item => item.poseId === defaultPoseId()), D.bannerDefaults.torso);
+        const selected = layerKey === 'background' // the same rule as backgroundFor in player-banner.js
+          ? items.find(item => item.image && nameOf(torso) && nameOf(item) === nameOf(torso)) || items.find(item => item.image)
+          : shown(items, defaultId);
         if (selected) renderLayerImage(selected, layerKey === 'border' ? 250 : zIndex);
       });
       const defaultBadge = D.badges.find(item => item.id === D.bannerDefaults.badge && item.image);
@@ -4955,7 +4961,7 @@ const MHLA = (() => {
         remove,
         fields);
     });
-    const statXpRows = ACHIEVEMENT_TRACKED_STATS.map(stat => h('label', {
+    const statXpRows = ACHIEVEMENT_TRACKED_STATS.filter(stat => stat.key !== 'pugMmr').map(stat => h('label', {
       class: 'achievement-stat-xp-row',
     },
     h('span', {}, stat.label),

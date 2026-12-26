@@ -108,6 +108,10 @@
 .rr-badges .player-banner-level-badge{border-width:2px}
 .rr-badges .player-banner-level-badge.has-art{border:0}
 .rr-when{padding:10px 12px 12px;color:var(--text,var(--ink));font-size:15px;font-weight:600}
+/* The sizes and colours of the bars under the clock in the game. */
+.rr-periods{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:8px}
+.rr-periods i{width:16px;height:4px;background:rgb(216,177,93)}
+.rr-periods .ot{background:rgb(160,218,241)}
 .ranked .rr-card,.rr-grid .rr-card{align-self:stretch}
 .rr-grid li{display:flex}
 

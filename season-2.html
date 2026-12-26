@@ -33,12 +33,10 @@
   (async () => {
     const button = document.getElementById('season2SignupButton');
     try {
-      const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
-      if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
-      const session = await sessionResponse.json();
+      const session = await MHL.session();
       if (!session.authenticated) return;
 
-      const signupResponse = await fetch('/api/player/signup', { cache: 'no-cache' });
+      const signupResponse = await MHL.ask('/api/player/signup');
       if (signupResponse.status === 404) return;
       if (!signupResponse.ok) throw new Error('Could not check your Season 2 signup.');
       button.hidden = true;

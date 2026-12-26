@@ -205,7 +205,7 @@ body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba
     <section class="pro-panel-card" id="accessCard" hidden>
       <h2>Panel access</h2>
       <p id="accessMessage"></p>
-      <a class="btn" href="/auth/steam?return=%2Fmhl-pro-panel">Sign in with Steam</a>
+      <a class="btn" id="accessSignIn" href="/auth/steam?return=%2Fmhl-pro-panel">Sign in with Steam</a>
       <a class="btn line" href="/mhl-pro">View MHL Pro</a>
     </section>
   </main>
@@ -270,7 +270,7 @@ body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba
     element.style.left = `${Math.max(0, Math.min(rowWidth - labelWidth, left))}px`;
   };
   const request = async (url, options = {}) => {
-    const response = await fetch(url, { cache: 'no-cache', ...options });
+    const response = options.method ? await fetch(url, { cache: 'no-cache', ...options }) : await MHL.ask(url);
     const result = response.headers.get('content-type')?.includes('application/json')
       ? await response.json() : {};
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
@@ -282,6 +282,11 @@ body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba
     $('accessCard').hidden = data.canAccess;
     if (!data.canAccess) {
       $('accessMessage').textContent = 'Sign in with a linked eligible player account to use this panel.';
+      MHL.session().then(({ authenticated }) => {
+        if (!authenticated) return;
+        $('accessMessage').textContent = 'Your player account has no access to this panel. Ask the MHL Pro administrator to grant it.';
+        $('accessSignIn').style.display = 'none';
+      });
       return;
     }
     if (playingLibraryAudio) {
@@ -788,11 +793,8 @@ body.mhl-pro-panel-page::before{background:radial-gradient(ellipse at 50% 0,rgba
     if (!confirm(`Remove "${anthem.displayName}" from your player anthems?`)) return;
     await anthemAction(anthem.id, '', 'DELETE');
   };
-  load().catch(error => {
-    showStatus(error.message, true);
-    $('accessCard').hidden = false;
-    $('accessMessage').textContent = 'Sign in with an eligible Steam account, or ask the MHL Pro administrator to grant access.';
-  });
+  // Who may not see the panel is told so by render(). Here it did not load at all, which says nothing about the sign-in.
+  load().catch(error => showStatus(error.message, true));
   window.addEventListener('beforeunload', () => {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     const artworkImage = $('anthemArtworkPreview');

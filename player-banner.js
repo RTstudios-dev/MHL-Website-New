@@ -23,6 +23,48 @@
     return config;
   };
 
+  // The background of a pose is never locked: the one with the torso's name, otherwise the pose's first.
+  // The same rule is in scorer-card.js for the server and in admin.html for its preview.
+  const nameOf = item => String(item && item.name || '').trim().toLowerCase();
+  const backgroundFor = (backgrounds, poseId, torso) => {
+    const items = (backgrounds || []).filter(item => item.image && (!poseId || item.poseId === poseId));
+    return items.find(item => nameOf(torso) && nameOf(item) === nameOf(torso)) || items[0];
+  };
+
+  // Every pose keeps its own reskins: bannerConfig.poseReskins = { poseId: { helmetSpriteId, … } }. The fields
+  // directly in bannerConfig are the ones of the pose shown now.
+  const RESKINS = {
+    bannerSpriteId: 'bannerSprites', helmetSpriteId: 'helmetSprites', torsoSpriteId: 'torsoSprites',
+    stickSpriteId: 'stickSprites', puckSpriteId: 'puckSprites',
+  };
+  const rememberReskins = signup => {
+    const config = ensureConfig(signup);
+    if (!config.poseId) return config;
+    config.poseReskins = { ...config.poseReskins,
+      [config.poseId]: Object.fromEntries(Object.keys(RESKINS).map(field => [field, config[field] || ''])) };
+    return config;
+  };
+  // A pose used before looks as it was left. The first time it takes the reskins of the same name, where there are any.
+  // Only looking at a pose is not using it.
+  const onlySeen = new WeakMap();
+  const wornNow = config => JSON.stringify([config.poseId, ...Object.keys(RESKINS).map(field => config[field] || '')]);
+  const switchPose = (signup, poseId) => {
+    const seen = onlySeen.get(signup) === wornNow(ensureConfig(signup));
+    const config = seen ? ensureConfig(signup) : rememberReskins(signup);
+    const before = config.poseReskins && config.poseReskins[poseId];
+    Object.entries(RESKINS).forEach(([field, key]) => {
+      const all = signup[key] || [], worn = all.find(item => item.id === config[field]);
+      const free = all.filter(item => item.poseId === poseId && item.image && item.unlocked !== false);
+      const item = before ? free.find(entry => entry.id === before[field])
+        : worn && free.find(entry => nameOf(entry) === nameOf(worn));
+      config[field] = item ? item.id : '';
+    });
+    config.poseId = poseId;
+    if (before) onlySeen.delete(signup);
+    else onlySeen.set(signup, wornNow(config));
+    return config;
+  };
+
   const formatValue = raw => {
     const value = Number(raw) || 0;
     if (!value) return '—';
@@ -190,7 +232,6 @@
     };
 
     const collections = {
-      background: { items: signup.backgroundSprites || [], configKey: 'backgroundSpriteId' },
       helmet: { items: signup.helmetSprites || [], configKey: 'helmetSpriteId' },
       torso: { items: signup.torsoSprites || [], configKey: 'torsoSpriteId' },
       stick: { items: signup.stickSprites || [], configKey: 'stickSpriteId' },
@@ -215,7 +256,6 @@
       const key = `custom:${layer.id}`;
       if (!layerOrder.includes(key)) layerOrder.unshift(key);
     });
-    layerOrder.push('background');
     layerOrder.forEach((key, index) => {
       const zIndex = 10 + layerOrder.length - index;
       if (key.startsWith('custom:')) {
@@ -226,15 +266,16 @@
       const collection = collections[key];
       if (!collection) return;
       const items = collection.items;
-      const availableItems = items.filter(entry =>
-        entry.image && (key === 'background' || entry.unlocked !== false));
+      const availableItems = items.filter(entry => entry.image && entry.unlocked !== false);
       const selectedId = config[collection.configKey];
-      const item = key === 'background'
-        ? availableItems[0]
-        : availableItems.find(entry => entry.id === selectedId)
-          || availableItems.find(entry => entry.id === defaults[key])
-          || availableItems[0];
+      const item = availableItems.find(entry => entry.id === selectedId)
+        || availableItems.find(entry => entry.id === defaults[key])
+        || availableItems[0];
       const container = key === 'border' ? borderOverlay || canvas : canvas;
+      if (key === 'torso') { // on the same level and before the torso: directly behind it
+        const background = backgroundFor(signup.backgroundSprites, activePoseId, item);
+        addImage(background, `sprite:${background && background.id || 'background'}`, zIndex);
+      }
       addImage(item, `sprite:${item && item.id || key}`, key === 'border' ? 250 : zIndex,
         ['helmet', 'torso', 'stick', 'puck'].includes(key) ? key : '', container);
     });
@@ -418,6 +459,7 @@
 
     const stats = signup.trackedStats || {};
     const statValue = stat => {
+      if (stat === 'MMR') return stats.pugMmr == null ? '-' : String(stats.pugMmr);
       if (stat === 'Donations') {
         return new Intl.NumberFormat('en-IE', {
           style: 'currency',
@@ -473,6 +515,9 @@
   };
 
   window.MHLPlayerBanner = {
+    backgroundFor,
+    rememberReskins,
+    switchPose,
     ensureConfig,
     fit,
     render,

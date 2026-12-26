@@ -29,7 +29,7 @@
         title: 'Universal',
         items: [
           ['Points', points],
-          ...(stats.pugMmr === undefined ? [] : [['PUG MMR', stats.pugMmr]]),
+          ...(values.season2 ? [] : [['MMR', stats.pugMmr ?? '-']]), // a PUG value, not of Season 2
           ['Games played', games],
           ['Wins', count('wins')],
           ['Losses', count('losses')],
@@ -126,6 +126,81 @@
 
   const wordmark = '<span class="wm">M<i>H</i>L</span>';
   let steamLoginButton;
+
+  // ---------- who is signed in ----------
+  // A server that restarts or is slow is no sign-out: everything that shows whether somebody is signed in asks through here.
+  M.NO_ANSWER = 'The server is not answering at the moment. You are not signed out.';
+  // Asks again for about 30 seconds while there is no answer. read: makes the result of a response, and throws when it is not an answer.
+  M.ask = async (url, read = response => response) => {
+    const from = Date.now();
+    for (let wait = 1000; ; wait *= 2) {
+      try {
+        const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+        if (response.status >= 500) throw new Error(String(response.status));
+        return await read(response);
+      } catch (error) {
+        if (Date.now() - from + wait > 32000) throw new Error(M.NO_ANSWER, { cause: error });
+        await new Promise(resolve => setTimeout(resolve, wait));
+      }
+    }
+  };
+  // Only that this browser was signed in, nothing about the player. The sandbox plays other people, so it is left out there.
+  const SIGNED_IN = 'mhl-signed-in';
+  const wasSignedIn = () => { try { return !root.MHLSandboxUrl && localStorage.getItem(SIGNED_IN) === '1'; } catch { return false; } };
+  M.rememberSignIn = signedIn => {
+    if (root.MHLSandboxUrl) return;
+    try { if (signedIn) localStorage.setItem(SIGNED_IN, '1'); else localStorage.removeItem(SIGNED_IN); } catch { /* not kept */ }
+  };
+  // The page is looked at again, the connection is back, or a minute has passed.
+  const lookedAtAgain = () => new Promise(resolve => {
+    const stop = new AbortController(), done = () => { if (document.hidden) return; stop.abort(); clearInterval(timer); resolve(); };
+    const timer = setInterval(done, 60000);
+    for (const [target, name] of [[root, 'focus'], [root, 'online'], [root, 'pageshow'], [document, 'visibilitychange']]) target.addEventListener(name, done, { signal: stop.signal });
+  });
+  let asked = null, silent = false;
+  const whenSilent = new Set();
+  // Resolves to the answer of /api/player/me, once for the page, and never to "signed out" unless the server said so. noAnswer: called each time
+  // half a minute passed without one; it goes on asking afterwards.
+  M.session = noAnswer => {
+    if (noAnswer) { whenSilent.add(noAnswer); if (silent) noAnswer(M.NO_ANSWER); }
+    return asked = asked || (async () => {
+      for (;;) {
+        try {
+          const session = await M.ask('/api/player/me', async response => {
+            const answer = await response.json();
+            if (!response.ok || typeof answer.authenticated !== 'boolean') throw new Error('No answer about the sign-in.');
+            return answer;
+          });
+          silent = false;
+          M.rememberSignIn(session.authenticated);
+          return session;
+        } catch (error) {
+          console.error('Could not check the sign-in:', error);
+          silent = true;
+          whenSilent.forEach(tell => tell(M.NO_ANSWER));
+          await lookedAtAgain();
+        }
+      }
+    })();
+  };
+  const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5Z"/></svg>';
+  // Before the server has answered: the profile button when this browser was signed in, otherwise a figure that says neither.
+  const showCheckingButton = () => {
+    const known = wasSignedIn(), label = known ? 'Open your player menu' : 'Checking your sign-in';
+    steamLoginButton.classList.add('is-profile');
+    steamLoginButton.classList.toggle('is-checking', !known);
+    steamLoginButton.setAttribute('aria-haspopup', 'true');
+    steamLoginButton.setAttribute('aria-label', label);
+    steamLoginButton.title = label;
+    steamLoginButton.innerHTML = `<span>${PERSON}</span>`;
+  };
+  const showSignInButton = () => {
+    steamLoginButton.classList.remove('is-profile', 'is-checking');
+    steamLoginButton.removeAttribute('aria-haspopup');
+    steamLoginButton.innerHTML = '<span class="steam-login-label">Sign in</span><img class="header-service-logo" src="/steam-logo.png" alt="">';
+    steamLoginButton.setAttribute('aria-label', 'Sign in with Steam');
+    steamLoginButton.title = 'Sign in with Steam';
+  };
   const closePlayerAccountMenu = () => {
     if (!playerAccountMenu || !steamLoginButton) return;
     playerAccountMenu.hidden = true;
@@ -133,6 +208,7 @@
   };
   const showSteamProfileButton = signup => {
     const name = signup && (signup.discord || signup.name) || 'Steam profile';
+    steamLoginButton.classList.remove('is-checking');
     steamLoginButton.classList.add('is-profile');
     steamLoginButton.setAttribute('aria-haspopup', 'true');
     steamLoginButton.setAttribute('aria-label', `Open ${name} player menu`);
@@ -215,23 +291,17 @@
     identity.hidden = true;
     tierBadge.hidden = true;
     tierBadge.textContent = '';
-    const sessionResponse = await fetch('/api/player/me', { cache: 'no-cache' });
-    if (!sessionResponse.ok) throw new Error('Could not check Steam sign-in.');
-    const session = await sessionResponse.json();
+    const session = await M.session();
     if (!session.authenticated) {
       notificationsEnabled = false;
       stopNotificationAnimation();
       closePlayerAccountMenu();
-      steamLoginButton.classList.remove('is-profile');
-      steamLoginButton.removeAttribute('aria-haspopup');
-      steamLoginButton.innerHTML = '<span class="steam-login-label">Sign in</span><img class="header-service-logo" src="/steam-logo.png" alt="">';
-      steamLoginButton.setAttribute('aria-label', 'Sign in with Steam');
-      steamLoginButton.title = 'Sign in with Steam';
+      showSignInButton();
       document.getElementById('playerNotifications').hidden = true;
       return;
     }
     showSteamProfileButton(null);
-    const signupResponse = await fetch('/api/player/signup', { cache: 'no-cache' });
+    const signupResponse = await M.ask('/api/player/signup');
     if (signupResponse.status === 404) {
       notificationsEnabled = false;
       stopNotificationAnimation();
@@ -611,10 +681,7 @@
     steamLoginButton = document.createElement('button');
     steamLoginButton.className = 'header-icon-link steam-login-top';
     steamLoginButton.type = 'button';
-    steamLoginButton.innerHTML = '<span class="steam-login-label">Sign in</span><img class="header-service-logo" src="/steam-logo.png" alt="">';
-    steamLoginButton.setAttribute('aria-label', 'Sign in with Steam');
-    steamLoginButton.title = 'Sign in with Steam';
-    steamLoginButton.setAttribute('aria-haspopup', 'true');
+    showCheckingButton();
     steamLoginButton.setAttribute('aria-expanded', 'false');
     steamLoginButton.setAttribute('aria-controls', 'playerAccountMenu');
     playerAccountMenu = document.createElement('nav');
@@ -630,7 +697,7 @@
     if (profileSlot) profileSlot.appendChild(playerAccountRoot);
     else document.querySelector('.top-actions').appendChild(playerAccountRoot);
     steamLoginButton.addEventListener('click', () => {
-      if (!steamLoginButton.classList.contains('is-profile')) {
+      if (!steamLoginButton.classList.contains('is-profile') || steamLoginButton.classList.contains('is-checking')) {
         location.href = '/player-login';
         return;
       }

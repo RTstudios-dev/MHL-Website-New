@@ -1,6 +1,6 @@
-// Games in progress. The game server sends a small heartbeat every 30 s and, about once a minute,
-// the new part of the replay it is recording. Viewers get only what is older than the delay, and
-// that is enforced here, never in the browser. It also keeps what each server says it is still
+// Games in progress. The game server sends a small heartbeat every 30 s and, every few seconds up to once a minute, the new part of the
+// replay it is recording. The picture runs at a steady distance behind the game: the delay that is set, or more when the parts come too
+// slowly for that (a part of ten seconds is ten seconds old before it is even written). Nobody gets a part before its time, and that is enforced here, never in the browser. It also keeps what each server says it is still
 // waiting to send, so staff can see a missing league replay and ask for it again.
 'use strict';
 const fs = require('node:fs');
@@ -11,6 +11,10 @@ const ID = /^[0-9a-f]{32}$/;
 const EXPIRES_MS = 90 * 1000;
 const KEEP_PART_MS = 6 * 3600 * 1000;
 const MAX_GAMES = 50;
+const READY_MS = 2500;       // a part has to be in the browser before its first moment is shown: asking, loading and unpacking
+const CALMER_MS = 250;       // after a late part the distance gets this much shorter with every one that is on time
+const MOST_MS = 5 * 60000;   // parts later than this do not push the picture further back
+const STRICT_MS = 60000;     // from this delay on it is meant as a rule: no part leaves before all of it is that old
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const whole = (value, max) => Number.isInteger(value) && value >= 0 && value <= max ? value : 0;
@@ -75,6 +79,7 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
     if (!roomFor(bytes.length)) throw fail(507, 'No room for live games.');
     fs.mkdirSync(folder, { recursive: true });
     fs.appendFileSync(partOf(id), bytes);
+    arrived(id);
     return { ok: true, size: size + bytes.length };
   };
 
@@ -120,23 +125,41 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
     } finally { fs.closeSync(handle); }
     return index;
   };
-  // How far the part file may be read: the header and every whole chunk older than the delay.
+  // How late the parts are: the age of the first moment of a part when it came is the least distance at which nobody has to wait for it.
+  // It follows a late part at once and forgets it slowly.
+  const arrived = id => {
+    const index = indexOf(id), game = games.get(id), data = index.chunks.filter(([, , type]) => type !== replayChat.CHAT), last = data[data.length - 1];
+    if (!game || !index.head || !last || index.paced === last[3]) return;
+    const span = Math.max(0, last[1] - last[4]), first = index.paced === undefined;
+    index.paced = last[3]; index.span = span;
+    // What was there already when this started says nothing about how long it took.
+    const needed = Math.min(MOST_MS, (first ? span + 1000 : Math.max(span, Date.now() - index.start - game.skew - last[4])) + READY_MS);
+    index.needed = Math.max(needed, (index.needed || 0) - CALMER_MS);
+  };
+  // behind: how far behind the game the picture is. hold: how old the end of a part has to be before anybody gets it.
+  const pace = (id, delayMs) => {
+    const { needed = 0, span = 0 } = indexOf(id), lead = span + READY_MS;
+    if (delayMs >= STRICT_MS) return { behind: Math.max(delayMs + lead, needed), hold: delayMs };
+    const behind = Math.max(delayMs, needed);
+    return { behind, hold: Math.max(0, behind - lead) };
+  };
+  // How far the part file may be read: the header and every whole chunk that is old enough.
   const visibleEnd = (id, game, delayMs, now) => {
-    const index = indexOf(id);
+    const index = indexOf(id), { hold } = pace(id, delayMs);
     let end = 0;
     for (const [at, reaches] of index.chunks) {
-      if (index.start + game.skew + reaches + delayMs > now) break;
+      if (index.start + game.skew + reaches + hold > now) break;
       end = at;
     }
     return end;
   };
 
-  // For viewers: the bytes after `from` that may be shown by now. null when there is no such game.
+  // For viewers: the bytes after `from` that may be shown by now, and moment: where in the recording the picture is now, in milliseconds. null when there is no such game.
   const read = (id, from, delayMs) => {
     const game = ID.test(id) ? current(id) : null;
     if (!game || game.league) return null;
-    const end = visibleEnd(id, game, delayMs, Date.now());
-    if (end <= from) return { bytes: Buffer.alloc(0), next: from };
+    const now = Date.now(), end = visibleEnd(id, game, delayMs, now), moment = Math.round(now - indexOf(id).start - game.skew - pace(id, delayMs).behind);
+    if (end <= from) return { bytes: Buffer.alloc(0), next: from, moment };
     const bytes = Buffer.alloc(end - from);
     const handle = fs.openSync(partOf(id), 'r');
     try { fs.readSync(handle, bytes, 0, bytes.length, from); } finally { fs.closeSync(handle); }
@@ -149,7 +172,7 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
       at = Math.max(at, stop);
     }
     if (at < end) parts.push(bytes.subarray(at - from));
-    return { bytes: parts.length === 1 ? parts[0] : Buffer.concat(parts), next: end };
+    return { bytes: parts.length === 1 ? parts[0] : Buffer.concat(parts), next: end, moment };
   };
 
   // What was said in a running game, as old as the picture. delayMs 0: everything, for staff. null when there is no such game.
@@ -178,7 +201,7 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
         id, startedAt: game.startedAt, blueScore: game.blueScore, redScore: game.redScore,
         period: game.period, clock: game.clock, overtime: game.overtime,
         players: game.players, ...(game.pugNumber ? { pugNumber: game.pugNumber } : {}),
-        watchable: visibleEnd(id, game, delayMs, now) > 0,
+        watchable: visibleEnd(id, game, delayMs, now) > 0, behindSeconds: Math.round(pace(id, delayMs).behind / 1000),
       }))
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   };
@@ -216,5 +239,5 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
     for (const entry of servers.values()) entry.files = entry.files.filter(file => file.gameId !== id);
   };
 
-  return { heartbeat, append, read, chat, active, queueReport, waiting, askAgain, done };
+  return { heartbeat, append, have: sizeOf, read, chat, active, queueReport, waiting, askAgain, done };
 };

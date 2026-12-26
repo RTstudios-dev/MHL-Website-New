@@ -33,6 +33,9 @@
   const count = (number, word) => `${number} ${word}${number === 1 ? '' : 's'}`;
   // Goals and assists; saves only for somebody who has neither.
   const did = ({ goals, assists, saves }) => [goals && count(goals, 'goal'), assists && count(assists, 'assist'), !goals && !assists && saves && count(saves, 'save')].filter(Boolean).join(', ');
+  // As in the game: a short gold bar for every period that was played and a blue one for every overtime. Nothing when the replay does not say.
+  const bars = ({ periods }) => periods ? `<span class="rr-periods" aria-hidden="true">${'<i></i>'.repeat(periods.played)}${'<i class="ot"></i>'.repeat(periods.overtimes)}</span>` : '';
+  const played = ({ periods }) => periods ? [count(periods.played, 'period'), periods.overtimes && count(periods.overtimes, 'overtime')].filter(Boolean).join(' and ') + ' played' : '';
   const card = game => {
     const teams = !!(game.season2 && game.blue && game.red); // a PUG is Blue against Red
     const team = side => teams ? game[side].name : side === 'blue' ? 'Blue' : 'Red';
@@ -41,7 +44,7 @@
     const title = teams ? 'Season 2' : pug, note = game.forfeit ? 'Forfeit' : game.unfinished ? 'Not finished' : '';
     const details = [day(game.playedAt), game.seconds ? minutes(game.seconds) : '', note].filter(Boolean).join(' · ');
     const best = side => (game.scorers || {})[side];
-    const label = [`Watch ${title}: ${team('blue')} ${known ? `${game.blueScore} to ${game.redScore}` : 'against'} ${team('red')}`, game.winner ? team(game.winner) + ' won' : '', details,
+    const label = [`Watch ${title}: ${team('blue')} ${known ? `${game.blueScore} to ${game.redScore}` : 'against'} ${team('red')}`, game.winner ? team(game.winner) + ' won' : '', details, played(game),
       ...['blue', 'red'].map(side => best(side) ? `Best of ${team(side)}: ${best(side).name}, ${did(best(side))}` : '')].filter(Boolean).join('. ');
     const half = side => {
       const player = best(side), result = !game.winner ? '' : game.winner === side ? ' won' : ' lost';
@@ -53,7 +56,7 @@
       style="--blue:${color(teams && game.blue.color, '#2f6fd0')};--red:${color(teams && game.red.color, '#cf3b32')}">
       <a class="rr-open" href="/replays?id=${encodeURIComponent(game.id)}" aria-label="${esc(label)}"></a><b class="rr-title">${esc(title)}</b>
       <span class="rr-duel">${half('blue')}${half('red')}<strong class="rr-score">${known ? `${game.blueScore}<i>:</i>${game.redScore}` : '–'}</strong></span>
-      <small class="rr-when">${esc(details)}</small></div>`;
+      <small class="rr-when">${esc(details)}${bars(game)}</small></div>`;
   };
   const empty = (title, text) => `<div class="empty rr-empty"><b>${title}</b>${text}</div>`;
   const row = (games, ranked) => `<div class="rr-row${ranked ? ' ranked' : ''}">
@@ -120,7 +123,13 @@
     const signIn = $('signIn');
     if (signIn) signIn.addEventListener('click', () => { try { sessionStorage.setItem('mhl-replays-list', 'mine'); } catch { /* opens closed */ } });
   };
-  const loadMine = () => get('/api/replays/mine').then(result => { mine = result; }, () => { mine = { failed: true }; }).then(draw);
+  // No answer is not "signed out": it is asked again, and once more when somebody looks at the page again.
+  const loadMine = () => MHL.ask('/api/replays/mine', async response => {
+    const result = await response.json();
+    if (!response.ok || typeof result.signedIn !== 'boolean') throw new Error('No answer about the sign-in.');
+    return result;
+  }).then(result => { mine = result; }, () => { mine = mine && !mine.failed ? mine : { failed: true }; }).then(draw);
+  addEventListener('focus', () => { if (picked === 'mine' && mine && mine.failed) loadMine(); });
   const choose = list => {
     picked = picked === list ? '' : list;
     draw();
@@ -144,16 +153,16 @@
 
   // ---------- live PUGs ----------
   let shown = '';
-  const drawLive = ({ games, delayMinutes }) => {
-    const key = JSON.stringify([games, delayMinutes]);
+  const drawLive = ({ games, delaySeconds, delay }) => {
+    const key = JSON.stringify([games, delay]);
     if (key === shown) return;
     shown = key;
-    $('delay').textContent = `The live view runs ${delayMinutes} minute${delayMinutes === 1 ? '' : 's'} behind the game.`;
+    $('delay').textContent = `The live view runs ${delay} behind the game.`;
     const name = game => 'PUG' + (game.pugNumber ? ' #' + game.pugNumber : '');
     const period = game => game.overtime ? 'Overtime' : 'Period ' + Math.max(1, game.period);
-    const opens = game => Date.parse(game.startedAt) + delayMinutes * 60000;
+    const opens = game => Date.parse(game.startedAt) + delaySeconds * 1000;
     // Without a picture yet it can still be opened: the viewer waits for the first part.
-    const later = game => game.watchable ? '' : opens(game) > Date.now() ? 'Picture from ' + hour(opens(game)) : 'Waiting for the picture';
+    const later = game => game.watchable ? '' : delaySeconds < 90 ? 'Starts in a moment' : opens(game) > Date.now() ? 'Picture from ' + hour(opens(game)) : 'Waiting for the picture';
     const facts = game => [`Blue ${game.blueScore} : ${game.redScore} Red`, period(game), later(game)].filter(Boolean).join(' · ');
     const link = game => '/replays?live=' + encodeURIComponent(game.id);
     const box = $('live'), menu = box.querySelector('.rr-live-menu'), wasOpen = !!menu && !menu.hidden;

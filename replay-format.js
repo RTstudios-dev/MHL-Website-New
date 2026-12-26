@@ -5,6 +5,7 @@
   'use strict';
   const VERSION = 1, DATA_CHUNK = 1, MAX_ITEMS = 1_000_000, MAX_GAP_MS = 500;
   const BODY = 1, STICK = 2, PUCK = 3;
+  const PLAY = 4, OUTSIDE = [0, 1, 2, 9, 10]; // the game's phases: the puck is in play; before a game and after it
   const POSITION_SCALE = 512, ROTATION_SCALE = 4095;
   const utf8 = new TextDecoder();
 
@@ -65,7 +66,8 @@
     return values;
   }
 
-  function decodeChunk(raw, startMs) {
+  // eventsOnly: without the positions, which are nearly all of it.
+  function decodeChunk(raw, startMs, eventsOnly = false) {
     const r = new Reader(raw);
     const chunk = { ms: [], players: [], events: [], tracks: [] };
     const frames = r.count();
@@ -85,6 +87,7 @@
       for (let d = r.count(); d > 0; d--) event.data.push(r.int());
       chunk.events.push(event);
     }
+    if (eventsOnly) return chunk;
     for (let i = r.count(); i > 0; i--) {
       const track = { kind: r.byte(), key: r.count(), player: r.int(), first: r.count(), length: r.count() };
       track.channels = r.byte();
@@ -153,9 +156,31 @@
       blue = state.blue;
       red = state.red;
     }
-    return { header, duration, segments, states, goals: markers };
+    return { header, duration, segments, states, goals: markers, periods: periodsOf(states, duration) };
     };
     return { add, result };
+  }
+
+  // The periods that were really played, from the states of a recording: [{ from, to, period, overtime }]. overtime: 0, or 1 for the first one and
+  // so on. Before a game, after it and in the warm-up there is none. Only what the recording says: without periods in it the list is empty.
+  function periodsOf(states, duration) {
+    const list = [];
+    let last = null, ended = null, before = null;
+    for (const s of states) {
+      if (OUTSIDE.includes(s.phase) || !(s.period >= 1)) { if (last) last.to = s.ms; last = ended = null; before = s; continue; }
+      const overtime = s.overtime || s.period > 3 ? Math.max(1, s.period - 3) : 0;
+      // To end a game early (a forfeit, a goal in overtime) the server sets it to the last second of period 3 while the puck is in play: nobody played that one.
+      if (!ended && last && before.phase === PLAY && s.phase === PLAY && before.period !== s.period && s.clock <= 1) ended = s.period;
+      if (ended !== null && (s.period !== ended || (s.phase === PLAY && s.clock > 1))) ended = null;
+      before = s;
+      if (ended !== null) continue;
+      if (!last || last.period !== s.period || last.overtime !== overtime) {
+        if (last) last.to = s.ms;
+        list.push(last = { from: s.ms, to: duration, period: s.period, overtime, played: false });
+      }
+      if (s.phase === PLAY) last.played = true;
+    }
+    return list.filter(p => p.played && p.to > p.from).map(({ from, to, period, overtime }) => ({ from, to, period, overtime }));
   }
 
   // The file header, and the reader left at the first chunk.
@@ -166,16 +191,18 @@
     const length = r.i32();
     if (length < 0 || length > 65536) throw new Error('Damaged replay header.');
     const h = new Reader(r.take(length));
-    return { gameBuild: h.i32(), modVersion: h.netString(), recordedUnixMs: h.i64(), rate: h.i32(), rink: h.netString() };
+    const header = { gameBuild: h.i32(), modVersion: h.netString(), recordedUnixMs: h.i64(), rate: h.i32(), rink: h.netString() };
+    if (h.i < h.b.length) header.scenery = h.netString(); // newer mods: which scenery it was
+    return header;
   }
 
-  async function readChunks(r, add) {
+  async function readChunks(r, add, eventsOnly) {
     while (r.b.length - r.i >= 13) {
       const type = r.byte(), size = r.i32(), startMs = r.i32();
       r.i32(); // end ms
       if (size < 0 || size > r.b.length - r.i) break; // cut off while being written
       const packed = r.take(size);
-      if (type === DATA_CHUNK) add(decodeChunk(await gunzip(packed), startMs));
+      if (type === DATA_CHUNK) add(decodeChunk(await gunzip(packed), startMs, eventsOnly));
     }
   }
 
@@ -194,6 +221,13 @@
   }
 
   const read = buffer => createReader().push(buffer);
+
+  // Only the periods that were played, many times faster than reading all of it.
+  async function readPeriods(buffer) {
+    const r = new Reader(new Uint8Array(buffer)), whole = assembler(readHeader(r));
+    await readChunks(r, whole.add, true);
+    return whole.result().periods;
+  }
 
   // Position and rotation of a segment at a time, or null when the object is not there.
   function poseAt(segment, ms, out) {
@@ -222,7 +256,7 @@
     return out;
   }
 
-  const api = { read, createReader, poseAt, BODY, STICK, PUCK };
+  const api = { read, readPeriods, createReader, poseAt, periodsOf, BODY, STICK, PUCK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MHLR = api;
 })(typeof window === 'undefined' ? globalThis : window);

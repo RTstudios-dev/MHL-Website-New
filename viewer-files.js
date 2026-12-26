@@ -9,7 +9,7 @@ const path = require('node:path');
 
 const FOLDERS = {
   '/viewer-models/': { folder: 'MHL_VIEWER_MODELS', names: ['puck-models.glb', 'MHLlogo.png', 'NotoSans_Condensed-Bold.ttf'] },
-  '/viewer-scenes/': { folder: 'MHL_VIEWER_SCENES', names: ['stubby.glb', 'square.glb', 'circle.glb', 'night-sky.webp'] },
+  '/viewer-scenes/': { folder: 'MHL_VIEWER_SCENES', names: [...['stubby', 'square', 'circle'].flatMap(rink => [`${rink}.glb`, `${rink}-autumn.glb`, `${rink}-halloween.glb`]), 'night-sky.webp'] },
 };
 
 module.exports = function serveViewerFile(req, res, url, env = process.env) {
