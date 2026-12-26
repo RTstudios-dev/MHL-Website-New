@@ -45,7 +45,7 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
     return game && now - game.seen <= EXPIRES_MS ? game : null;
   };
 
-  // league is decided by the caller, from the rosters. Once a league game, always one.
+  // league is decided by the caller, from the rosters. Once a league game, always one, unless it turns out to have a PUG number.
   const heartbeat = (body, league, players = []) => {
     const id = String(body.gameId || '');
     if (!ID.test(id)) throw fail(400, 'The game ID is invalid.');
@@ -54,15 +54,15 @@ module.exports = function createLiveGames({ folder, maxFileBytes, roomFor = () =
     const previous = games.get(id);
     if (!previous && games.size >= MAX_GAMES) tidy(now);
     if (!previous && games.size >= MAX_GAMES) throw fail(429, 'Too many games in progress.');
-    const sent = Number(body.serverNow);
+    const sent = Number(body.serverNow), pugNumber = whole(body.pugNumber, 99999999) || (previous && previous.pugNumber) || 0;
     games.set(id, {
       seen: now,
       startedAt: Number.isFinite(Date.parse(body.playedAt)) ? new Date(body.playedAt).toISOString()
         : (previous && previous.startedAt) || new Date(now).toISOString(),
-      league: league || !!(previous && previous.league),
+      league: !pugNumber && (league || !!(previous && previous.league)),
       blueScore: whole(body.blueScore, 999), redScore: whole(body.redScore, 999),
       period: whole(body.period, 99), clock: whole(body.clock, 3600), overtime: body.overtime === true, players,
-      pugNumber: whole(body.pugNumber, 99999999) || (previous && previous.pugNumber) || 0,
+      pugNumber,
       // The replay's times come from the game server's clock, which may differ from this one.
       skew: Number.isFinite(sent) && sent > 0 ? now - sent : 0,
     });

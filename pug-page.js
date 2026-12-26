@@ -18,6 +18,7 @@
     try { if (localStorage.getItem('mhl-steam-tip')) return; localStorage.setItem('mhl-steam-tip', '1'); } catch { /* then it is said each time */ }
     $('pugTip').hidden = false;
   };
+  const started = () => show("Puck opened but you didn't join? Wait until you see the main menu, then click again.", 'pugStart', 'pugHelp');
   // The page is there in a moment. Not longer than a second in any case.
   const loaded = new Promise(done => { if (document.readyState === 'complete') return done(); addEventListener('load', () => setTimeout(done), { once: true }); setTimeout(done, 1000); });
   const join = async () => {
@@ -30,17 +31,18 @@
     if (response.ok && /^steam:\/\/run\//.test(result.steamUrl)) {
       $('pugStart').href = result.steamUrl;
       if (kept.started) return show('Press Start Puck to join the server.', 'pugStart', 'pugHelp');
-      show('Starting Puck and joining the server. Nothing opens? Press Start Puck.', 'pugStart', 'pugHelp');
+      show('Starting Puck and joining the server…', 'pugStart', 'pugHelp');
       tip();
       await loaded; // opened earlier, it would stop the page from loading
       kept.started = true; keep();
       location.href = result.steamUrl;
+      started();
       return;
     }
     $('pugSignIn').href = '/auth/steam?return=' + encodeURIComponent(path);
     show(result.error || 'Something went wrong.', ...(response.status === 401 ? ['pugSignIn'] : response.status === 404 || response.status === 403 ? [] : ['pugAgain']));
   };
-  $('pugStart').addEventListener('click', () => { kept.started = true; keep(); });
+  $('pugStart').addEventListener('click', () => { kept.started = true; keep(); started(); });
   $('pugAgain').addEventListener('click', join);
   join();
 })();

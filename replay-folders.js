@@ -43,7 +43,16 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
   };
 
   const finished = async source => {
-    for (const name of fs.readdirSync(source.folder)) {
+    let names;
+    try { names = fs.readdirSync(source.folder); } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      // Not a problem: a server gets its folder when recording is switched on for it.
+      if (!source.missing) console.log(`[replay] ${source.name}: no replay folder yet (${source.folder}). It is read as soon as it is there.`);
+      source.missing = true;
+      return;
+    }
+    if (source.missing) { source.missing = false; console.log(`[replay] ${source.name}: the replay folder is there now.`); }
+    for (const name of names) {
       const id = name.slice(0, -5);
       if (!name.endsWith('.mhlr') || !ID.test(id) || store.file(id)) continue;
       const details = readJson(path.join(source.folder, id + '.json'));
@@ -91,12 +100,14 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
     busy = true;
     for (const source of sources) {
       try {
+        let all = false; // most rounds look only at the running game: they do not show that a problem is over
         if (Date.now() - source.checked >= finishedMs || (source.running && !readJson(path.join(source.folder, 'live.json')))) {
           source.checked = Date.now();
           await finished(source);
+          all = true;
         }
         running(source);
-        said.delete(source.name);
+        if (all) said.delete(source.name);
       } catch (error) { complain(source.name, `cannot read ${source.folder}: ${error.code || error.message}`); }
     }
     busy = false;

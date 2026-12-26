@@ -98,12 +98,28 @@
     history: { title: 'Match History' },
     season2: { title: 'Season 2 League Games', grid: true, none: ['No Season 2 replays yet', 'League games appear here after they are played.'] },
   };
-  let lists = null, mine = null, picked = '';
+  let lists = null, mine = null, picked = 'last'; // what the page opens with
   const FAILED = empty('Could not load the replays', 'Check your connection and reload the page.');
+  // Puts a list on the page. The same list again: nothing is touched when nothing is new, else its place and the focus stay.
+  const drawn = new Map();
+  const put = (panel, list, html) => {
+    const before = drawn.get(panel) || {};
+    if (before.html === html) return;
+    drawn.set(panel, { list, html });
+    const track = before.list === list && panel.querySelector('.rr-track'), left = track ? track.scrollLeft : 0;
+    const at = panel.contains(document.activeElement) ? document.activeElement : null;
+    const same = at && (at.dataset.way ? `[data-way="${at.dataset.way}"]` : at.getAttribute('href') ? `a[href="${CSS.escape(at.getAttribute('href'))}"]` : '');
+    panel.innerHTML = html;
+    if (left) panel.querySelectorAll('.rr-track').forEach(element => { element.scrollLeft = left; });
+    wire(panel);
+    const again = same && panel.querySelector(same);
+    if (again) again.focus({ preventScroll: true });
+  };
   const draw = () => {
     const panel = $('picked');
     panel.hidden = !picked;
     document.querySelectorAll('#picks button').forEach(button => button.setAttribute('aria-expanded', String(button.dataset.list === picked)));
+    if (!picked || picked === 'history') drawn.delete(panel);
     if (!picked) return;
     if (picked === 'history') return MHLMatchList.show(panel); // match-list.js: loads its own pages
     const { title, none, ranked, grid } = LISTS[picked];
@@ -118,10 +134,9 @@
       const games = picked === 'mine' ? mine.games : lists[picked];
       body = !games.length ? empty(...none) : grid ? `<ol class="rr-grid">${games.map(game => `<li>${card(game)}</li>`).join('')}</ol>` : row(games, ranked);
     }
-    panel.innerHTML = `<h2>${title}</h2>${body}`;
-    wire(panel);
+    put(panel, picked, `<h2>${title}</h2>${body}`);
     const signIn = $('signIn');
-    if (signIn) signIn.addEventListener('click', () => { try { sessionStorage.setItem('mhl-replays-list', 'mine'); } catch { /* opens closed */ } });
+    if (signIn) signIn.onclick = () => { try { sessionStorage.setItem('mhl-replays-list', 'mine'); } catch { /* opens with the Last 10 */ } };
   };
   // No answer is not "signed out": it is asked again, and once more when somebody looks at the page again.
   const loadMine = () => MHL.ask('/api/replays/mine', async response => {
@@ -143,12 +158,14 @@
     const button = event.target.closest('button');
     if (button) choose(button.dataset.list);
   });
+  let loadedAt = 0;
   const load = async () => {
+    loadedAt = Date.now();
     try { lists = await get('/api/replays/lists'); } catch { lists = lists && !lists.failed ? lists : { failed: true }; }
-    $('top').innerHTML = '<h2>TOP 10 - Most action packed games</h2>' + (lists.failed ? FAILED
-      : lists.top.length ? row(lists.top, true) : empty('The best games will be here', 'Replays appear here after the next games.'));
-    wire($('top'));
+    put($('top'), 'top', '<h2>TOP 10 - Most action packed games</h2>' + (lists.failed ? FAILED
+      : lists.top.length ? row(lists.top, true) : empty('The best games will be here', 'Replays appear here after the next games.')));
     draw();
+    if (picked === 'mine') loadMine();
   };
 
   // ---------- live PUGs ----------
@@ -198,8 +215,8 @@
   });
   document.addEventListener('click', event => { if (!$('live').contains(event.target)) openMenu(false); });
 
-  // A game that leaves the live list has ended, so its replay may be there.
-  let running = '';
+  // A new replay shows by itself. Its goalscorers come a little later than the replay, so the lists are also asked for once a minute.
+  let stored = '';
   const refresh = async () => {
     let active;
     try { active = await get('/api/replays/active'); } catch {
@@ -208,13 +225,15 @@
       return;
     }
     drawLive(active);
-    const ids = active.games.map(game => game.id).join();
-    if (!lists || lists.failed || ids !== running) { running = ids; await load(); }
+    if (!lists || lists.failed || active.replays !== stored || Date.now() - loadedAt >= 60000) { stored = active.replays; await load(); }
   };
   let first = query.get('list');
   try { if (query.get('steam') === 'connected') first = first || sessionStorage.getItem('mhl-replays-list'); sessionStorage.removeItem('mhl-replays-list'); } catch { /* private mode */ }
-  if (Object.hasOwn(LISTS, first || '')) choose(first);
+  if (Object.hasOwn(LISTS, first || '') && first !== picked) choose(first); else draw();
   // Under an open game nothing is loaded or drawn again, so the page is the same when it is closed.
-  if (watching()) addEventListener('viewerclosed', refresh, { once: true }); else refresh();
-  setInterval(() => { if (!document.hidden && !watching()) refresh(); }, 30000);
+  const look = () => { if (!document.hidden && !watching()) refresh(); };
+  addEventListener('viewerclosed', refresh);
+  document.addEventListener('visibilitychange', look);
+  if (!watching()) refresh();
+  setInterval(look, 10000);
 })();

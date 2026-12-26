@@ -62,21 +62,24 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
     return blueTeamId && redTeamId && blueTeamId !== redTeamId ? { blueTeamId, redTeamId } : null;
   };
   // What a game server says about a game, reduced to what the public may see.
+  // A game with a PUG number is a PUG, whoever plays in it: the game servers do not say the type. This is only about replays and
+  // the live view; which game counts for Season 2 is decided elsewhere, from the stats.
   const describe = (data, sent) => {
+    const pug = Number.isInteger(sent.pugNumber) && sent.pugNumber > 0 && sent.pugNumber < 1e8;
     const players = (Array.isArray(sent.players) ? sent.players.slice(0, 40) : [])
       .filter(player => player && /^\d{17}$/.test(player.steamId) && (player.team === 'Blue' || player.team === 'Red'));
-    const teams = sent.matchType === 'pug' ? null : teamsOf(data, players);
+    const teams = pug || sent.matchType === 'pug' ? null : teamsOf(data, players);
     const score = value => Number.isInteger(value) && value >= 0 && value < 1000 ? value : null;
     const names = new Map((data.signups || []).map(s => [steamIdOf(s), s.name])), profiles = playerProfiles(data, steamIdOf);
     return {
       meta: {
         playedAt: Number.isFinite(Date.parse(sent.playedAt)) ? new Date(sent.playedAt).toISOString() : new Date().toISOString(),
         ...(sent.finished === false ? { unfinished: true } : {}),
-        league: sent.matchType === 'league' || !!teams,
+        league: !pug && (sent.matchType === 'league' || !!teams),
         blueTeamId: (teams && teams.blueTeamId) || '', redTeamId: (teams && teams.redTeamId) || '',
         blueScore: score(sent.blueScore), redScore: score(sent.redScore),
         ...(sent.forfeit === 'Blue' || sent.forfeit === 'Red' ? { forfeit: sent.forfeit } : {}),
-        ...(Number.isInteger(sent.pugNumber) && sent.pugNumber > 0 && sent.pugNumber < 1e8 ? { pugNumber: sent.pugNumber } : {}),
+        ...(pug ? { pugNumber: sent.pugNumber } : {}),
         steamIds: [...new Set(players.map(player => player.steamId))], // for "Your Last 10"; never sent to visitors
       },
       players: players.map(player => ({
@@ -136,8 +139,10 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
 
   // The lists, made at most once in 15 seconds however many visitors there are. A new or removed replay shows at once.
   let made = { key: '' };
+  // Another text as soon as a replay was added or removed.
+  const stateOf = entries => entries.length + ':' + entries.reduce((last, entry) => entry.playedAt > last ? entry.playedAt : last, '');
   const lists = () => {
-    const entries = store.list(), key = entries.length + ':' + entries.reduce((last, entry) => entry.playedAt > last ? entry.playedAt : last, '');
+    const entries = store.list(), key = stateOf(entries);
     const testing = sandboxed(); // staff trying things out: their data stays theirs
     if (!testing && made.key === key && Date.now() - made.at < 15000) return made.lists;
     const data = readData(), scorers = new Map();
@@ -174,9 +179,10 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
   const forViewers = (req, res, p, url) => {
     if (p === '/api/replays/chat') return send(res, 200, chatOf(String(url.searchParams.get('id') || ''), false), 'application/json', { 'Cache-Control': 'no-store' });
     if (p === '/api/replays/active') {
+      // replays: a page that is open sees by it that there is a new replay, also of a game that was never in this list.
       // delayMinutes: for pages that were opened before there were seconds
       const games = off ? [] : live.active(delayMs), seconds = games.length ? Math.max(...games.map(game => game.behindSeconds)) : Math.round(delayMs / 1000);
-      return send(res, 200, { delayMinutes: Math.round(seconds / 6) / 10, delaySeconds: seconds, delay: inWords(seconds), games }, 'application/json', { 'Cache-Control': 'no-store' });
+      return send(res, 200, { delayMinutes: Math.round(seconds / 6) / 10, delaySeconds: seconds, delay: inWords(seconds), replays: stateOf(store.list()), games }, 'application/json', { 'Cache-Control': 'no-store' });
     }
     if (p === '/api/replays') {
       const sure = replayLists.sureTeams(readData());
