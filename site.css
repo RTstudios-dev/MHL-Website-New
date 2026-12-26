@@ -1223,7 +1223,9 @@ body.season2-theme .btn.home-draft-watch:not(.line):not(.del):hover{
   transform-origin:50% 100%;
   animation:home-present-idle 1.6s infinite
 }
-.home-present-gift:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+/* No box round the present: it gets the focus by itself. The words below it show the focus instead. */
+.home-present-gift:focus-visible{outline:none}
+.home-present-gift:focus-visible~.home-present-message{color:var(--ink);text-decoration:underline;text-underline-offset:5px}
 .home-present-gift:disabled{cursor:default}
 .home-present-gift.shake{animation:home-present-shake 1.05s both}
 .home-present-gift.open{animation:none}
