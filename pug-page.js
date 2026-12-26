@@ -9,6 +9,7 @@
   const keep = () => history.replaceState(kept, '', path);
   keep();
   $('pugTitle').textContent = 'Join PUG #' + number;
+  $('pugStart').textContent = 'Join Server - PUG #' + number;
   const show = (text, ...buttons) => {
     $('pugState').textContent = text;
     for (const id of ['pugStart', 'pugSignIn', 'pugAgain', 'pugHelp']) $(id).hidden = !buttons.includes(id);
@@ -30,7 +31,7 @@
     } catch { return show('The website did not answer.', 'pugAgain', 'pugHelp'); }
     if (response.ok && /^steam:\/\/run\//.test(result.steamUrl)) {
       $('pugStart').href = result.steamUrl;
-      if (kept.started) return show('Press Start Puck to join the server.', 'pugStart', 'pugHelp');
+      if (kept.started) return show('Press Join Server to join the server.', 'pugStart', 'pugHelp');
       show('Starting Puck and joining the server…', 'pugStart', 'pugHelp');
       tip();
       await loaded; // opened earlier, it would stop the page from loading
