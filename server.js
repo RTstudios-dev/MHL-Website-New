@@ -5623,7 +5623,7 @@ const botApi = require('./bot-api')({
   folder: path.join(DATA_DIR, 'bot'), apiKey: String(process.env.MHL_BOT_API_KEY || '').trim(), loginReady: () => discordLogin.ready(), signedIn: () => signedInSteamIds(),
 });
 const discordLogin = require('./discord-login')({
-  settingsFile: process.env.MHL_DISCORD_LOGIN_FILE || '', link: (steamId, discordId) => botApi.link(steamId, discordId),
+  settingsFile: process.env.MHL_DISCORD_LOGIN_FILE || '', link: (steamId, discordId) => botApi.link(steamId, discordId, 'login'),
   nameOf: steamId => (readData().signups.find(item => signupSteamId(item) === steamId) || {}).name || '',
   send: (...args) => send(...args), readBody: (...args) => readBody(...args), requestOrigin: req => requestOrigin(req), getCookie, playerSession: req => playerSession(req),
   currentSandbox, allow: req => allowPublic(publicLimitKey('discord-login', req), 30, 10 * 60 * 1000),
@@ -5678,7 +5678,7 @@ const handleRequest = async (req, res) => {
     if (await replayRoutes.handle(req, res, p, url)) return;
     if (await clips.handle(req, res, p, url)) return;
     if (matchHistory.handle(req, res, p, url)) return;
-    if (await botApi.handleBot({ req, res, pathname: p, url, send, readBody, directory: () => botDirectory(readData()), readData, steamIdOf: signupSteamId })) return;
+    if (await botApi.handleBot({ req, res, pathname: p, url, send, readBody, directory: () => botDirectory(readData()), readData, steamIdOf: signupSteamId, factsOf: matchHistory.facts })) return;
     if (await botApi.handlePlayer({ req, res, pathname: p, send, readBody, playerSession, currentSandbox, requestOrigin,
       allow: () => allowPublic(publicLimitKey('discord-link', req), 20, 10 * 60 * 1000) })) return;
     if (await pugJoin.handle(req, res, p)) return;

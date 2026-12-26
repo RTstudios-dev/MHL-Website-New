@@ -1,7 +1,7 @@
 // Everything the Discord PUG bot needs, in its own files under DATA_DIR/bot, so data.json and
 // the rest of the site do not change shape:
-//   links.json    Steam ID -> Discord ID, nothing else. Made by Discord's login (discord-login.js), by the player's own
-//                 click on their signup in Discord, by a Steam sign-in plus a /link code, or by staff
+//   links.json    Steam ID -> Discord ID, and by: how the link was made (login, code, signup, staff; older links do
+//                 not say). Made by Discord's login (discord-login.js), by the player's own click on their signup in Discord, by a Steam sign-in plus a /link code, or by staff
 //   games.json    the last finished games (who was on which side, score), for match results
 //   ratings.json  PUG MMR per Discord account, as the bot last sent it
 //   dates.json    Season 2 match -> the date a captain set, so the bot can tell it from an admin's planning
@@ -70,11 +70,16 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     for (const [steamId, link] of Object.entries(all))
       if (test(steamId, link)) delete all[steamId];
   };
-  const link = (steamId, discordId) => {
+  // by: 'login' and 'code' prove both accounts, 'signup' only that the Discord username is the one on the signup.
+  const link = (steamId, discordId, by) => {
     const all = links();
-    if (all[steamId]) return all[steamId].discordId === discordId ? {} : { conflict: 'steam' };
+    if (all[steamId]) {
+      if (all[steamId].discordId !== discordId) return { conflict: 'steam' };
+      if (by !== 'signup' && all[steamId].by !== by) { all[steamId].by = by; save('links.json', all); } // proven again, and better
+      return {};
+    }
     if (Object.values(all).some(other => other.discordId === discordId)) return { conflict: 'discord' };
-    all[steamId] = { discordId };
+    all[steamId] = { discordId, by };
     save('links.json', all);
     return {};
   };
@@ -162,7 +167,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
   };
 
   // Requests from the bot. Resolves true when the request was one of them.
-  const handleBot = async ({ req, res, pathname, url, send, readBody, directory, readData, steamIdOf }) => {
+  const handleBot = async ({ req, res, pathname, url, send, readBody, directory, readData, steamIdOf, factsOf }) => {
     if (!pathname.startsWith('/api/bot/')) return false;
     if (apiKey.length < 32) { send(res, 503, { error: 'The bot API is not configured.' }); return true; }
     const given = Buffer.from(String(req.headers.authorization || ''));
@@ -187,7 +192,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
       const match = DISCORD_ID.test(body.discordId) ? signupFor(body.discordId, body.username, readData(), steamIdOf) : null;
       const shown = match && { signupId: match.signupId, name: match.name, team: match.team };
       if (route.endsWith('suggestion')) send(res, 200, { linked, login: loginReady(), match: shown });
-      else if (!match || match.signupId !== body.signupId || link(match.steamId, body.discordId).conflict) send(res, 409, { error: 'This signup cannot be linked any more.', login: loginReady() });
+      else if (!match || match.signupId !== body.signupId || link(match.steamId, body.discordId, 'signup').conflict) send(res, 409, { error: 'This signup cannot be linked any more.', login: loginReady() });
       else send(res, 200, shown);
     } else if (route === 'POST /api/bot/staff-link') {
       const steamId = String(body.steamId || ''), all = links();
@@ -195,7 +200,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
       else if (all[steamId] && all[steamId].discordId !== body.discordId) send(res, 409, { error: 'That Steam account is linked to somebody else.', discordId: all[steamId].discordId });
       else {
         unlinkWhere(all, (_, entry) => entry.discordId === body.discordId);
-        all[steamId] = { discordId: body.discordId };
+        all[steamId] = { discordId: body.discordId, by: 'staff' };
         save('links.json', all);
         send(res, 200, { ok: true });
       }
@@ -206,7 +211,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
       send(res, 200, { teams, login: loginReady(), players: Object.entries(links()).map(([steamId, entry]) =>
         ({ discordId: entry.discordId, steamId, ...lookup(steamId) })) });
     } else if (route === 'GET /api/bot/league') {
-      send(res, 200, leagueFeed({ data: readData(), steamIdOf, links: links(), captainDates: load('dates.json', {}) }));
+      send(res, 200, leagueFeed({ data: readData(), steamIdOf, links: links(), captainDates: load('dates.json', {}), factsOf }));
     } else if (route === 'GET /api/bot/games') {
       const since = Date.parse(url.searchParams.get('since') || '') || 0;
       send(res, 200, { games: (kept || (kept = load('games.json', []))).filter(game => Date.parse(game.receivedAt) >= since) });
@@ -244,7 +249,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     if (!entry) return answer(404, { error: 'That code is wrong or has expired. Use /link in Discord for a new one.' });
     // Asked first, so nobody links a stranger's account by typing a code they were sent.
     if (body.confirm !== true) return answer(200, { confirm: entry.discordName });
-    const { conflict } = link(player.steamId, entry.discordId);
+    const { conflict } = link(player.steamId, entry.discordId, 'code');
     if (conflict) return answer(409, { error: conflict === 'steam' ? 'Your Steam account is linked to another Discord account. Unlink it first.'
       : 'That Discord account is linked to another Steam account. Use /unlink in Discord first.' });
     codes.delete(entry.code);

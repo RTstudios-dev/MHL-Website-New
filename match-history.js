@@ -130,7 +130,7 @@ module.exports = function createMatchHistory({ dataDir, gameLog, readData, steam
         ...(pugNumber ? { pugNumber } : {}), ...(match ? { season2: true } : {}), ...(forfeit ? { forfeit } : {}),
         ...(both ? { blue: team(sides.blueTeamId), red: team(sides.redTeamId) } : {}),
       };
-      return { entry, players, doubtful: !!game.doubtful,
+      return { entry, players, doubtful: !!game.doubtful, overtime: !!(recording && recording.periods && recording.periods.overtimes > 0),
         text: [...players.map(player => player.name), ...(both ? [entry.blue.name, entry.blue.short, entry.red.name, entry.red.short] : [])].join('\n').toLowerCase() };
     }).sort((a, b) => String(b.entry.playedAt).localeCompare(String(a.entry.playedAt)));
     if (numbers && !testing) try { fs.appendFileSync(file, numbers); } catch (error) { stats = null; console.error('[matches] Could not keep PUG numbers:', error.message); }
@@ -208,6 +208,12 @@ module.exports = function createMatchHistory({ dataDir, gameLog, readData, steam
     const game = (kept().get(id) || [])[1];
     return game && !game.doubtful ? { blue: bestOf(game, 'Blue'), red: bestOf(game, 'Red') } : { blue: null, red: null };
   };
-  return { handle, record, topScorers };
+  // For the bot's result posts (league-games.js): the score by side, who forfeited, overtime (only the replay knows) and the goals. null: no match page.
+  const facts = id => {
+    const item = prepare().byId.get(id);
+    return item ? { blueScore: item.entry.blueScore, redScore: item.entry.redScore, forfeit: item.entry.forfeit || '', overtime: item.overtime,
+      goals: item.doubtful ? [] : item.players.filter(player => player.goals > 0).map(({ name, team, goals }) => ({ name, team, goals })) } : null;
+  };
+  return { handle, record, topScorers, facts };
 };
 module.exports.summarize = summarize;

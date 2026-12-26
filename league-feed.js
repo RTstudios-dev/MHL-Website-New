@@ -2,6 +2,7 @@
 // Only the bot can read it (bot-api.js checks its key). Pending, declined, rejected and cancelled transfer requests, their
 // messages and Steam IDs never leave this file.
 'use strict';
+const leagueGames = require('./league-games');
 
 // A captain without a team of their own on the signup still belongs to the team they lead.
 const teamOf = data => {
@@ -9,7 +10,7 @@ const teamOf = data => {
   return signup => signup.team || led.get(signup.id) || '';
 };
 
-module.exports = ({ data, steamIdOf, links, captainDates }) => {
+module.exports = ({ data, steamIdOf, links, captainDates, factsOf = () => null }) => {
   const signups = data.signups || [], teamId = teamOf(data);
   const names = new Map(signups.map(signup => [signup.id, signup.name]));
   const teams = new Map((data.season2Teams || []).map(team => [team.id, team.name]));
@@ -39,17 +40,22 @@ module.exports = ({ data, steamIdOf, links, captainDates }) => {
 
   const schedule = [...fixtures.values()].map(match => ({
     id: match.id, date: match.date || '', a: teams.get(match.a) || '', b: teams.get(match.b) || '', round: rounds.get(match.round) || '',
-    byCaptain: !!match.date && captainDates[match.id] === match.date,
+    byCaptain: !!match.date && captainDates[match.id] === match.date, aId: match.a, bId: match.b,
   }));
+
+  // results stays as older bots know it. games has everything for the posts; when it cannot be made it is left out, never sent half.
+  let games;
+  try { games = leagueGames({ data, factsOf }); } catch (error) { console.error('[bot] Could not list the league games:', error.message); }
 
   return {
     teams: [...teams].map(([id, name]) => ({ id, name })),
     // Real Season 2 signups only. discordId is there for proven links; discord is what the player typed.
     signups: signups.filter(signup => !signup.pugOnly).map(signup => ({
       id: signup.id, name: signup.name, discord: signup.discord || '', teamId: teamId(signup), discordId: (links[steamIdOf(signup)] || {}).discordId || '',
+      linkedBy: (links[steamIdOf(signup)] || {}).by || '', // how the link was made (bot-api.js), '' for older links
     })),
     linked: Object.values(links).map(link => link.discordId),
-    transfers, results, schedule,
+    transfers, results, schedule, ...(games ? { games } : {}),
   };
 };
 module.exports.teamOf = teamOf;
