@@ -358,6 +358,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px soli
 <body>
 <div id="root"></div>
 <script src="/standings.js"></script>
+<script src="/admin-replays.js"></script>
 <script>
 const MHLA = (() => {
   const root = document.getElementById('root');
@@ -1879,7 +1880,7 @@ const MHLA = (() => {
   }
 
   // frame
-  const TABS = [['teams', 'Teams'], ['schedule', 'Schedule'], ['matches', 'Matches'], ['reports', 'Reports'], ['players', 'Players'], ['season1', 'Player Groups'], ['signups', 'Season 2 Player Sign Ups'], ['mhlPro', 'MHL Pro'], ['leagueRequests', 'League Requests'], ['badges', 'Player Banners'], ['achievements', 'Achievements'], ['news', 'News'], ['rules', 'Rules'], ['logs', 'Logs'], ['settings', 'Settings'], ['websiteTesting', 'Website Testing View']];
+  const TABS = [['teams', 'Teams'], ['schedule', 'Schedule'], ['matches', 'Matches'], ['reports', 'Reports'], ['players', 'Players'], ['season1', 'Player Groups'], ['signups', 'Season 2 Player Sign Ups'], ['mhlPro', 'MHL Pro'], ['leagueRequests', 'League Requests'], ['badges', 'Player Banners'], ['achievements', 'Achievements'], ['news', 'News'], ['rules', 'Rules'], ['logs', 'Logs'], ['replays', 'Replays'], ['autoPost', 'Auto Post'], ['settings', 'Settings'], ['websiteTesting', 'Website Testing View']];
   function draw() {
     const y = scrollY;
     const seg = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Sections' },
@@ -1905,7 +1906,7 @@ const MHLA = (() => {
           if (dirty && !confirm('You have unsaved changes. Log out anyway?')) return;
           dirty = false; await fetch('/api/logout', { method: 'POST' }); login();
         } }, 'Log out'))));
-    const panel = h('main', { class: 'panel wrap' }, ({ teams, schedule: scheduledMatches, matches, reports, players, season1, signups, mhlPro, leagueRequests, badges, achievements, news, rules, logs, settings, websiteTesting })[tab]());
+    const panel = h('main', { class: 'panel wrap' }, ({ teams, schedule: scheduledMatches, matches, reports, players, season1, signups, mhlPro, leagueRequests, badges, achievements, news, rules, logs, replays: MHLAdminReplays.replays, autoPost: MHLAdminReplays.autoPost, settings, websiteTesting })[tab]());
     document.body.classList.toggle('season2-theme',
       (tab === 'teams' && teamSeason === 'season2') ||
       (tab === 'schedule' && matchSeason === 'season2') ||

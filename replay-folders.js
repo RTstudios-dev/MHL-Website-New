@@ -8,6 +8,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const createReplayRoom = require('./replay-room');
+
 const ID = /^[0-9a-f]{32}$/;
 const STALE_MS = 60 * 1000;
 const BEAT_MS = 20 * 1000; // what live.json says is passed on when it has changed, and this often
@@ -18,7 +20,7 @@ const parse = text => String(text || '').split(';').map(item => item.trim()).fil
   return { name: item.slice(0, at).trim(), folder: item.slice(at + 1).trim() };
 }).filter(({ name, folder }) => /^[\w-]{1,40}$/.test(name) && path.isAbsolute(folder));
 
-module.exports = function createReplayFolders({ setting, store, live, describe, beat, maxFileBytes, liveMs = 1000, finishedMs = 20000 }) {
+module.exports = function createReplayFolders({ setting, store, live, describe, beat, maxFileBytes, onReplay = () => {}, liveMs = 1000, finishedMs = 20000 }) {
   const sources = parse(setting).map(source => ({ ...source, running: null, checked: 0, told: '', toldAt: 0 }));
   const said = new Map();
   // Each problem once, not every few seconds.
@@ -54,7 +56,7 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
     if (source.missing) { source.missing = false; console.log(`[replay] ${source.name}: the replay folder is there now.`); }
     for (const name of names) {
       const id = name.slice(0, -5);
-      if (!name.endsWith('.mhlr') || !ID.test(id) || store.file(id)) continue;
+      if (!name.endsWith('.mhlr') || !ID.test(id) || store.has(id)) continue;
       const details = readJson(path.join(source.folder, id + '.json'));
       if (!details) { complain(`${source.name} ${id}`, 'has no readable details yet'); continue; }
       try {
@@ -63,6 +65,7 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
         stream.headers = { 'content-length': stat.size };
         try { await store.save(stream, id, describe(details.value).meta); } finally { stream.destroy(); }
         live.done(id);
+        onReplay();
         console.log(`[replay] Copied the replay ${id} from ${source.name}.`);
       } catch (error) { complain(`${source.name} ${id}`, error.message); }
     }
@@ -72,9 +75,9 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
     const now = readJson(path.join(source.folder, 'live.json'));
     const id = now && Date.now() - now.changed < STALE_MS && ID.test(now.value.gameId) ? now.value.gameId : null;
     if (source.running && source.running !== id && !fs.existsSync(path.join(source.folder, source.running + '.mhlr'))
-        && !store.file(source.running)) beat({ gameId: source.running, ended: true });
+        && !store.has(source.running)) beat({ gameId: source.running, ended: true });
     source.running = id;
-    if (!id || store.file(id)) return;
+    if (!id || store.has(id)) return;
     // The game server is this machine, so both have the same clock. The time in the file is as old as the file and would only be wrong.
     const { serverNow, ...body } = now.value, told = id + now.changed;
     if (source.told !== told || Date.now() - source.toldAt > BEAT_MS) { beat(body); source.told = told; source.toldAt = Date.now(); }
@@ -117,5 +120,5 @@ module.exports = function createReplayFolders({ setting, store, live, describe, 
     setInterval(check, liveMs).unref();
     check();
   }
-  return { check, names: sources.map(source => source.name) };
+  return { check, names: sources.map(source => source.name), room: createReplayRoom(sources.map(({ name, folder }) => ({ name, folder }))) };
 };

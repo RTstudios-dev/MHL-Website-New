@@ -26,7 +26,31 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
 
   // Only this process writes here, so the folder is read once.
   let known = null;
-  const list = () => known || (known = readFolder());
+  const list = () => all().filter(entry => !gone().has(entry.id));
+  const all = () => known || (known = readFolder());
+
+  // Replays that staff deleted: id -> when. The files stay, so that a deleted replay can come back, and so that it is
+  // not copied from the game server again.
+  const removedFile = path.join(folder, 'removed.json');
+  let removed = null;
+  const gone = () => {
+    if (removed) return removed;
+    try { return removed = new Map(Object.entries(JSON.parse(fs.readFileSync(removedFile, 'utf8')))); } catch (error) {
+      if (error.code === 'ENOENT') return removed = new Map();
+      throw error; // never shows what was deleted because the list could not be read
+    }
+  };
+  // Resolves to false when there is no such replay.
+  const setRemoved = (id, on) => {
+    if (!has(id)) return false;
+    const next = new Map(gone()), temporary = `${removedFile}.${process.pid}.part`;
+    if (on) next.set(id, next.get(id) || new Date().toISOString()); else next.delete(id);
+    fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(next)));
+    fs.renameSync(temporary, removedFile);
+    removed = next;
+    return true;
+  };
+  const listRemoved = () => all().filter(entry => gone().has(entry.id)).map(entry => ({ ...entry, removedAt: gone().get(entry.id) }));
   const readFolder = () => {
     let names = [];
     try { names = fs.readdirSync(folder); } catch { return []; }
@@ -44,7 +68,7 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
 
   const prune = keepId => {
     if (!dropOld) return;
-    const entries = list();
+    const entries = all();
     let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
     if (total <= maxBytes) return;
     // Staff may have made a game a league game after its replay arrived. If that list cannot be
@@ -73,7 +97,7 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
     fs.mkdirSync(folder, { recursive: true });
     if (fs.existsSync(fileOf(id, '.json'))) { req.resume(); return false; }
     const expected = Number(req.headers['content-length']) || 0;
-    if (!roomFor(expected) || (!dropOld && list().reduce((sum, entry) => sum + entry.bytes, expected) > maxBytes))
+    if (!roomFor(expected) || (!dropOld && all().reduce((sum, entry) => sum + entry.bytes, expected) > maxBytes))
       throw fail(507, 'The replay storage is full.');
     const temporary = fileOf(id, `.${process.pid}.${Date.now()}.part`);
     let size = 0;
@@ -105,22 +129,23 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
 
   // Replays from before the periods were kept: looked up once, newest first, one after the other with pauses, and written next to them.
   const addPeriods = async (pause = 200) => {
-    for (const { id, periods } of [...list()]) {
+    for (const { id, periods } of [...all()]) {
       if (periods !== undefined) continue;
       const found = await periodsIn(fileOf(id, '.mhlr')), temporary = fileOf(id, `.json.${process.pid}.part`);
       try {
         const entry = JSON.parse(fs.readFileSync(fileOf(id, '.json'), 'utf8')); // still there, and as it is now
         fs.writeFileSync(temporary, JSON.stringify({ ...entry, periods: found }));
         fs.renameSync(temporary, fileOf(id, '.json'));
-        const shown = list().find(entry => entry.id === id);
+        const shown = all().find(entry => entry.id === id);
         if (shown) shown.periods = found;
       } catch { fs.rmSync(temporary, { force: true }); /* removed meanwhile, or no room: next time */ }
       await new Promise(resolve => setTimeout(resolve, pause).unref());
     }
   };
 
-  const file = id => ID.test(id) && fs.existsSync(fileOf(id, '.json')) && fs.existsSync(fileOf(id, '.mhlr'))
-    ? fileOf(id, '.mhlr') : null;
+  const has = id => ID.test(id) && fs.existsSync(fileOf(id, '.json')) && fs.existsSync(fileOf(id, '.mhlr'));
+  // null also for a deleted one.
+  const file = id => has(id) && !gone().has(id) ? fileOf(id, '.mhlr') : null;
 
   // What was said in a stored game: its messages, none, or null when the recording has no chat.
   const chat = id => {
@@ -139,7 +164,7 @@ module.exports = function createReplayStore(folder, { maxBytes, maxFileBytes, le
     }
   };
 
-  const usage = () => ({ replays: list().length, bytes: list().reduce((sum, entry) => sum + entry.bytes, 0), maxBytes, dropOld });
+  const usage = () => ({ replays: list().length, bytes: all().reduce((sum, entry) => sum + entry.bytes, 0), maxBytes, dropOld });
 
-  return { save, list, addPeriods, file, chat, since, usage };
+  return { save, list, addPeriods, file, has, chat, since, usage, setRemoved, listRemoved };
 };

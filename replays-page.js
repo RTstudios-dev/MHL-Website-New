@@ -42,7 +42,7 @@
     const pug = 'PUG' + (game.pugNumber ? ' #' + game.pugNumber : '');
     const known = Number.isInteger(game.blueScore) && Number.isInteger(game.redScore);
     const title = teams ? 'Season 2' : pug, note = game.forfeit ? 'Forfeit' : game.unfinished ? 'Not finished' : '';
-    const details = [day(game.playedAt), game.seconds ? minutes(game.seconds) : '', note].filter(Boolean).join(' · ');
+    const details = [day(game.playedAt), game.seconds ? minutes(game.seconds) : '', game.shots ? count(game.shots, 'shot') : '', note].filter(Boolean).join(' · ');
     const best = side => (game.scorers || {})[side];
     const label = [`Watch ${title}: ${team('blue')} ${known ? `${game.blueScore} to ${game.redScore}` : 'against'} ${team('red')}`, game.winner ? team(game.winner) + ' won' : '', details, played(game),
       ...['blue', 'red'].map(side => best(side) ? `Best of ${team(side)}: ${best(side).name}, ${did(best(side))}` : '')].filter(Boolean).join('. ');
@@ -94,7 +94,7 @@
   const LISTS = {
     last: { title: 'Last 10', none: ['No replays yet', 'Replays appear here after the next games.'] },
     mine: { title: 'Your Last 10', none: ['None of your games yet', 'Your replays appear here after the next games you play.'] },
-    top30: { title: 'Top 10 <small>Most goals, last 30 days</small>', ranked: true, none: ['No finished games in the last 30 days', 'Replays appear here after the next games.'] },
+    top30: { title: 'Top 10 <small>Most shots on goal, last 30 days</small>', ranked: true, none: ['No finished games in the last 30 days', 'Replays appear here after the next games.'] },
     history: { title: 'Match History' },
     season2: { title: 'Season 2 League Games', grid: true, none: ['No Season 2 replays yet', 'League games appear here after they are played.'] },
   };
@@ -162,7 +162,7 @@
   const load = async () => {
     loadedAt = Date.now();
     try { lists = await get('/api/replays/lists'); } catch { lists = lists && !lists.failed ? lists : { failed: true }; }
-    put($('top'), 'top', '<h2>TOP 10 - Most action packed games</h2>' + (lists.failed ? FAILED
+    put($('top'), 'top', '<h2>TOP 10 - Most action packed games <small>Most shots on goal</small></h2>' + (lists.failed ? FAILED
       : lists.top.length ? row(lists.top, true) : empty('The best games will be here', 'Replays appear here after the next games.')));
     draw();
     if (picked === 'mine') loadMine();

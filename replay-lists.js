@@ -5,9 +5,11 @@
 const DAY_MS = 24 * 3600 * 1000;
 const TOP_DAYS = 30;  // the "Top 10 (Last 30 Days)" button; the TOP 10 row counts every game
 const SIZE = 10;
+const LEAST_GOALS = 3; // for a place in the Top 10
 
 // scorersOf(id): { blue, red }, what a card shows of each side's top scorer; null for a side when nobody knows for sure.
-module.exports = function replayLists(data, entries, now = Date.now(), scorersOf = () => null) {
+// shotsOf(id): shots on goal of both teams together; null when they were not recorded.
+module.exports = function replayLists(data, entries, now = Date.now(), scorersOf = () => null, shotsOf = () => null) {
   const hidden = new Set(data.hiddenTrackedGameIds || []);
   const teams = new Map((data.season2Teams || []).map(team => [team.id, team]));
   const season2 = new Map((data.season2TrackedMatches || [])
@@ -34,10 +36,12 @@ module.exports = function replayLists(data, entries, now = Date.now(), scorersOf
     };
   };
   const newest = [...entries].sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt)));
-  // Completed, not forfeited. The sort is stable, so equal games stay newest first.
+  // Most shots on goal, of completed games with at least three goals that were not forfeited. A game whose shots nobody
+  // recorded has no place. The sort is stable, so equal games stay newest first.
   const goals = entry => entry.blueScore + entry.redScore;
-  const top = list => list.filter(entry => !entry.unfinished && !entry.forfeit && Number.isInteger(entry.blueScore) && Number.isInteger(entry.redScore))
-    .sort((a, b) => goals(b) - goals(a)).slice(0, SIZE).map(card);
+  const top = list => list.filter(entry => !entry.unfinished && !entry.forfeit && Number.isInteger(entry.blueScore) && Number.isInteger(entry.redScore) && goals(entry) >= LEAST_GOALS)
+    .map(entry => ({ entry, shots: shotsOf(entry.id) })).filter(({ shots }) => Number.isFinite(shots))
+    .sort((a, b) => b.shots - a.shots || goals(b.entry) - goals(a.entry)).slice(0, SIZE).map(({ entry, shots }) => ({ ...card(entry), shots }));
   return {
     top: () => top(newest),
     top30: () => top(newest.filter(entry => now - Date.parse(entry.playedAt) <= TOP_DAYS * DAY_MS)),
@@ -62,3 +66,8 @@ module.exports.sureTeams = data => {
     return blue && red ? { blue: shown(blue), red: shown(red) } : null;
   };
 };
+
+// What staff see when they delete replays: every one, newest first.
+module.exports.forStaff = entries => [...entries].sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt)))
+  .map(({ id, playedAt, seconds, blueScore, redScore, pugNumber, forfeit, unfinished, league }) =>
+    ({ id, playedAt, seconds: seconds || null, blueScore, redScore, pugNumber: pugNumber || null, forfeit: !!forfeit, unfinished: !!unfinished, league: !!league }));

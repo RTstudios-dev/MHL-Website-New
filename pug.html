@@ -18,6 +18,7 @@ h1{font-size:26px;line-height:1.2}
 a{color:#d8b15d}
 .btn{min-height:46px;display:inline-flex;align-items:center;padding:0 24px;background:#d8b15d;color:#10151d;border:0;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .btn:hover{background:#f1ce7b}
+.btn.line{background:none;color:#d8b15d;border:1px solid #d8b15d}
 :focus-visible{outline:2px solid #f1ce7b;outline-offset:3px}
 .tip{padding:12px 14px;border:1px solid #d8b15d;font-size:14px}
 .help{display:grid;gap:10px;color:#9aabba;font-size:14px}
@@ -34,7 +35,10 @@ a{color:#d8b15d}
 <p id="pugState" role="status">Looking for the server…</p>
 <p class="tip" id="pugTip" hidden><strong>Tip:</strong> your browser asks whether it may open Steam. Tick “Always allow” there, and Puck starts right away the next time.</p>
 <a class="btn" id="pugStart" hidden>Join Server</a>
+<a class="btn" id="pugDiscord" hidden>Log in with Discord</a>
 <a class="btn" id="pugSignIn" hidden>Sign in with Steam</a>
+<button class="btn" type="button" id="pugLink" hidden>Link and join</button>
+<button class="btn line" type="button" id="pugSkip" hidden>Join without linking</button>
 <button class="btn" type="button" id="pugAgain" hidden>Try again</button>
 <div class="help" id="pugHelp" hidden>
 <p><strong>Nothing opens?</strong> Press Join Server, or use the address and password from Discord. Puck and Steam have to be installed on this device.</p>

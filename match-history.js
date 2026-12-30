@@ -208,12 +208,17 @@ module.exports = function createMatchHistory({ dataDir, gameLog, readData, steam
     const game = (kept().get(id) || [])[1];
     return game && !game.doubtful ? { blue: bestOf(game, 'Blue'), red: bestOf(game, 'Red') } : { blue: null, red: null };
   };
+  // Shots on goal of both teams, for the Top 10 of the replays. null: not recorded for everybody, or not to be trusted.
+  const shots = id => {
+    const game = (kept().get(id) || [])[1];
+    return game && !game.doubtful && game.players.length && game.players.every(player => Number.isFinite(player.shots)) ? game.players.reduce((sum, player) => sum + player.shots, 0) : null;
+  };
   // For the bot's result posts (league-games.js): the score by side, who forfeited, overtime (only the replay knows) and the goals. null: no match page.
   const facts = id => {
     const item = prepare().byId.get(id);
     return item ? { blueScore: item.entry.blueScore, redScore: item.entry.redScore, forfeit: item.entry.forfeit || '', overtime: item.overtime,
       goals: item.doubtful ? [] : item.players.filter(player => player.goals > 0).map(({ name, team, goals }) => ({ name, team, goals })) } : null;
   };
-  return { handle, record, topScorers, facts };
+  return { handle, record, topScorers, facts, shots };
 };
 module.exports.summarize = summarize;

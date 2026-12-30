@@ -1492,6 +1492,7 @@ function createScenery(look, scene, changed, smooth3 = false) {
   const files = /* @__PURE__ */ new Map(), glass = look.glass ? new THREE8.MeshLambertMaterial({ color: look.glass.color, transparent: true, opacity: look.glass.opacity, side: THREE8.DoubleSide, depthWrite: false }) : null;
   let shown = null, wanted = "", sky = null;
   const from = { value: new THREE8.Vector3() }, to = { value: new THREE8.Vector3() }, power = { value: new THREE8.Vector2() }, walls = /* @__PURE__ */ new Map();
+  const half = { value: new THREE8.Vector3(1, 1, 1) }, shine = look.shine && { near: { value: new THREE8.Vector3(...look.shine.near) }, far: { value: new THREE8.Vector3(...look.shine.far) } };
   const wallsOf = (rink) => {
     if (!walls.has(rink)) walls.set(rink, outline(rink));
     return walls.get(rink);
@@ -1499,12 +1500,18 @@ function createScenery(look, scene, changed, smooth3 = false) {
   const seeThrough = (material) => {
     if (material.userData.seeThrough) return;
     material.userData.seeThrough = true;
-    const solid = !material.transparent;
+    const solid = !material.transparent, shines = !!shine && solid && material.isMeshLambertMaterial;
     if (solid && smooth3) Object.assign(material, { alphaToCoverage: true, blending: THREE8.CustomBlending, blendSrc: THREE8.OneFactor, blendDst: THREE8.ZeroFactor, blendSrcAlpha: THREE8.ZeroFactor, blendDstAlpha: THREE8.OneFactor });
-    material.customProgramCacheKey = () => "see-through " + solid + smooth3;
+    material.customProgramCacheKey = () => "see-through " + solid + smooth3 + shines;
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { seeFrom: from, seeTo: to, seePower: power });
+      if (shines) Object.assign(shader.uniforms, { shineHalf: half, shineNear: shine.near, shineFar: shine.far });
       shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeePlace;").replace("#include <project_vertex>", "#include <project_vertex>\nvec4 seePlace = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nseePlace = instanceMatrix * seePlace;\n#endif\nvSeePlace = ( modelMatrix * seePlace ).xyz;");
+      if (shines) shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 shineHalf; uniform vec3 shineNear; uniform vec3 shineFar;").replace("#include <opaque_fragment>", `
+          float shineAway = length( max( abs( vSeePlace.xz ) - shineHalf.xy + shineHalf.z, 0.0 ) ) - shineHalf.z;
+          float shineFlat = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+          outgoingLight += mix( shineNear, shineFar, smoothstep( ${look.shine.from[0].toFixed(1)}, ${look.shine.from[1].toFixed(1)}, shineAway ) ) * mix( 0.04, 0.5, pow( shineFlat, 4.0 ) ) * smoothstep( 0.6, 1.2, shineAway );
+          #include <opaque_fragment>`);
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSeePlace; uniform vec3 seeFrom; uniform vec3 seeTo; uniform vec2 seePower;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
           float seeLeft = 1.0;
           if ( seePower.y > 0.0 && vSeePlace.y > 0.03 ) {
@@ -1585,6 +1592,7 @@ function createScenery(look, scene, changed, smooth3 = false) {
             if (o.isMesh) seeThrough(o.material);
           });
           group.updateMatrixWorld(true);
+          half.value.set(rink.halfWidth, rink.halfLength, Math.min(rink.corner, rink.halfWidth, rink.halfLength));
           remove(shown);
           scene.add(group);
           shown = { group, file };
@@ -1717,6 +1725,7 @@ function markRink(rink) {
 
 // core/cameras.js
 import * as THREE11 from "/three.module.min.js";
+var TURN2 = 1.9;
 var NEAR = [2.4, 7.5];
 var AHEAD = 450;
 var STEP2 = 50;
@@ -1743,6 +1752,9 @@ function createCameras(theme) {
   const aim = new THREE11.Vector3(), aimSpeed = new THREE11.Vector3(), at = new THREE11.Vector3(), atSpeed = new THREE11.Vector3(), want = new THREE11.Vector3(), see = new THREE11.Vector3(), seen = new THREE11.Vector3(), seenSpeed = new THREE11.Vector3();
   const orbit = { yaw: Math.PI / 2, pitch: 0.7, distance: 34 };
   const behind = new THREE11.Vector3(1, 0, 0);
+  const rope = new THREE11.Vector3(0.78, 0, 0.62), pull = new THREE11.Vector3();
+  const calmed = new THREE11.Vector3(), wasAt = new THREE11.Vector3();
+  let swing = 0, tight = 0;
   const spare = pose(), turned = new THREE11.Quaternion(), across = new THREE11.Vector3(1, 0, 0), upward = new THREE11.Vector3(0, 1, 0);
   let pucks = [], close = /* @__PURE__ */ new Map();
   const inFor = (x, z) => {
@@ -1771,14 +1783,33 @@ function createCameras(theme) {
     }
     return all ? sum / all : 0;
   };
+  const calmPuck = (ms, to) => {
+    let all = 0;
+    to.set(0, 0, 0);
+    const track2 = ms !== null && pucks.find((t) => present(t, ms));
+    if (!track2) return null;
+    for (const way of [-1, 1]) for (let i = way < 0 ? 1 : 0, last = null; i <= 8; i++) {
+      if (!present(track2, ms + way * i * STEP2) || !poseAt(track2, ms + way * i * STEP2, spare)) break;
+      const [x, y, z] = spare.position;
+      if (last && Math.hypot(x - last[0], z - last[2]) > 3) break;
+      const w = Math.cos(i / 9 * Math.PI / 2) ** 2;
+      to.x += x * w;
+      to.y += y * w;
+      to.z += z * w;
+      all += w;
+      last = [x, y, z];
+    }
+    return all ? to.divideScalar(all) : null;
+  };
   function keepIn(puck) {
-    const high = Math.tan(camera.fov * Math.PI / 360) * ROOM, wide = high * camera.aspect;
+    const high = Math.tan(camera.fov * Math.PI / 360) * Math.min(ROOM, (1 - below - above) * 0.95), wide = Math.tan(camera.fov * Math.PI / 360) * ROOM * camera.aspect;
     see.copy(puck).sub(camera.position).applyQuaternion(turned.copy(camera.quaternion).invert());
     const away = Math.max(0.5, -see.z), x = see.x / away, y = see.y / away;
     const right = Math.atan(x) - Math.atan(Math.min(wide, Math.max(-wide, x))), up = Math.atan(y) - Math.atan(Math.min(high, Math.max(-high, y)));
     if (right) camera.quaternion.multiply(turned.setFromAxisAngle(upward, -right));
     if (up) camera.quaternion.multiply(turned.setFromAxisAngle(across, up));
   }
+  let below = 0, above = 0;
   let name = "broadcast", game = null, inside = null, end = 0, snap = true;
   return {
     camera,
@@ -1801,6 +1832,16 @@ function createCameras(theme) {
     snap() {
       snap = true;
     },
+    cover(bottom, top) {
+      const most = Math.max(1, (bottom + top) / 0.6);
+      bottom /= most;
+      top /= most;
+      if (bottom === below && top === above) return;
+      below = bottom;
+      above = top;
+      if (bottom || top) camera.setViewOffset(1, 1, 0, (bottom - top) / 2, 1, 1);
+      else camera.clearViewOffset();
+    },
     turn(dx, dy) {
       orbit.yaw -= dx * 6e-3;
       orbit.pitch = Math.min(1.5, Math.max(0.04, orbit.pitch + dy * 5e-3));
@@ -1812,8 +1853,15 @@ function createCameras(theme) {
     // puck: where it is. ms: the moment of the game, so that the broadcast camera can see what comes.
     update(focus, time, aspect, puck = null, ms = null) {
       const like = name === "player" ? "follow" : name;
-      const { rink, nets } = game, narrow = Math.min(1, aspect / 1.6), jump = snap;
-      if (jump) {
+      const { rink, nets } = game, narrow = Math.min(1, aspect / 1.6);
+      const steady = name === "follow" && calmPuck(ms, calmed), here = steady || focus;
+      if (like === "follow" && wasAt.distanceTo(here) > 2 + 60 * time) snap = true;
+      wasAt.copy(here);
+      const jump = snap;
+      if (steady) {
+        aim.copy(steady);
+        aimSpeed.set(0, 0, 0);
+      } else if (jump) {
         aim.copy(focus);
         aimSpeed.set(0, 0, 0);
       } else spring(aim, aimSpeed, focus, look.calm[like] || 0.3, time);
@@ -1821,7 +1869,7 @@ function createCameras(theme) {
       camera.up.set(0, 1, 0);
       if (name === "top") {
         const wide = aspect >= 1, long2 = rink.halfLength + (rink.bay ? rink.bay.depth : 0) + 1.5, short2 = rink.halfWidth + 1.5, half = Math.tan(fov * Math.PI / 360);
-        want.set(0, Math.max((wide ? short2 : long2) / half, (wide ? long2 : short2) / half / aspect), 1e-3);
+        want.set(0, Math.max((wide ? short2 : long2) / half / (1 - below - above), (wide ? long2 : short2) / half / aspect), 1e-3);
         see.set(0, 0, 0);
         camera.up.set(wide ? -1 : 0, 0, wide ? 0 : -1);
         place = 0;
@@ -1844,19 +1892,34 @@ function createCameras(theme) {
             behind.x += (x / far - behind.x) * part;
             behind.z += (z / far - behind.z) * part;
           }
-          want.set(aim.x + behind.x * 9, 0, aim.z + behind.z * 9);
-        } else if (jump) want.set(focus.x + look.follow.distance * 0.75, 0, focus.z + look.follow.distance * 0.6);
-        else want.copy(at);
-        const dx = want.x - aim.x, dz = want.z - aim.z, d = Math.hypot(dx, dz) || 1;
-        want.set(aim.x + dx / d * look.follow.distance, look.follow.height, aim.z + dz / d * look.follow.distance);
-        const by = inside(want.x, want.z, 0.8);
-        if (by) {
-          want.x += by[0];
-          want.z += by[1];
+          pull.set(behind.x, 0, behind.z);
+        } else if (jump) pull.copy(rope);
+        else pull.set(at.x - aim.x, 0, at.z - aim.z).addScaledVector(rope, 0.5);
+        if (pull.lengthSq() < 0.01) pull.copy(rope);
+        else pull.normalize();
+        const long2 = look.follow.distance, by = inside(aim.x + pull.x * long2, aim.z + pull.z * long2, 3.5);
+        if (by) pull.set(pull.x + by[0] / long2 * 1.4, 0, pull.z + by[1] / long2 * 1.4);
+        const off = Math.atan2(pull.x * rope.z - pull.z * rope.x, pull.x * rope.x + pull.z * rope.z);
+        if (jump) {
+          rope.copy(pull).normalize();
+          swing = 0;
+        } else {
+          const most = Math.max(-TURN2, Math.min(TURN2, off * 3));
+          swing += (most - swing) * (1 - Math.exp(-time * 7));
+          rope.applyAxisAngle(upward, swing * time).normalize();
         }
-        want.y += Math.max(0, look.follow.distance - Math.hypot(want.x - aim.x, want.z - aim.z)) * 0.55;
+        let room = long2;
+        while (room > 0.15 && inside(aim.x + rope.x * room, aim.z + rope.z * room, 0.6)) room = Math.max(0.15, room - 0.25);
+        const short2 = jump ? long2 - room : tight + (long2 - room - tight) * (1 - Math.exp(-time * (long2 - room > tight ? 7 : 2.5)));
+        tight = short2;
+        want.set(aim.x + rope.x * Math.max(0.15, long2 - short2), look.follow.height + short2 * 0.75, aim.z + rope.z * Math.max(0.15, long2 - short2));
+        const back3 = inside(want.x, want.z, 0.15);
+        if (back3) {
+          want.x += back3[0];
+          want.z += back3[1];
+        }
         see.set(aim.x, 0.7, aim.z);
-        place = 0.5;
+        place = 0;
       } else if (name === "free") {
         const c = Math.cos(orbit.pitch) * orbit.distance;
         want.set(aim.x + Math.sin(orbit.yaw) * c, 0.5 + Math.sin(orbit.pitch) * orbit.distance, aim.z + Math.cos(orbit.yaw) * c);
@@ -1896,6 +1959,7 @@ function createCameras(theme) {
         camera.updateProjectionMatrix();
       }
       if (name === "broadcast") keepIn(puck || focus);
+      else if (like === "follow") keepIn(focus);
       return camera;
     }
   };
@@ -2633,7 +2697,7 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     if (!p) poses.set(track2, p = pose());
     return p;
   };
-  let clock2 = 0, last = null, filmed = null, framing = null, showing = null, followed = null, puckThere = false;
+  let covered = [0, 0], clock2 = 0, last = null, filmed = null, framing = null, showing = null, followed = null, puckThere = false;
   const puckPlace = new THREE15.Vector3(), onScreen = new THREE15.Vector3();
   setLevel(level);
   return {
@@ -2682,9 +2746,10 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
     /**
      * { width, height }: pictures of this size in pixels, however large the element is, for a film of them. null: as before.
      * frame, optional: what a film for a phone or a square needs, see framing.js: { camera, free: { top, bottom, left, right }, safe, from, to }. Names stay whole then.
-     * frame.show: { names, trail, ring }, true or false, for this film only; set() is left alone.
+     * frame.show: { names, trail, ring, blur }, true or false, for this film only; set() is left alone.
      */
     film(size2, frame = null) {
+      if (!size2 && !view.blur) finish.forget();
       filmed = size2;
       last = null;
       showing = size2 && frame && frame.show || null;
@@ -2724,6 +2789,10 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
       build();
       if (first) cameras.snap();
     },
+    /** How many pixels at the bottom and at the top have buttons and a scoreboard on them: the cameras look at what is between. Not for films. */
+    cover(bottom, top = 0) {
+      covered = [bottom, top];
+    },
     // ms: the moment of the game. since: real milliseconds since the last picture; 0 after a jump.
     draw(ms, since) {
       if (!game) return;
@@ -2734,8 +2803,9 @@ async function createViewer({ parent, theme, kit = null, models = null, sceneNam
         renderer.setSize(width, height, false);
       }
       const jumped2 = last === null || Math.abs(ms - last) > 1500 || !since;
-      const passed = jumped2 ? 0 : ms - last, count = view.blur && passed > 0 ? level <= 2 ? 3 : 5 : 1, open = count > 1 ? Math.min(passed, LONGEST) * SHUTTER : 0;
+      const passed = jumped2 ? 0 : ms - last, count = (showing && showing.blur !== void 0 ? showing.blur : view.blur) && passed > 0 ? level <= 2 ? 3 : 5 : 1, open = count > 1 ? Math.min(passed, LONGEST) * SHUTTER : 0;
       last = ms;
+      cameras.cover(...filmed ? [0, 0] : covered.map((pixels) => pixels / height));
       if (jumped2) cameras.snap();
       for (let i = 0, gone = 0; i < count; i++) {
         const back3 = open * (count - 1 - i) / count, until = passed ? 1 - back3 / passed : 1;
@@ -3455,12 +3525,12 @@ function nearest(events, x, xOf, reach) {
   return best;
 }
 function createTimeline({ element, seek, texts, go, signal }) {
-  let duration = 1, events = [], drawn = "", leaving = 0, periods = [], cut2 = "";
+  let duration = 1, span = 1, events = [], drawn = "", leaving = 0, periods = [], cut2 = "";
   const bars = element.querySelector(".rv-periods"), marks = element.querySelector(".rv-marks"), tip = element.querySelector(".rv-tip");
-  const width = () => seek.getBoundingClientRect().width - EDGE * 2, xOf = (event) => EDGE + event.ms / duration * width();
+  const width = () => seek.getBoundingClientRect().width - EDGE * 2, xOf = (event) => EDGE + event.ms / span * width();
   const at = (pointer) => {
     const box3 = seek.getBoundingClientRect(), x = pointer.clientX - box3.left;
-    return { x, ms: Math.min(1, Math.max(0, (x - EDGE) / width())) * duration, event: nearest(events, x, xOf, pointer.pointerType === "touch" ? NEAR2.touch : NEAR2.mouse) };
+    return { x, ms: Math.min(1, Math.max(0, (x - EDGE) / width())) * span, event: nearest(events, x, xOf, pointer.pointerType === "touch" ? NEAR2.touch : NEAR2.mouse) };
   };
   function hide() {
     clearTimeout(leaving);
@@ -3512,9 +3582,19 @@ function createTimeline({ element, seek, texts, go, signal }) {
   }, { signal });
   seek.addEventListener("click", meant, { signal });
   return {
+    /** ms: where the picture is. end: what the end of the line stands for; in a live game that is before the end of what was recorded. */
+    at(ms, end) {
+      span = Math.max(1, end);
+      const part = (duration / span).toFixed(5);
+      if (element.style.getPropertyValue("--long-part") !== part) element.style.setProperty("--long-part", part);
+      for (const [name, value] of [["--at", ms / span * 100], ["--gone", ms / duration * 100], ["--long", duration / span * 100]]) {
+        const text3 = value.toFixed(2) + "%";
+        if (element.style.getPropertyValue(name) !== text3) element.style.setProperty(name, text3);
+      }
+    },
     /** list: events as eventsOf() makes them. played: the periods, [{ from, to, period, overtime }]; without them the line is one piece. */
     show(list, length, played = []) {
-      duration = Math.max(1, length);
+      duration = span = Math.max(1, length);
       periods = played || [];
       const said = duration + JSON.stringify(periods);
       if (said !== cut2) {
@@ -3538,7 +3618,7 @@ function createTimeline({ element, seek, texts, go, signal }) {
       if (key === drawn) return;
       drawn = key;
       hide();
-      marks.innerHTML = events.map((e) => `<i class="${e.kind} ${e.team === "blue" ? "blue" : "red"}" style="left:${(e.ms / duration * 100).toFixed(3)}%">${e.kind === "goal" ? `<svg viewBox="-10 -10 20 20" aria-hidden="true"><path d="${SHAPES.goal.path}"/></svg>` : ""}</i>`).join("");
+      marks.innerHTML = events.map((e) => `<i class="${e.kind} ${e.team === "blue" ? "blue" : "red"}" style="left:${(e.ms / duration * 100).toFixed(3)}%">${e.kind === "goal" ? `<svg viewBox="-10 -10 20 20" aria-hidden="true"><path class="edge" d="${SHAPES.goal.path}"/><path d="${SHAPES.goal.path}"/></svg>` : ""}</i>`).join("");
     }
   };
 }
@@ -3988,11 +4068,85 @@ function withAgain(parts2, goals, duration = Infinity) {
   });
 }
 var lasts = (parts2) => parts2.reduce((sum, p) => sum + (p.to - p.from) / (p.speed || 1), 0);
+function worthOf(goals) {
+  const worth = /* @__PURE__ */ new Map(), last = goals[goals.length - 1], by = /* @__PURE__ */ new Map(), before = { blue: 0, red: 0 };
+  if (!last) return worth;
+  const { score: end } = last, won = end.blue === end.red ? null : end.blue > end.red ? "blue" : "red", other2 = (team) => team === "blue" ? "red" : "blue";
+  goals.forEach((goal, i) => {
+    const { team, scorer } = goal, mine = before[team], theirs = before[other2(team)], n = (by.get(scorer) || 0) + 1;
+    let v = 10 + i / goals.length;
+    if (team === won && goal.score[team] === end[other2(team)] + 1 && mine < goal.score[team]) v += 6;
+    if (mine === theirs || mine + 1 === theirs) v += 2;
+    if (scorer && n === 3) v += 3;
+    if (goal.overtime) v += 6;
+    if (scorer) by.set(scorer, n);
+    before.blue = goal.score.blue;
+    before.red = goal.score.red;
+    worth.set(goal, v);
+  });
+  return worth;
+}
+var REEL = { most: 28e3, link: 2200, room: [
+  { before: 5e3, after: 1200, again: [2e3, 700], speed: 0.4, lead: 4e3 },
+  { before: 4500, after: 1e3, again: [1600, 600], speed: 0.4, lead: 3500 },
+  { before: 3200, after: 800, again: [1100, 400], speed: 0.45, lead: 2200 },
+  { before: 2400, after: 600, again: [800, 250], speed: 0.5, lead: 1500 }
+] };
+function reel(items, room, duration = Infinity) {
+  const ranked = [...items].sort((a, b) => b.worth - a.worth || b.ms - a.ms);
+  let out = [];
+  for (let n = Math.min(ranked.length, 12); n > 0; n--) for (const r of REEL.room) {
+    const [best, ...rest] = ranked.slice(0, n), parts2 = [];
+    let end = null;
+    for (const item of [best, ...rest.sort((a, b) => a.ms - b.ms)]) {
+      const whole = room(item, r.before + (item === best ? r.lead : 0), r.after);
+      let { from, to } = whole;
+      if (item === best) {
+        const lead = Math.min(r.lead, item.ms - from - 1200);
+        if (lead >= 700) {
+          end = { from, to: from + lead, whole };
+          from += lead;
+        }
+      }
+      parts2.push({ from, to, whole, item }, { from: Math.max(0, item.ms - r.again[0]), to: Math.min(duration, item.ms + r.again[1]), speed: r.speed, hold: to - 1, whole, item });
+    }
+    if (end) parts2.push(end);
+    const last = parts2[parts2.length - 1];
+    last.link = Math.max(last.from, last.to - REEL.link * (last.speed || 1));
+    out = parts2;
+    if (lasts(parts2) <= REEL.most) return parts2;
+  }
+  return out;
+}
+
+// player/post.js
+var PLACES = {
+  instagram: { name: "Instagram", page: "https://www.instagram.com/", types: ["mp4"] },
+  // it has no address for a new post: that is behind the + on its page
+  tiktok: { name: "TikTok", page: "https://www.tiktok.com/upload", types: ["mp4", "webm"] }
+};
+var captionOf = (text3, game) => String(text3 || "").replaceAll("{game}", () => game).trim();
+function canHand(file, env = globalThis) {
+  const { navigator: n, matchMedia: media } = env;
+  try {
+    return !!(n && n.share && n.canShare && media && media.call(env, "(pointer: coarse)").matches && n.canShare({ files: [file] }));
+  } catch {
+    return false;
+  }
+}
+async function copy(text3, env = globalThis) {
+  try {
+    await env.navigator.clipboard.writeText(text3);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // player/export-box.js
 var SHAPES2 = { wide: [16, 9], tall: [9, 16], square: [1, 1] };
 var LIMITS = { least: 320, most: 1920, pixels: 1920 * 1080, ratio: 2.4 };
-var SWITCHES = { board: true, goal: true, names: true, trail: true, ring: false, glow: false, speed: false, slow: true };
+var SWITCHES = { board: true, goal: true, names: true, trail: true, ring: false, glow: false, speed: false, blur: false, chat: false, logo: false, site: false };
 var even = (v) => Math.round(v / 2) * 2;
 function sizeFor(shape, lines, own2 = {}) {
   if (shape === "custom") return { width: even(Number(own2.width) || 0), height: even(Number(own2.height) || 0) };
@@ -4006,50 +4160,71 @@ function wrongWith({ width, height }) {
 var bitrateFor = ({ width, height }, fps) => Math.round(width * height * (fps > 30 ? 6 : 4));
 function createExportBox({ element, texts, signal, hooks }) {
   const t = texts.film, $ = (s) => element.querySelector(s);
-  const wish = { what: "goals", shape: "wide", lines: 1080, fps: 60, camera: "auto", ...SWITCHES, width: 1080, height: 1350 };
+  const wish = { what: "goals", shape: "wide", lines: 1080, fps: 60, camera: "auto", slow: true, reel: false, link: true, ...SWITCHES, width: 1080, height: 1350 };
   for (const key in wish) {
     const v = hooks.store.get("film-" + key, wish[key]);
     if (typeof v === typeof wish[key] && key !== "what") wish[key] = v;
   }
   if (wish.shape !== "custom" && !SHAPES2[wish.shape]) wish.shape = "wide";
-  let step = "choose", goals = [], clips2 = [], job = null, address = "", type = null, asked = 0, look = null, at = 0, part = 0, playing = true, from = null, dirty = false;
-  const ticked = /* @__PURE__ */ new Set();
-  let peek = null, seen = 0, held = false, waiting = 0;
+  let step = "choose", goals = [], saves = [], clips2 = [], looking = false, job = null, address = "", type = null, asked = 0, look = null, at = 0, part = 0, playing = true, from = null, dirty = false;
+  const ticked = /* @__PURE__ */ new Set(), slowed = /* @__PURE__ */ new Set();
+  let peek = null, seen = "", held = false, waiting = 0;
+  let ready = null;
   const forget = () => {
     if (address) URL.revokeObjectURL(address);
     address = "";
+    ready = null;
   };
-  const size2 = () => sizeFor(wish.shape, wish.lines, wish), some = () => goals.length + clips2.length > 0, ofGoals = () => wish.what === "goals";
-  const partsOf = (numbers) => hooks.parts(hooks.goalParts(numbers), wish.slow, numbers), inOrder = () => goals.map((g) => g.n).filter((n) => ticked.has(n));
-  const partsNow = () => ofGoals() ? partsOf(inOrder()) : hooks.parts(clips2.find((c) => c.key === wish.what).parts, wish.slow);
-  const alone = () => ofGoals() && (peek !== null || !ticked.size), partsSeen = () => alone() ? partsOf([peek ?? seen]) : partsNow();
+  const all = () => [...goals, ...saves].sort((a, b) => a.ms - b.ms), get = (id) => goals.find((i) => i.id === id) || saves.find((i) => i.id === id), inOrder = () => all().filter((i) => ticked.has(i.id));
+  wish.blur = !!hooks.store.get("film-blur", hooks.blur ? hooks.blur() : false);
+  const isReel = () => wish.reel && ofGoals(), size2 = () => sizeFor(isReel() ? "tall" : wish.shape, wish.lines, wish), some = () => goals.length + saves.length + clips2.length > 0, ofGoals = () => wish.what === "goals";
+  const partsOf = (items) => isReel() ? hooks.reel(items) : hooks.parts(items, items.filter((i) => slowed.has(i.id)));
+  const LINK = 3e3, withLink = (parts2) => {
+    const last = parts2[parts2.length - 1];
+    return !last || last.link !== void 0 ? parts2 : [...parts2.slice(0, -1), { ...last, link: Math.max(last.from, last.to - LINK * (last.speed || 1)) }];
+  };
+  const partsNow = () => withLink(ofGoals() ? partsOf(inOrder()) : hooks.clipParts(clips2.find((c) => c.key === wish.what).parts, wish.slow));
+  const alone = () => ofGoals() && (peek !== null || !ticked.size), partsSeen = () => alone() ? partsOf([get(peek ?? seen) || all()[0]]) : partsNow();
+  const inReel = () => new Set(partsNow().map((p) => p.item && p.item.id).filter(Boolean)).size;
   const nameOf = () => {
-    const n = inOrder();
-    return !ofGoals() ? wish.what : n.length === goals.length && n.length > 1 ? "goals" : n.length === 1 ? "goal-" + (n[0] + 1) : n.length < 6 ? "goals-" + n.map((i) => i + 1).join("-") : `${n.length}-of-${goals.length}-goals`;
+    if (isReel()) return "reel";
+    if (!ofGoals()) return wish.what;
+    const some2 = (list, one, many) => {
+      const n = list.map((i, k) => ticked.has(i.id) ? k + 1 : 0).filter(Boolean);
+      return !n.length ? "" : n.length === 1 ? `${one}-${n[0]}` : n.length === list.length ? many : n.length < 6 ? `${many}-${n.join("-")}` : `${n.length}-of-${list.length}-${many}`;
+    };
+    return [some2(goals, "goal", "goals"), some2(saves, "save", "saves")].filter(Boolean).join("-");
   };
   const switches = () => Object.fromEntries(Object.keys(SWITCHES).map((key) => [key, wish[key]])), mb = (bytes2) => bytes2 >= 1e7 ? Math.round(bytes2 / 1048576) + " MB" : (bytes2 / 1048576).toFixed(1) + " MB";
   function choose() {
     step = "choose";
     forget();
-    ({ goals, clips: clips2 } = hooks.choices());
+    ({ goals, saves, clips: clips2, looking } = hooks.choices());
     peek = null;
-    seen = Math.min(seen, Math.max(0, goals.length - 1));
-    if (ofGoals() ? !goals.length : !clips2.some((c) => c.key === wish.what)) wish.what = goals.length ? "goals" : clips2.length ? clips2[0].key : "";
-    const cards = (name, options) => `<fieldset class="rv-cards"><legend>${esc(t[name])}</legend><div>${options.map(([value, label, more]) => `<label><input type="radio" name="rv-film-${name}" data-film="${name}" value="${value}"${String(wish[name]) === String(value) ? " checked" : ""}><span>${label}${more ? `<small>${more}</small>` : ""}</span></label>`).join("")}</div></fieldset>`;
+    for (const set of [ticked, slowed]) for (const id of set) if (!get(id)) set.delete(id);
+    if (!get(seen)) seen = (all()[0] || {}).id || "";
+    const moments2 = goals.length + saves.length > 0;
+    if (ofGoals() ? !moments2 : !clips2.some((c) => c.key === wish.what)) wish.what = moments2 ? "goals" : clips2.length ? clips2[0].key : "goals";
+    const cards = (name, options) => `<fieldset class="rv-cards" data-cards="${name}"><legend>${esc(t[name])}</legend><div>${options.map(([value, label, more]) => `<label><input type="radio" name="rv-film-${name}" data-film="${name}" value="${value}"${String(wish[name]) === String(value) ? " checked" : ""}><span>${label}${more ? `<small>${more}</small>` : ""}</span></label>`).join("")}</div></fieldset>`;
     const shape = (key, [w, h]) => [key, `<i style="aspect-ratio:${w}/${h};${w >= h ? "width:26px" : "height:26px"}"></i>${esc(t.shapes[key])}`, key === "custom" ? "" : `${w}:${h}`];
     const option = (key, name) => `<option value="${esc(key)}">${esc(name)}</option>`, number = (key) => `<input type="number" inputmode="numeric" data-film="${key}" min="${LIMITS.least}" max="${LIMITS.most}" step="2" value="${wish[key]}" aria-label="${esc(t[key])}">`;
+    const list = (key, items, name) => `<fieldset class="rv-picks" data-list="${key}"><legend>${esc(name)} <output></output></legend><p><button type="button" class="rv-second" data-act="all">${esc(t.all)}</button><button type="button" class="rv-second" data-act="none">${esc(t.none)}</button></p>
+        <ul class="rv-${key}">${items.map((i) => `<li data-team="${i.team}" data-id="${i.id}"><label><input type="checkbox" data-pick="${i.id}" aria-label="${esc(i.said)}">${i.score ? `<b><i${i.team === "blue" ? ' class="rv-scored"' : ""}>${i.score.blue}</i>:<i${i.team === "red" ? ' class="rv-scored"' : ""}>${i.score.red}</i></b>` : ""}<span>${esc(i.name)}<small>${esc(i.more)}</small></span><small>${esc(i.when)}</small></label><button type="button" class="rv-slow" data-slow="${i.id}" aria-label="${esc(t.slowFor(i.said))}">${esc(t.slow)}</button></li>`).join("")}</ul></fieldset>`;
     element.innerHTML = `<header><h2>${esc(t.title)}</h2><button type="button" class="rv-second" data-act="close">${esc(t.close)}</button></header>
       <div class="rv-film-look"><canvas role="img" aria-label="${esc(t.preview)}"></canvas><button type="button" data-act="look"></button></div>
-      <div class="rv-film-form">${!some() ? `<p class="rv-film-none">${esc(t.empty)}</p>` : `
+      <div class="rv-film-form">${!some() ? `<p class="rv-film-none">${esc(looking ? t.looking : t.empty)}</p>` : `
+        <div class="rv-reel"><label class="rv-choice"><span>${esc(t.reel)}<small>${esc(t.reelWhat)}</small></span><input type="checkbox" data-film="reel"${wish.reel ? " checked" : ""}></label>
+        ${hooks.site ? `<label class="rv-choice" data-link><span>${esc(t.link)}<small>${esc(hooks.site)}</small></span><input type="checkbox" data-film="link"${wish.link ? " checked" : ""}></label>` : ""}</div>
         ${cards("shape", [...Object.entries(SHAPES2).map(([key, s]) => shape(key, s)), shape("custom", [4, 5])])}
         <p class="rv-film-own" hidden>${number("width")} × ${number("height")} <span>${esc(t.pixels)}</span></p>
-        ${clips2.length ? `<label class="rv-choice"><span>${esc(t.what)}</span><select data-film="what">${goals.length ? option("goals", t.goals) : ""}<optgroup label="${esc(t.clips)}">${clips2.map((c) => option(c.key, c.name)).join("")}</optgroup></select></label>` : ""}
-        ${goals.length ? `<fieldset class="rv-picks"><legend>${esc(clips2.length ? t.goals : t.what)} <output></output></legend><p><button type="button" class="rv-second" data-act="all">${esc(t.all)}</button><button type="button" class="rv-second" data-act="none">${esc(t.none)}</button></p>
-        <ul>${goals.map((g) => `<li><label data-team="${g.team}"><input type="checkbox" data-goal="${g.n}"${ticked.has(g.n) ? " checked" : ""} aria-label="${esc(g.said)}"><b><i${g.team === "blue" ? ' class="rv-scored"' : ""}>${g.score.blue}</i>:<i${g.team === "red" ? ' class="rv-scored"' : ""}>${g.score.red}</i></b><span>${esc(g.scorer)}<small>${esc(g.assists)}</small></span><small>${esc(g.when)}</small></label></li>`).join("")}</ul></fieldset>` : ""}
+        ${clips2.length ? `<label class="rv-choice"><span>${esc(t.what)}</span><select data-film="what">${moments2 ? option("goals", saves.length ? t.goals + ", " + t.saves.toLowerCase() : t.goals) : ""}<optgroup label="${esc(t.clips)}">${clips2.map((c) => option(c.key, c.name)).join("")}</optgroup></select></label>` : ""}
+        ${goals.length ? list("goals", goals, t.goals) : ""}${saves.length ? list("saves", saves, t.saves) : ""}
+        ${looking ? `<p class="rv-film-hint" data-looking>${esc(t.looking)}</p>` : ""}
+        <label class="rv-choice rv-clip-slow"><span>${esc(t.switches.slow)}</span><input type="checkbox" data-film="slow"${wish.slow ? " checked" : ""}></label>
         ${hooks.saved() ? "" : `<p class="rv-film-hint">${esc(t.noClips)}</p>`}
-        <fieldset class="rv-film-switches"><legend>${esc(t.show)}</legend>${Object.keys(SWITCHES).filter((key) => key !== "speed" || hooks.hasSpeed).map((key) => `<label><input type="checkbox" data-film="${key}"${wish[key] ? " checked" : ""}><span>${esc(t.switches[key])}</span></label>`).join("")}</fieldset>
+        <fieldset class="rv-film-switches"><legend>${esc(t.show)}</legend>${Object.keys(SWITCHES).filter((key) => ({ speed: hooks.hasSpeed, chat: hooks.hasChat && hooks.hasChat(), logo: hooks.logo, site: hooks.site })[key] !== false && !(key === "site" && !hooks.site)).map((key) => `<label data-switch="${key}"><input type="checkbox" data-film="${key}"${wish[key] ? " checked" : ""}><span>${esc(t.switches[key])}</span></label>`).join("")}</fieldset>
         <div class="rv-film-pair">${cards("lines", [[720, "720p"], [1080, "1080p"]])}${cards("fps", [[30, "30 fps"], [60, "60 fps"]])}</div>
-        <label class="rv-choice"><span>${esc(texts.camera)}</span><select data-film="camera">${hooks.cameras().map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join("")}</select></label>
+        <label class="rv-choice rv-camera-choice"><span>${esc(texts.camera)}</span><select data-film="camera">${hooks.cameras().map(([key, name]) => `<option value="${esc(key)}">${esc(name)}</option>`).join("")}</select></label>
         <div class="rv-film-foot"><p class="rv-film-sum" id="rv-film-sum" role="status"></p><p class="rv-film-note" hidden>${esc(t.webm)}</p><p class="rv-clip-problem" role="alert" hidden></p>
         <button type="button" class="rv-main-button" data-act="make" aria-describedby="rv-film-sum">${esc(t.make)}</button></div>`}</div>`;
     if (some()) {
@@ -4075,17 +4250,28 @@ function createExportBox({ element, texts, signal, hooks }) {
       button.textContent = playing ? texts.pause : texts.play;
     }
     if (step !== "choose" || !some()) return;
-    const now = size2(), wrong = wrongWith(now), nothing = ofGoals() && !ticked.size, own2 = wish.shape === "custom";
-    $(".rv-film-own").hidden = !own2;
+    const now = size2(), wrong = wrongWith(now), nothing = ofGoals() && !ticked.size, own2 = wish.shape === "custom" && !isReel();
+    const asReel = isReel();
+    element.querySelector(".rv-film-form").classList.toggle("rv-as-reel", asReel);
+    $(".rv-reel").hidden = !ofGoals();
+    if ($("[data-link]")) $("[data-link]").hidden = !asReel;
+    $(".rv-film-own").hidden = !own2 || asReel;
     for (const input of element.querySelectorAll("[data-film=lines]")) input.disabled = own2;
-    if (goals.length) {
-      $(".rv-picks").hidden = !ofGoals();
-      $(".rv-picks output").textContent = t.count(ticked.size, goals.length);
-      $("[data-act=all]").disabled = ticked.size === goals.length;
-      $("[data-act=none]").disabled = !ticked.size;
-      for (const row of element.querySelectorAll(".rv-picks label")) row.classList.toggle("rv-seen", Number(row.firstElementChild.dataset.goal) === peek);
+    $(".rv-clip-slow").hidden = ofGoals();
+    for (const list of element.querySelectorAll(".rv-picks")) {
+      const items = list.dataset.list === "goals" ? goals : saves, n = items.filter((i) => ticked.has(i.id)).length;
+      list.hidden = !ofGoals();
+      list.querySelector("output").textContent = t.count(n, items.length);
+      list.querySelector("[data-act=all]").disabled = n === items.length;
+      list.querySelector("[data-act=none]").disabled = !n;
+      for (const row of list.querySelectorAll("li")) {
+        const { id } = row.dataset;
+        row.classList.toggle("rv-seen", id === peek);
+        row.querySelector("input").checked = ticked.has(id);
+        row.querySelector(".rv-slow").setAttribute("aria-pressed", String(slowed.has(id)));
+      }
     }
-    $(".rv-film-sum").textContent = wrong ? "" : nothing ? t.nothing : t.sum(clock(lasts(partsNow())), `${now.width}×${now.height}`, mb(bitrateFor(now, wish.fps) * lasts(partsNow()) / 8e3));
+    $(".rv-film-sum").textContent = wrong ? "" : nothing ? t.nothing : (asReel ? t.best(inReel(), ticked.size) : "") + t.sum(clock(lasts(partsNow())), `${now.width}×${now.height}`, mb(bitrateFor(now, wish.fps) * lasts(partsNow()) / 8e3));
     problem(wrong ? t.wrong[wrong](LIMITS) : type === "" ? t.cannot : "");
     $(".rv-film-note").hidden = wrong || type !== "webm";
     $("[data-act=make]").disabled = !!wrong || nothing || type === "";
@@ -4113,7 +4299,7 @@ function createExportBox({ element, texts, signal, hooks }) {
     peek = seen = n;
     restart();
     const first = partsSeen()[0];
-    from = at = Math.max(first.from, goals[n].ms - 2500);
+    from = at = Math.max(first.from, get(n).ms - 2500);
     show();
   }
   function lookAway() {
@@ -4123,7 +4309,7 @@ function createExportBox({ element, texts, signal, hooks }) {
     const n = peek;
     peek = null;
     if (ticked.has(n)) {
-      const parts2 = partsNow(), now = parts2.findIndex((p) => !p.speed && at >= p.from && at < p.to), whole = parts2.findIndex((p) => goals[n].ms >= p.from && goals[n].ms < p.to);
+      const parts2 = partsNow(), now = parts2.findIndex((p) => !p.speed && at >= p.from && at < p.to), whole = parts2.findIndex((p) => get(n).ms >= p.from && get(n).ms < p.to);
       part = Math.max(0, now >= 0 ? now : whole);
       if (now < 0) from = null;
       dirty = true;
@@ -4131,7 +4317,7 @@ function createExportBox({ element, texts, signal, hooks }) {
     show();
   }
   function moveOn() {
-    const { ms } = goals[peek], after = ticked.has(peek) ? partsNow().findLastIndex((p) => ms >= p.from && ms < p.to) + 1 : 0;
+    const { ms } = get(peek), after = ticked.has(peek) ? partsNow().findLastIndex((p) => ms >= p.from && ms < p.to) + 1 : 0;
     peek = null;
     part = after < partsNow().length ? after : 0;
     show();
@@ -4155,7 +4341,7 @@ function createExportBox({ element, texts, signal, hooks }) {
       from = parts2[part].from;
       at = from;
     }
-    look = { ...small, parts: parts2, ctx: canvas.getContext("2d", { alpha: false }), draw: hooks.stage({ size: small, camera: wish.camera, show: switches(), parts: parts2, part, film: alone() ? [...partsNow(), ...parts2] : parts2 }) };
+    look = { ...small, parts: parts2, ctx: canvas.getContext("2d", { alpha: false }), draw: hooks.stage({ size: small, camera: isReel() ? "auto" : wish.camera, show: switches(), reel: isReel(), link: isReel() ? wish.link : wish.site, parts: parts2, part, film: alone() ? [...partsNow(), ...parts2] : parts2 }) };
   }
   function tick(passed) {
     if (step !== "choose" || !some()) return;
@@ -4199,8 +4385,10 @@ function createExportBox({ element, texts, signal, hooks }) {
         bitrate: bitrateFor(now, wish.fps),
         types: ["mp4", "webm"],
         parts: partsNow(),
-        camera: wish.camera,
+        camera: isReel() ? "auto" : wish.camera,
         show: switches(),
+        reel: isReel(),
+        link: isReel() ? wish.link : wish.site,
         signal: mine.signal,
         drawn(ctx) {
           const now2 = performance.now();
@@ -4208,14 +4396,14 @@ function createExportBox({ element, texts, signal, hooks }) {
           shown = now2;
           small.drawImage(ctx.canvas, 0, 0, canvas.width, canvas.height);
         },
-        progress(done2, picture2, all) {
+        progress(done2, picture2, all2) {
           const p = $("progress");
           if (!p) return;
           p.value = done2;
           const percent = Math.floor(done2 * 100) + " %", b = $("[data-done]");
           if (b.textContent !== percent) b.textContent = percent;
-          const gone = performance.now() - start, left = $("[data-left]"), words = t.left(picture2, all, gone > 3e3 ? clock(gone / done2 * (1 - done2) + 999) : "");
-          if (left.textContent !== words && (picture2 % 10 === 0 || picture2 === all)) left.textContent = words;
+          const gone = performance.now() - start, left = $("[data-left]"), words = t.left(picture2, all2, gone > 3e3 ? clock(gone / done2 * (1 - done2) + 999) : "");
+          if (left.textContent !== words && (picture2 % 10 === 0 || picture2 === all2)) left.textContent = words;
         }
       });
       job = null;
@@ -4232,6 +4420,44 @@ function createExportBox({ element, texts, signal, hooks }) {
       $("[data-act=make]").focus();
     }
   }
+  const hand = (film, name) => {
+    const file = new File([film.video], hooks.fileName(name, film), { type: film.video.type.split(";")[0] || "video/" + film.type });
+    const mine = ready = { file, hands: canHand(file), captions: null, saved: false, busy: false };
+    if (hooks.post) hooks.post.captions().then((texts2) => {
+      mine.captions = texts2;
+    }, (error) => console.warn("[film] captions", error));
+    return mine.hands;
+  };
+  async function post(key) {
+    const mine = ready, place = PLACES[key], says = $("[data-posted]"), box3 = $(".rv-caption");
+    if (!mine || mine.busy) return;
+    mine.busy = true;
+    const text3 = captionOf(mine.captions && mine.captions[key], hooks.post.game()), copied = text3 ? copy(text3) : Promise.resolve(false);
+    let sent = true, handed = mine.hands, page = null;
+    if (mine.hands) try {
+      await navigator.share({ files: [mine.file] });
+    } catch (error) {
+      sent = false;
+      handed = error.name === "AbortError";
+    }
+    if (!handed) {
+      if (!mine.saved) {
+        $("a[download]").click();
+        mine.saved = true;
+      }
+      if (!mine.hands) page = window.open(place.page, "_blank", "noopener") || true;
+    }
+    const there = await copied;
+    mine.busy = false;
+    if (ready !== mine || !says.isConnected) return;
+    box3.hidden = !text3 || there;
+    box3.value = text3;
+    says.textContent = [handed ? sent ? "" : t.postStopped : page ? t.postSaved(place.name) : t.postOwn(place.name), !text3 ? t.captionNone : there ? t.captionCopied : t.captionBelow].filter(Boolean).join(" ");
+    if (!box3.hidden) {
+      box3.focus();
+      box3.select();
+    }
+  }
   function done(film, name) {
     step = "done";
     address = URL.createObjectURL(film.video);
@@ -4239,6 +4465,8 @@ function createExportBox({ element, texts, signal, hooks }) {
       <div class="rv-film-look"><video controls loop muted playsinline></video></div>
       <div class="rv-film-form"><a class="rv-main-button" download="${esc(hooks.fileName(name, film))}">${esc(t.download)} <small>${mb(film.video.size)}</small></a>
       <p class="rv-film-sum">${esc(t.made(clock(film.seconds * 1e3), `${film.width}×${film.height}`, film.fps, film.type === "mp4" ? "MP4 (H.264)" : "WebM"))}</p>${film.type === "mp4" ? "" : `<p class="rv-film-note">${esc(t.webm)}</p>`}
+      ${hooks.post ? `<div class="rv-post">${Object.entries(PLACES).filter(([, place]) => place.types.includes(film.type)).map(([key, place]) => `<button type="button" class="rv-second" data-post="${key}">${esc(t.post(place.name))}</button>`).join("")}</div>
+      <p class="rv-film-hint" data-posted role="status">${esc(hand(film, name) ? t.postHand : t.postSave)}</p><textarea class="rv-caption" rows="6" readonly hidden aria-label="${esc(t.caption)}"></textarea>` : ""}
       <button type="button" class="rv-reset" data-act="again">${esc(t.again)}</button></div>`;
     const video = $("video");
     video.src = address;
@@ -4248,18 +4476,18 @@ function createExportBox({ element, texts, signal, hooks }) {
     $("a").focus();
   }
   element.addEventListener("input", (event) => {
-    const { film: key, goal } = event.target.dataset, input = event.target;
-    if (goal !== void 0) {
-      const n = Number(goal), before = peek;
-      if (input.checked) ticked.add(n);
-      else ticked.delete(n);
-      lookAt(n, held && before === n);
+    const { film: key, pick: id } = event.target.dataset, input = event.target;
+    if (id !== void 0) {
+      const before = peek;
+      if (input.checked) ticked.add(id);
+      else ticked.delete(id);
+      lookAt(id, held && before === id);
       show();
     }
     if (!key) return;
     wish[key] = input.type === "checkbox" ? input.checked : ["lines", "fps", "width", "height"].includes(key) ? Number(input.value) : input.value;
     if (key !== "what") hooks.store.set("film-" + key, wish[key]);
-    if (key === "what") {
+    if (key === "what" || key === "reel") {
       peek = null;
       restart();
     } else if (key === "slow") {
@@ -4272,42 +4500,60 @@ function createExportBox({ element, texts, signal, hooks }) {
     } else dirty = true;
     show();
   }, { signal });
-  const rowOf = (target) => target && target.closest && target.closest(".rv-picks label"), numberOf = (row) => Number(row.firstElementChild.dataset.goal);
+  const rowOf = (target) => target && target.closest && target.closest(".rv-picks li"), idOf = (row) => row.dataset.id;
   element.addEventListener("pointerover", (event) => {
     if (event.pointerType !== "mouse") return;
     const row = rowOf(event.target);
     clearTimeout(waiting);
     if (row) waiting = setTimeout(() => {
-      if (row.isConnected && step === "choose") lookAt(numberOf(row), true);
+      if (row.isConnected && step === "choose") lookAt(idOf(row), true);
     }, 120);
-    else if (held && !(event.target.closest && event.target.closest(".rv-picks ul")) && !element.querySelector(".rv-picks input:focus-visible")) lookAway();
+    else if (held && !(event.target.closest && event.target.closest(".rv-picks ul")) && !element.querySelector(".rv-picks li :focus-visible")) lookAway();
   }, { signal });
   element.addEventListener("focusin", (event) => {
     const row = rowOf(event.target);
-    if (row && event.target.matches(":focus-visible")) lookAt(numberOf(row), true);
+    if (row && event.target.matches(":focus-visible")) lookAt(idOf(row), true);
   }, { signal });
   element.addEventListener("focusout", (event) => {
     if (step === "choose" && rowOf(event.target) && !rowOf(event.relatedTarget) && event.relatedTarget) lookAway();
   }, { signal });
   element.addEventListener("keydown", (event) => {
-    if (!rowOf(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const all = [...element.querySelectorAll(".rv-picks input")], i = all.indexOf(event.target), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[event.key];
+    if (!rowOf(event.target) || !event.target.matches("input") || event.ctrlKey || event.metaKey || event.altKey) return;
+    const all2 = [...element.querySelectorAll(".rv-picks input")], i = all2.indexOf(event.target), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all2.length - 1 }[event.key];
     if (to === void 0) return;
     event.preventDefault();
-    if (all[to]) all[to].focus();
+    if (all2[to]) all2[to].focus();
   }, { signal });
   element.addEventListener("click", (event) => {
+    const slow = event.target.closest("[data-slow]");
+    if (slow) {
+      const id = slow.dataset.slow;
+      if (slowed.has(id)) slowed.delete(id);
+      else {
+        slowed.add(id);
+        ticked.add(id);
+      }
+      peek = null;
+      lookAt(id, slow.matches(":hover") && matchMedia("(hover: hover)").matches);
+      show();
+      return;
+    }
+    const to = event.target.closest("[data-post]");
+    if (to) {
+      post(to.dataset.post);
+      return;
+    }
     const b = event.target.closest("[data-act]");
     if (!b) return;
     const what = b.dataset.act;
     if (what === "all" || what === "none") {
-      ticked.clear();
-      if (what === "all") for (const g of goals) ticked.add(g.n);
-      for (const input of element.querySelectorAll("[data-goal]")) input.checked = ticked.has(Number(input.dataset.goal));
-      if (document.activeElement === b) $(`[data-act=${what === "all" ? "none" : "all"}]`).disabled = false, $(`[data-act=${what === "all" ? "none" : "all"}]`).focus();
+      const list = b.closest(".rv-picks"), other2 = list.querySelector(`[data-act=${what === "all" ? "none" : "all"}]`), focused = document.activeElement === b;
+      for (const i of list.dataset.list === "goals" ? goals : saves) if (what === "all") ticked.add(i.id);
+      else ticked.delete(i.id);
       peek = null;
       restart();
       show();
+      if (focused) other2.focus();
     } else if (what === "close") hooks.close();
     else if (what === "make") make();
     else if (what === "stop") job.abort();
@@ -4333,22 +4579,32 @@ function createExportBox({ element, texts, signal, hooks }) {
     renew() {
       dirty = true;
     },
-    /** only: the number of the goal to begin with, null: all of them. A film that is ready is still there when the window is opened again. */
+    /** The events have been worked out, or could not be: the saves can be chosen now. */
+    found() {
+      if (step === "choose" && !element.hidden && looking) {
+        const form = $(".rv-film-form"), top = form ? form.scrollTop : 0;
+        choose();
+        $(".rv-film-form").scrollTop = top;
+      }
+    },
+    /** only: the event to begin with, a goal or { kind: 'save', ms }; null: all goals. A film that is ready is still there when the window is opened again. */
     open(only = null) {
+      const now = hooks.choices(), one = only && (now.goals.find((i) => i.event === only) || now.saves.find((i) => only.kind === "save" && Math.abs(i.ms - only.ms) < 300));
       ticked.clear();
-      for (const g of hooks.choices().goals) if (only === null || g.n === only) ticked.add(g.n);
+      slowed.clear();
+      for (const i of one ? [one] : now.goals) ticked.add(i.id);
       wish.what = "goals";
-      seen = only ?? 0;
+      seen = one ? one.id : "";
       if (step === "done") {
         $("video").play().catch(() => {
         });
         return;
       }
       choose();
-      const row = only !== null && $(`[data-goal="${only}"]`);
+      const row = one && $(`[data-id="${one.id}"]`);
       if (row) {
-        const list = row.closest("ul"), at2 = row.closest("li");
-        list.scrollTop = at2.offsetTop - (list.clientHeight - at2.offsetHeight) / 2;
+        const list = row.closest("ul");
+        list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
       }
     },
     close() {
@@ -4380,6 +4636,7 @@ function afterGoal(states, i) {
   for (let j = i; j > 0 && !states[j].inPlay && states[j].period === now.period; j--) if (sum(states[j]) > sum(states[j - 1])) return { ...now, timer: now.clock };
   return now;
 }
+var REEL2 = { high: 128, score: 84, name: 50, least: 26, more: 25, gap: 10 };
 function wrap(text3, width, measure, { size: size2, least, lines: most } = BANNER) {
   const words = text3.split(" ").filter(Boolean);
   for (let now = size2; ; now -= 1) {
@@ -4392,15 +4649,55 @@ function wrap(text3, width, measure, { size: size2, least, lines: most } = BANNE
     if (now <= least || lines.length <= most && lines.every((l) => measure(l, now) <= width)) return { size: now, lines };
   }
 }
-function createOverlay({ size: size2, board, font, colour, credit, goal, view, speed = null, banners = [] }) {
+function createOverlay({ size: size2, board, font, colour, goal, view, speed = null, banners = [], reel: reel2 = null, address = "", chat = null, logo = null, gold = "#c9a35c" }) {
   const { width, height } = size2, u = Math.min(width, height) / 720, room = height >= width * 1.6 ? width * (1 - 2 * PHONE.right) : width - 88 * u, letters = (s) => `800 ${s * u}px ${font}`;
   const wrapped = (ctx, text3) => wrap(text3, room, (t, s) => {
     ctx.font = letters(s);
     return ctx.measureText(t).width;
   }), highOf = ({ size: s, lines }) => lines.length * s * BANNER.line * u + 14 * u;
-  const test = document.createElement("canvas").getContext("2d"), l = layoutOf(size2, board, !!view, { banner: Math.max(48 * u, ...banners.map((t) => highOf(wrapped(test, t)))) });
+  const test = document.createElement("canvas").getContext("2d"), l = layoutOf(size2, board, !!view, { banner: reel2 ? REEL2.high * u : Math.max(48 * u, ...banners.map((t) => highOf(wrapped(test, t)))) });
+  const fitted = (ctx, text3, size3, least, wide) => {
+    for (let s = size3; ; s -= 1) {
+      ctx.font = letters(s);
+      if (s <= least || ctx.measureText(text3).width <= wide) return;
+    }
+  };
+  function block(ctx, now, link) {
+    const wide = l.phone ? Math.max(room, board.width * l.scale) : Math.min(560 * u, width - 40 * u), left = (width - wide) / 2, top = l.under, high = REEL2.high * u, side = 20 * u;
+    ctx.fillStyle = "#111013";
+    ctx.fillRect(left, top, wide, high);
+    if (link) {
+      ctx.fillStyle = gold;
+      ctx.fillRect(left, top, 10 * u, high);
+      ctx.textAlign = "center";
+      fitted(ctx, address.text, 44, 20, wide - 2 * side - 10 * u);
+      ctx.fillText(address.text, width / 2 + 5 * u, top + high * 0.36, wide - 2 * side);
+      ctx.font = `700 ${REEL2.more * u}px ${font}`;
+      ctx.fillStyle = "#ece6da";
+      ctx.fillText(address.more, width / 2 + 5 * u, top + high * 0.74, wide - 2 * side);
+      return;
+    }
+    const cell = now.score ? 190 * u : 10 * u;
+    ctx.fillStyle = colour(now.team);
+    ctx.fillRect(left, top, cell, high);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    if (now.score) {
+      fitted(ctx, now.score, REEL2.score, 40, cell - 24 * u);
+      ctx.fillText(now.score, left + cell / 2, top + high * 0.53);
+    }
+    const at = left + cell + side, space = wide - cell - 2 * side;
+    ctx.textAlign = "left";
+    fitted(ctx, now.name, REEL2.name, REEL2.least, space);
+    ctx.fillText(now.name, at, top + high * (now.more ? 0.38 : 0.53), space);
+    if (now.more) {
+      ctx.font = `700 ${REEL2.more * u}px ${font}`;
+      ctx.fillStyle = "#ece6da";
+      ctx.fillText(now.more, at, top + high * 0.76, space);
+    }
+  }
   const draw = (ctx, ms, part = {}) => {
-    const still = part.hold ?? ms, now = view && view(still), scored = goal(still);
+    const still = part.hold ?? ms, now = view && view(still), scored = reel2 ? null : goal(still);
     if (now) {
       ctx.save();
       ctx.translate(l.left, l.top);
@@ -4414,11 +4711,30 @@ function createOverlay({ size: size2, board, font, colour, credit, goal, view, s
     if (scored) {
       const banner = wrapped(ctx, scored.text), { size: s, lines } = banner;
       ctx.font = letters(s);
-      const wide = Math.min(room, Math.max(...lines.map((t) => ctx.measureText(t).width))) + 44 * u, line2 = s * BANNER.line * u, high = highOf(banner);
+      const wide2 = Math.min(room, Math.max(...lines.map((t) => ctx.measureText(t).width))) + 44 * u, line2 = s * BANNER.line * u, high2 = highOf(banner);
       ctx.fillStyle = colour(scored.team);
-      ctx.fillRect((width - wide) / 2, l.under, wide, high);
+      ctx.fillRect((width - wide2) / 2, l.under, wide2, high2);
       ctx.fillStyle = "#fff";
       lines.forEach((text4, i) => ctx.fillText(text4, width / 2, l.under + 8 * u + line2 * (i + 0.5), room));
+    }
+    const link = !!address && part.link !== void 0 && ms >= part.link, large = reel2 && reel2(still, part);
+    if (large || link) {
+      ctx.save();
+      if (link && !reel2) {
+        const k = l.phone ? 1 : 0.62;
+        ctx.translate(width / 2 * (1 - k), (scored ? l.speed : l.under) - l.under * k);
+        ctx.scale(k, k);
+      }
+      block(ctx, large, link);
+      ctx.restore();
+    }
+    const low = l.phone ? height * (1 - PHONE.bottom) : height - 16 * u, left = l.phone ? width * PHONE.left : 16 * u, right = l.phone ? width * (1 - PHONE.right) : width - 16 * u, high = 76 * u, wide = logo ? high * logo.naturalWidth / logo.naturalHeight : 0;
+    if (logo) ctx.drawImage(logo, right - wide, low - high, wide, high);
+    if (chat) {
+      ctx.save();
+      ctx.scale(u, u);
+      drawChat(ctx, chat.list, still, { x: left / u, bottom: low / u, width: Math.min(460, (right - left - wide) / u - 40), font, colours: chat.colours });
+      ctx.restore();
     }
     const text3 = speed ? speed(ms) : "";
     if (text3) {
@@ -4435,14 +4751,6 @@ function createOverlay({ size: size2, board, font, colour, credit, goal, view, s
         ctx.fillText(text3, w / 2, h * 0.54, w - 10);
       }
       ctx.restore();
-    }
-    if (credit) {
-      ctx.font = `500 ${14 * u}px ${font}`;
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#ffffffb0";
-      ctx.shadowColor = "#000";
-      ctx.shadowBlur = 3 * u;
-      ctx.fillText(credit, width - 14 * u, height - 16 * u, width - 28 * u);
     }
     ctx.restore();
   };
@@ -4480,6 +4788,7 @@ var TEXTS = {
   leaveFull: "Leave full screen",
   position: "Position in the game",
   toLive: "Go to the newest picture",
+  behind: (ms) => "-" + (ms < 59500 ? Math.round(ms / 1e3) + " s" : clock(ms)),
   goal: "GOAL",
   live: "LIVE",
   period: (period, overtime) => overtime ? "OT" : "P" + Math.max(1, period),
@@ -4548,14 +4857,18 @@ var TEXTS = {
     preview: "Preview of the video",
     what: "What to export",
     goals: "Goals",
+    saves: "Saves",
     all: "All",
     none: "None",
+    slow: "Slow-mo",
+    slowFor: (name) => "Slow motion: " + name,
+    looking: "Looking for the saves…",
     count: (n, all) => `${n} of ${all}`,
-    nothing: "Tick at least one goal to make a video.",
+    nothing: "Tick at least one goal or save to make a video.",
     clips: "Saved clips",
     saved: (from, to) => `Clip ${from} to ${to}`,
     noClips: "Clips you make with the scissors are saved here too.",
-    empty: "This game has no goals. Make a clip with the scissors, then you can export it here in any shape.",
+    empty: "This game has no goals or saves. Make a clip with the scissors, then you can export it here in any shape.",
     shape: "Shape",
     shapes: { wide: "PC", tall: "Mobile", square: "Square", custom: "Custom" },
     width: "Width",
@@ -4564,7 +4877,7 @@ var TEXTS = {
     lines: "Quality",
     fps: "Pictures a second",
     show: "In the video",
-    switches: { board: "Scoreboard", goal: "Goal banner", names: "Player names", trail: "Puck trail", ring: "Puck ring", glow: "Puck glow", speed: "Puck speed", slow: "Slow motion after goals" },
+    switches: { board: "Scoreboard", goal: "Goal banner", names: "Player names", trail: "Puck trail", ring: "Puck ring", glow: "Puck glow", speed: "Puck speed", blur: "Motion blur", chat: "Chat", logo: "Logo in the corner", site: "Website at the end", slow: "Slow motion after goals" },
     automatic: "Automatic",
     sum: (time, size2, mb) => `${time} long, ${size2}, about ${mb}`,
     wrong: { side: (l) => `Width and height have to be between ${l.least} and ${l.most}.`, pixels: () => "That is too large. Width times height can be at most 1920 × 1080.", ratio: (l) => `One side can be at most ${l.ratio} times as long as the other.` },
@@ -4579,7 +4892,23 @@ var TEXTS = {
     ready: "Your video",
     made: (time, size2, fps, type) => `${time} long, ${size2}, ${fps} fps, ${type}`,
     download: "Download",
-    again: "Make another one"
+    again: "Make another one",
+    post: (place) => "Post to " + place,
+    postHand: "Your phone asks which app to use. The caption is copied for you to paste.",
+    postSave: "Downloads the video, copies the caption and opens the website.",
+    postStopped: "Not posted.",
+    postSaved: (place) => `The video is in your downloads. Choose it on ${place}.`,
+    postOwn: (place) => `The video is in your downloads. Open ${place} and choose it there.`,
+    captionCopied: "The caption is copied: paste it into your post.",
+    captionBelow: "Copy the caption from here:",
+    captionNone: "The caption could not be loaded.",
+    caption: "Caption",
+    reel: "Reel",
+    reelWhat: "For Instagram and TikTok: starts with the best moment, quick cuts, short replays, 15 to 30 seconds.",
+    link: "Website link at the end",
+    linkMore: "Watch every game in 3D",
+    saveOf: "Save",
+    best: (n, all) => n === all ? "" : `The best ${n} of ${all}. `
   },
   shortcuts: "Keyboard shortcuts",
   shortcutList: [["Space", "Play or pause"], ["← →", "Five seconds back or on"], ["G", "Next goal"], ["Shift G", "Previous goal"], ["H", "Highlights: goals and big saves"], ["< >", "Slower or faster"], ["1 – 5", "Cameras"], ["C", "Make a clip"], ["P", "Events, line-ups and chat"], ["S", "Settings"], ["F", "Full screen"], ["?", "This help"], ["Esc", "Close, or back to the page"]],
@@ -4606,7 +4935,7 @@ var REST = 3e3;
 var WIDE2 = 1100;
 var LIVE_EDGE = 15e3;
 var LIVE = { still: 150, jump: 8e3, over: 4e3, slower: 0.15, faster: 0.25 };
-function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null, clipName = (from) => `clip-${clock(from).replace(":", "-")}.mp4`, store = createStore("rink-viewer"), gameId = "", filmName = "highlights", texts: own2 = {} }) {
+function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null, clipName = (from) => `clip-${clock(from).replace(":", "-")}.mp4`, store = createStore("rink-viewer"), gameId = "", filmName = "highlights", post = null, site = "", logo = "", texts: own2 = {} }) {
   const texts = { ...TEXTS, ...theme.texts, ...own2 }, ui = theme.ui || {}, off = new AbortController(), on = { signal: off.signal };
   for (const [key, value] of Object.entries(ui)) root.style.setProperty("--rv-" + key, value);
   for (const team of ["blue", "red"]) root.style.setProperty("--rv-" + team, theme.teams[team].mark || theme.teams[team].color);
@@ -4621,7 +4950,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     <footer class="rv-bar">
       <div class="rv-settings" role="group" aria-label="${esc(texts.settings)}" hidden></div>
       <div class="rv-settings rv-clip" role="group" aria-label="${esc(texts.clip.title)}" hidden></div>
-      <div class="rv-line"><div class="rv-periods" aria-hidden="true" hidden></div><i class="rv-cut" hidden></i><div class="rv-marks"></div><input class="rv-seek" type="range" min="0" max="1" step="1" value="0" aria-label="${esc(texts.position)}" disabled><div class="rv-tip" hidden></div></div>
+      <div class="rv-line"><div class="rv-periods" aria-hidden="true" hidden></div><i class="rv-cut" hidden></i><div class="rv-marks"></div><input class="rv-seek" type="range" min="0" max="1" step="1" value="0" aria-label="${esc(texts.position)}" disabled><button class="rv-now" type="button" data-do="live" title="${esc(texts.toLive)}" aria-label="${esc(texts.toLive)}" hidden><b hidden></b></button><div class="rv-tip" hidden></div></div>
       <div class="rv-row">
         ${button("play", "play", texts.play, " disabled")}${button("previous", "prev", texts.previousGoal, " disabled")}${button("next", "next", texts.nextGoal, " disabled")}
         <span class="rv-time">0:00 / 0:00</span>
@@ -4637,7 +4966,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     <div class="rv-export" role="dialog" aria-modal="true" aria-label="${esc(texts.film.title)}" tabindex="-1" hidden></div>`;
   const $ = (selector) => root.querySelector(selector), act = (name) => $(`[data-do="${name}"]`), set = (name) => $(`[data-set="${name}"]`);
   const stage = $(".rv-stage"), seek = $(".rv-seek"), speed = set("speed"), camera = set("camera");
-  const banner = $(".rv-goal"), timeText = $(".rv-time"), toLive = act("live");
+  const banner = $(".rv-goal"), timeText = $(".rv-time"), toLive = act("live"), nowDot = $(".rv-now"), nowText = $(".rv-now b");
   const write = (element, text3) => {
     if (element.shown !== text3) {
       element.shown = text3;
@@ -4647,6 +4976,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   let viewer = null, game = null, live = false, alive = true, frameId = 0, time = 0, playing = false, before = 0, stateIndex = 0, snap = true, tour = null, ranges = [];
   let leader = null, following = false;
   const liveAt = (now) => leader ? leader.ms + now - leader.at : null;
+  const lineEnd = () => !live ? game.duration : Math.max(1, time, following ? 0 : leader ? Math.min(liveAt(performance.now()), game.duration) : game.duration - LIVE_EDGE);
   let due = null, again = null;
   let filming = false, trying = null;
   const board = (theme.scoreboard || plainScoreboard)(theme), screen2 = $(".rv-score"), pictures = {};
@@ -4778,7 +5108,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     endTour();
     jump(ms);
     if (start) play(true);
-    picked = event && event.kind !== "save" && event.kind !== "hit" && game.events.find((e) => Math.abs(e.ms - event.ms) < 300) || null;
+    picked = !event ? null : event.kind === "save" ? { kind: "save", ms: event.ms } : event.kind !== "hit" && game.events.find((e) => Math.abs(e.ms - event.ms) < 300) || null;
     if (picked && !live) act("export").hidden = false;
   };
   const goal = (event) => {
@@ -4835,8 +5165,13 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
   };
   const line2 = createTimeline({ element: $(".rv-line"), seek, texts, signal: off.signal, go });
   const lines = createChat({ element: $(".rv-chat") });
-  const bar2 = new ResizeObserver(([entry]) => root.style.setProperty("--rv-bar", Math.round(entry.target.offsetHeight) + "px"));
-  bar2.observe($(".rv-bar"));
+  function cover() {
+    const low = $(".rv-bar").offsetHeight;
+    root.style.setProperty("--rv-bar", low + "px");
+    if (viewer) viewer.cover(low, screen2.hidden ? 0 : screen2.offsetTop + screen2.offsetWidth * board.solid / board.width);
+  }
+  const bar2 = new ResizeObserver(cover);
+  for (const element of [$(".rv-bar"), screen2, stage]) bar2.observe(element);
   let found = null, foundUntil = 0;
   function mark2() {
     const goalsOnly = () => game.events.map((e) => {
@@ -4845,7 +5180,8 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       const { period, overtime, clock: left } = game.states[i] || {};
       return { kind: "goal", start: e.ms, ms: e.ms, team: e.team, name: e.scorer, assists: e.assists, score: e.score, period, overtime, clock: left };
     });
-    line2.show(found ? [...eventsOf(found), ...goalsOnly().filter((e) => e.ms > foundUntil)] : goalsOnly(), game.duration, game.periods);
+    const events = found ? [...eventsOf(found), ...goalsOnly().filter((e) => e.ms > foundUntil)] : goalsOnly(), end = live ? lineEnd() : Infinity;
+    line2.show(events.filter((e) => e.ms <= end), game.duration, game.periods);
   }
   let asked = 0, busyWith = null;
   function lookInto(which) {
@@ -4863,6 +5199,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         for (const s of result.shots) if (s.onTarget && shotTimes[s.team]) shotTimes[s.team].push(s.endMs);
         mark2();
         act("highlights").hidden = live || !highlights().length;
+        exporter.found();
         panel.show(game, result);
         if (!live && game !== which) {
           asked = 0;
@@ -4874,6 +5211,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         if (alive) {
           console.error("[events]", error);
           panel.show(game, void 0);
+          exporter.found();
         }
       }
     );
@@ -4888,7 +5226,6 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     else if (inside) act("settings").focus();
     wake();
   }
-  let credit = "";
   const cut2 = $(".rv-cut"), clipElement = $(".rv-clip");
   const clipBox = createClipBox({ element: clipElement, texts, signal: off.signal, clips: clips2, hooks: {
     duration: () => game.duration,
@@ -4944,12 +5281,15 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       }
     }
   } });
-  function over(said) {
-    const look = getComputedStyle(root), font = look.fontFamily, colour = (team) => look.getPropertyValue("--rv-" + team).trim(), light = (team) => {
+  const chatColours = (look) => {
+    const light = (team) => {
       const c = look.getPropertyValue("--rv-" + team).trim().match(/^#(..)(..)(..)$/);
       return c ? `rgb(${c.slice(1).map((v) => Math.round(parseInt(v, 16) * 0.55 + 255 * 0.45)).join()})` : "#d5d8dc";
     };
-    const colours = { blue: light("blue"), red: light("red"), name: "#d5d8dc", text: "#fff", back: look.backgroundColor };
+    return { blue: light("blue"), red: light("red"), name: "#d5d8dc", text: "#fff", back: look.backgroundColor };
+  };
+  function over(said) {
+    const look = getComputedStyle(root), font = look.fontFamily, colour = (team) => look.getPropertyValue("--rv-" + team).trim(), colours = chatColours(look);
     return (ctx, ms) => {
       const { width, height } = ctx.canvas, scale = width * 0.38 / board.width, view = clipView(ms);
       if (view) {
@@ -4982,15 +5322,6 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         ctx.textAlign = "left";
         ctx.fillText(speed2, x + 10, y + 17);
       }
-      if (credit) {
-        ctx.font = `500 14px ${font}`;
-        ctx.textAlign = "right";
-        ctx.fillStyle = "#ffffffb0";
-        ctx.shadowColor = "#000";
-        ctx.shadowBlur = 3;
-        ctx.fillText(credit, width - 14, height - 16);
-        ctx.shadowBlur = 0;
-      }
       if (said.length) drawChat(ctx, said, ms, { x: 16, bottom: height - 18, width: 460, font, colours });
     };
   }
@@ -5003,12 +5334,12 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     const list = store.get("clips", []);
     store.set("clips", [...Array.isArray(list) ? list : [], { game: gameId, from, to }].slice(-100));
   }
-  function filmStage({ size: size2, camera: which, show: on2, film }) {
+  const badge = logo ? Object.assign(new Image(), { src: logo }) : null;
+  function filmStage({ size: size2, camera: which, show: on2, film, reel: asReel = false, link = false }) {
     const look = getComputedStyle(root), auto = which === "auto";
     const draw = createOverlay({
       size: size2,
       board,
-      credit,
       font: look.fontFamily,
       colour: (team) => look.getPropertyValue("--rv-" + team).trim(),
       view: on2.board ? (ms) => clipView(ms, true) : null,
@@ -5016,38 +5347,64 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
         const e = on2.goal && scoredAt(ms);
         return e ? { team: e.team, text: goalText(e) } : null;
       },
+      reel: asReel ? reelText : null,
+      chat: on2.chat && lines.list.length ? { list: lines.list, colours: chatColours(look) } : null,
+      logo: on2.logo && badge && badge.naturalWidth ? badge : null,
+      address: link && site ? { text: site, more: texts.film.linkMore } : "",
+      gold: look.getPropertyValue("--rv-accent").trim() || void 0,
       speed: on2.speed ? shotSpeedAt : null,
       banners: game.events.filter((e) => film.some((p) => e.ms > p.from - 4e3 && e.ms < p.to)).map(goalText)
     }), { free, safe } = draw.layout;
     return { draw, begin(part) {
       const { from, to } = part.whole || part;
-      useCamera(auto ? "broadcast" : which);
-      viewer.film(size2, { camera: auto ? "auto" : which.split("|")[0], free, safe, show: on2, from, to });
+      const own3 = part.speed ? which === "behind" ? "broadcast" : "behind" : auto ? "broadcast" : which;
+      useCamera(own3);
+      viewer.film(size2, { camera: auto && !part.speed ? "auto" : own3.split("|")[0], free, safe, show: on2, from, to });
     } };
   }
   const goalsOf = () => game.events.filter((e) => e.type === "goal");
+  const reelText = (ms, { item } = {}) => !item || ms < item.ms ? null : { team: item.team, name: item.name, more: item.kind === "goal" ? item.more : texts.film.saveOf, score: item.score ? `${item.score.blue}:${item.score.red}` : "" };
   const exporter = createExportBox({ element: exportElement, texts, signal: off.signal, hooks: {
     store,
+    post,
     close: () => openExport(false),
     saved: () => savedClips().length > 0,
     choices() {
-      const when = (e) => {
-        const s = [...game.states].reverse().find((s2) => s2.ms <= e.ms) || {};
+      const at = (ms) => [...game.states].reverse().find((s) => s.ms <= ms) || {}, when = (ms) => {
+        const s = at(ms);
         return `${texts.period(s.period, s.overtime)}${s.clock == null ? "" : " " + clock(s.clock * 1e3)}`;
       };
+      const goals = goalsOf().map((e, n) => {
+        const scorer = e.scorer || texts.noScorer, assists = e.assists.length ? texts.assists(e.assists) : e.scorer ? texts.noAssist : "";
+        return { id: "goal-" + (n + 1), kind: "goal", event: e, ms: e.ms, team: e.team, score: e.score, name: scorer, more: assists, when: when(e.ms), said: [`${e.score.blue}:${e.score.red} ${scorer}`, teamName(e.team), assists, when(e.ms)].filter(Boolean).join(", ") };
+      });
+      const saves = !found ? [] : found.shots.filter((s) => s.result === "saved").map((s, n) => {
+        const team = s.team === "blue" ? "red" : "blue", name = s.by && s.by.name || texts.unknown, more = [s.name ? texts.shotBy(s.name) : "", s.speed ? texts.speedOf(s.speed) : ""].filter(Boolean).join(", ");
+        return { id: "save-" + (n + 1), kind: "save", event: s, ms: s.endMs ?? s.ms, team, name, more, when: when(s.ms), said: [texts.saveMark, name, teamName(team), more, when(s.ms)].filter(Boolean).join(", ") };
+      });
       return {
-        goals: goalsOf().map((e, n) => {
-          const scorer = e.scorer || texts.noScorer, assists = e.assists.length ? texts.assists(e.assists) : e.scorer ? texts.noAssist : "";
-          return { n, ms: e.ms, team: e.team, score: e.score, scorer, assists, when: when(e), said: [`${e.score.blue}:${e.score.red} ${scorer}`, teamName(e.team), assists, when(e)].filter(Boolean).join(", ") };
-        }),
+        goals,
+        saves,
+        looking: !!analyse && !found && !!busyWith,
         clips: savedClips().map((c) => ({ key: `clip-${Math.floor(c.from / 1e3)}s-${Math.round((c.to - c.from) / 1e3)}s`, name: texts.film.saved(clock(c.from), clock(c.to)), parts: [{ from: c.from, to: c.to }] }))
       };
     },
-    goalParts: (numbers) => {
-      const goals = goalsOf();
-      return onlyPlay(stretches(numbers.map((n) => goals[n]), [], game.duration), goals, game.states, game.tracks.filter((t) => t.kind === "puck"));
+    // items: what choices() gave, in order of time. slow: those that come again in slow motion.
+    parts(items, slow) {
+      const of = (kind2) => items.filter((i) => i.kind === kind2).map((i) => i.event);
+      return withAgain(onlyPlay(stretches(of("goal"), of("save"), game.duration), goalsOf(), game.states, game.tracks.filter((t) => t.kind === "puck")), slow, game.duration);
     },
-    parts: (parts2, slow, numbers = null) => slow ? withAgain(parts2, goalsOf().filter((_, n) => !numbers || numbers.includes(n)), game.duration) : parts2,
+    reel(items) {
+      const worth = worthOf(goalsOf()), pucks = game.tracks.filter((t) => t.kind === "puck");
+      const near = (item, before2, after) => onlyPlay([{ from: Math.max(0, item.ms - before2), to: Math.min(game.duration, item.ms + after) }], item.kind === "goal" ? [item.event] : [], game.states, pucks)[0];
+      const hard = (s) => s.speed && s.distance != null ? Math.max(0, 0.6 - s.distance / s.speed) * 10 : 0;
+      return reel(items.map((i) => Object.assign(Object.create(i), { worth: i.kind === "goal" ? worth.get(i.event) || 10 : 5 + hard(i.event) })), near, game.duration);
+    },
+    site,
+    logo: !!badge,
+    hasChat: () => lines.list.length > 0,
+    blur: () => !!settings.values.blur,
+    clipParts: (parts2, slow) => slow ? withAgain(parts2, goalsOf(), game.duration) : parts2,
     hasSpeed: !!analyse,
     cameras: () => [["auto", texts.film.automatic], ...[...camera.options].filter((o) => o.value !== "free").map((o) => [o.value, o.textContent])],
     fileName: (key, { width, height, type }) => `${filmName}-${key}-${width}x${height}.${type}`,
@@ -5062,10 +5419,10 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       };
     },
     async film({ make, drawn: drawn2, camera: which, show: on2, ...what }) {
-      const stage2 = filmStage({ size: what.size, camera: which, show: on2, film: what.parts }), font = getComputedStyle(root).fontFamily;
+      const stage2 = filmStage({ size: what.size, camera: which, show: on2, film: what.parts, reel: what.reel, link: what.link }), font = getComputedStyle(root).fontFamily;
       filming = true;
       try {
-        await Promise.race([Promise.allSettled([board.ready, ...[800, 500].map((w) => document.fonts.load(`${w} 20px ${font}`))]), new Promise((r) => setTimeout(r, 4e3))]);
+        await Promise.race([Promise.allSettled([board.ready, on2.logo && badge && badge.decode(), ...[800, 700, 500].map((w) => document.fonts.load(`${w} 20px ${font}`))]), new Promise((r) => setTimeout(r, 4e3))]);
         for (let i = 0; !found && busyWith && alive && i < 200 && !what.signal.aborted; i++) await new Promise((r) => setTimeout(r, 100));
         return await make({ viewer, begin: stage2.begin, draw(ctx, ms, part) {
           stage2.draw(ctx, ms, part);
@@ -5085,10 +5442,10 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       openSettings(false);
       openClip(false);
       endAgain();
-      const only = !tour && picked && time >= picked.ms - 12e3 && time <= picked.ms + 12e3 ? goalsOf().indexOf(picked) : -1;
+      const only = !tour && picked && time >= picked.ms - 12e3 && time <= picked.ms + 12e3 ? picked : null;
       beforeExport = { time, playing, tour };
       play(false);
-      exporter.open(only < 0 ? null : only);
+      exporter.open(only);
       exportElement.focus();
     } else {
       exporter.close();
@@ -5149,7 +5506,11 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     const b = event.target.closest("[data-do]");
     if (b && !filming && (game || ["close", "full", "panel", "settings", "help"].includes(b.dataset.do))) DO[b.dataset.do]();
   }, on);
-  seek.addEventListener("input", () => go(Number(seek.value)), on);
+  seek.addEventListener("input", () => {
+    const ms = Number(seek.value);
+    if (live && leader && ms >= Number(seek.max) - 1e3) DO.live();
+    else go(ms);
+  }, on);
   camera.addEventListener("change", () => {
     if (viewer) {
       endAgain();
@@ -5309,7 +5670,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
     event.preventDefault();
     viewer.cameras.zoom(Math.exp(event.deltaY * 1e-3));
   }, { passive: false, ...on });
-  let remake = null, lostAt = 0, remade = 0;
+  let remake = null, lostAt = 0, remade = 0, gone = null;
   function mend(now) {
     if (!viewer.lost) {
       lostAt = 0;
@@ -5323,11 +5684,17 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       $(".rv-note").hidden = false;
       return true;
     }
-    viewer.dispose();
+    if (gone !== viewer) {
+      gone = viewer;
+      viewer.dispose();
+    }
     remake().then((made2) => {
       if (!alive) return made2.dispose();
       viewer = made2;
+      gone = null;
+      $(".rv-note").hidden = true;
       settings.use(viewer);
+      cover();
       viewer.setGame(game);
       useCamera(camera.value);
       snap = true;
@@ -5335,10 +5702,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       exporter.renew();
     }, (error) => {
       console.error("[graphics]", error);
-      if (alive) {
-        $(".rv-note").textContent = texts.graphics;
-        $(".rv-note").hidden = false;
-      }
+      if (alive) lostAt = performance.now() + 1500;
     });
     return true;
   }
@@ -5426,9 +5790,16 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       banner.dataset.team = scored.team;
       write(banner, goalText(scored));
     }
+    const end = lineEnd(), late = live && !following ? end - time : 0;
+    if (Number(seek.max) !== Math.ceil(end)) seek.max = String(Math.ceil(end));
     if (document.activeElement !== seek || playing) seek.value = String(time);
-    seek.parentElement.style.setProperty("--at", (time / game.duration * 100).toFixed(2) + "%");
-    const said = clock(time) + " / " + clock(game.duration);
+    line2.at(time, end);
+    if (live) {
+      nowDot.classList.toggle("behind", late >= 1e3);
+      nowText.hidden = late < 2e3;
+      if (late >= 2e3) write(nowText, texts.behind(late));
+    }
+    const said = clock(time) + " / " + clock(end);
     if (timeText.shown !== said) seek.setAttribute("aria-valuetext", said);
     write(timeText, said);
     const speedText = speedAt(again ? again.ms : time), at = speedText && viewer.puckAt(), label = $(".rv-speed");
@@ -5454,13 +5825,13 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       if (last && state.ms - last[1] < 50) last[1] = end;
       else ranges.push([state.ms, end]);
     });
-    seek.max = String(game.duration);
     act("previous").disabled = act("next").disabled = !game.events.length;
     if (live) act("export").hidden = true;
     act("goals").hidden = live || !game.events.length;
     act("highlights").hidden = live || !game.events.length && !(found && bigSaves(found.shots).length);
     listPlayers();
-    toLive.hidden = !live;
+    toLive.hidden = nowDot.hidden = !live;
+    root.classList.toggle("rv-is-live", live);
     act("clip").hidden = live || game.duration < LENGTH.min;
     getLogos();
     mark2();
@@ -5499,7 +5870,6 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       $(".rv-note").hidden = !text3;
     },
     credit(text3) {
-      credit = text3;
       const p = document.createElement("p");
       p.className = "rv-credit";
       p.textContent = text3;
@@ -5510,6 +5880,7 @@ function createPlayer({ root, theme, close, analyse = null, clips: clips2 = null
       viewer = made2;
       remake = again2;
       settings.use(viewer);
+      cover();
       update(first, isLive);
       for (const control of [seek, act("play")]) control.disabled = false;
       useCamera(camera.value);
@@ -5558,7 +5929,7 @@ function createAnalyst(url) {
   return {
     analyse(game) {
       if (!worker) start();
-      const moved = [], copy = (list, size2, Type) => {
+      const moved = [], copy2 = (list, size2, Type) => {
         const c = list ? Type.from(list.slice(0, size2)) : null;
         if (c) moved.push(c.buffer);
         return c;
@@ -5567,10 +5938,10 @@ function createAnalyst(url) {
         kind: t.kind,
         player: t.player,
         count: t.count,
-        times: copy(t.times, t.count, Float64Array),
-        position: copy(t.position, t.count * 3, Float32Array),
-        rotation: copy(t.rotation, t.count * 4, Float32Array),
-        state: copy(t.state, t.count * 3, Int16Array)
+        times: copy2(t.times, t.count, Float64Array),
+        position: copy2(t.position, t.count * 3, Float32Array),
+        rotation: copy2(t.rotation, t.count * 4, Float32Array),
+        state: copy2(t.state, t.count * 3, Int16Array)
       }));
       const { duration, states, events, rink, nets, puck } = game, id = ++last;
       return new Promise((resolve, reject) => {
@@ -6013,8 +6384,10 @@ var mhl_default = {
     sky: "night-sky.webp",
     names: { christmas: "Christmas", autumn: "Autumn", halloween: "Halloween" },
     start: "christmas",
-    glass: { material: "Glass", not: /Barier/, color: "#ffffff", opacity: 0.13 },
+    glass: { material: "Glass", not: /Barier/, color: "#ffffff", opacity: 0.2 },
     // the mod gives the panes the game's clear glass
+    // what matt things reflect, measured on the darkest trees in the game: next to the rink and, from so many metres on, further away
+    shine: { near: [0.32, 0.32, 0.3], far: [0.25, 0.35, 0.45], from: [9, 15] },
     distant: /Pine|Halloween_Tree/
     // left out far away on slow devices
   },
@@ -6083,6 +6456,7 @@ function chatFeed(id, player, open) {
     }
   };
 }
+var gameName = ({ teams, pugNumber }) => teams && teams.blue && teams.red ? `${teams.blue.name} vs ${teams.red.name}` : pugNumber ? "PUG #" + pugNumber : "a PUG";
 var wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 var clips = (id) => ({
   account: async () => {
@@ -6115,6 +6489,7 @@ var clips = (id) => ({
   })
 });
 function openReplay({ root, query, close }) {
+  const known = { game: "a PUG" };
   const analyst = createAnalyst("/replay-analysis.js"), player = createPlayer({
     root,
     theme: mhl_default,
@@ -6123,11 +6498,14 @@ function openReplay({ root, query, close }) {
     store: choices(),
     clips: query.get("id") ? clips(query.get("id")) : null,
     gameId: query.get("id") || "",
+    site: "mhlwebsite.rtstudios.uk",
+    logo: "/logo.webp",
+    post: { game: () => known.game, captions: () => getJson("/api/auto-post") },
     filmName: `mhl-${String(query.get("id")).slice(0, 8)}`,
     clipName: (from) => `mhl-clip-${String(query.get("id") || query.get("live")).slice(0, 8)}-${Math.floor(from / 1e3)}s.mp4`
   });
   let open = true;
-  watch(player, query, () => open).catch((error) => {
+  watch(player, query, () => open, known).catch((error) => {
     console.error("[replay]", error);
     if (open) player.note("The replay stopped because of an error. Reload the page to try again.");
   });
@@ -6137,7 +6515,7 @@ function openReplay({ root, query, close }) {
     analyst.stop();
   } };
 }
-async function watch(player, query, open) {
+async function watch(player, query, open, known) {
   let live = !!query.get("live"), replay = null, entry = null, feed = null, moment = null;
   const id = query.get("live") || query.get("id");
   try {
@@ -6183,6 +6561,7 @@ async function watch(player, query, open) {
   }
   if (!open()) return viewer.dispose();
   if (viewer.usesModels && mhl_default.credit) player.credit(mhl_default.credit);
+  if (entry) known.game = gameName(entry);
   const sure = entry && entry.teams || {}, teams = Object.fromEntries(["blue", "red"].map((t) => [t, sure[t] ? { name: sure[t].name, color: sure[t].color, logo: sure[t].logo } : { name: mhl_default.teams[t].name }]));
   let convert = mhlAdapter();
   const game = convert(replay, { live, teams });
@@ -6220,5 +6599,6 @@ async function watch(player, query, open) {
   }
 }
 export {
+  gameName,
   openReplay
 };

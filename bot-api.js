@@ -1,6 +1,6 @@
 // Everything the Discord PUG bot needs, in its own files under DATA_DIR/bot, so data.json and
 // the rest of the site do not change shape:
-//   links.json    Steam ID -> Discord ID, and by: how the link was made (login, code, signup, staff; older links do
+//   links.json    Steam ID -> Discord ID, and by: how the link was made (login, code, join, signup, staff; older links do
 //                 not say). Made by Discord's login (discord-login.js), by the player's own click on their signup in Discord, by a Steam sign-in plus a /link code, or by staff
 //   games.json    the last finished games (who was on which side, score), for match results
 //   ratings.json  PUG MMR per Discord account, as the bot last sent it
@@ -21,7 +21,7 @@ const DISCORD_ID = /^\d{5,25}$/;
 const username = typed => String(typed || '').trim().replace(/^@/, '').toLowerCase();
 const USERNAME = /^[a-z0-9._]{2,32}$/;
 
-module.exports = function createBotApi({ folder, apiKey, loginReady = () => false, signedIn = () => new Set(), savePugs = () => false }) {
+module.exports = function createBotApi({ folder, apiKey, loginReady = () => false, signedIn = () => new Set(), savePugs = () => false, recording = () => [] }) {
   const cache = new Map();
   let mmrCache = null;
   const codes = new Map(); // code -> { discordId, discordName, expires }
@@ -70,7 +70,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     for (const [steamId, link] of Object.entries(all))
       if (test(steamId, link)) delete all[steamId];
   };
-  // by: 'login' and 'code' prove both accounts, 'signup' only that the Discord username is the one on the signup.
+  // by: 'login', 'code' and 'join' (their own link to a PUG's server plus a Steam sign-in) prove both accounts, 'signup' only that the Discord username is the one on the signup.
   const link = (steamId, discordId, by) => {
     const all = links();
     if (all[steamId]) {
@@ -179,7 +179,8 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
     const route = req.method + ' ' + pathname;
     let body = {};
     try { if (req.method !== 'GET') body = JSON.parse(await readBody(req, 500_000) || '{}') || {}; } catch { send(res, 400, { error: 'Invalid request.' }); return true; }
-    if (route === 'POST /api/bot/link-code') {
+    if (route === 'GET /api/bot/recording') send(res, 200, { servers: recording() }); // can the game servers record? see replay-room.js
+    else if (route === 'POST /api/bot/link-code') {
       if (!DISCORD_ID.test(body.discordId)) send(res, 400, { error: 'The Discord ID is invalid.' });
       else send(res, 200, {
         code: createCode(body.discordId, String(body.discordName || '').slice(0, 60)),
@@ -219,7 +220,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
       if (!Array.isArray(body.players)) send(res, 400, { error: 'No players.' });
       else { saveRatings(body.players); send(res, 200, { ok: true }); }
     } else if (route === 'PUT /api/bot/pug-servers') {
-      if (savePugs(body.pugs)) send(res, 200, { ok: true });
+      if (savePugs(body.pugs)) send(res, 200, { ok: true, personal: true }); // personal: every player's own key is understood
       else send(res, 400, { error: 'The list of PUG servers is invalid.' }); // says nothing about what is in it
     } else send(res, 404, { error: 'Not found' });
     return true;
@@ -257,6 +258,7 @@ module.exports = function createBotApi({ folder, apiKey, loginReady = () => fals
   };
 
   return {
-    handleBot, handlePlayer, link, discordOf: steamId => (linkOf(steamId) || {}).discordId || '', recordGames, captainSetDate, mmrBySteamId,
+    handleBot, handlePlayer, link, discordOf: steamId => (linkOf(steamId) || {}).discordId || '',
+    steamOf: discordId => (Object.entries(links()).find(([, link]) => link.discordId === discordId) || [])[0] || '', recordGames, captainSetDate, mmrBySteamId,
   };
 };

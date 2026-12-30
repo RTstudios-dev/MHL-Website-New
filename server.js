@@ -349,6 +349,7 @@ const STATIC = {
   '/replay-viewer.js': ['replay-viewer.js', JS],
   '/replay-viewer.css': ['replay-viewer.css', 'text/css; charset=utf-8'],
   '/replay-analysis.js': ['replay-analysis.js', JS],
+  '/admin-replays.js': ['admin-replays.js', JS],
   '/viewer-open.js': ['viewer-open.js', JS],
   '/live-section.js': ['live-section.js', JS],
   '/three.module.min.js': ['three.module.min.js', JS],
@@ -5616,10 +5617,11 @@ const handleStatsPush = async (req, res) => {
 const createPugJoin = require('./pug-join');
 const pugJoin = createPugJoin({
   send: (...args) => send(...args), readBody: (...args) => readBody(...args), requestOrigin: req => requestOrigin(req), playerSession: req => playerSession(req),
-  discordOf: steamId => botApi.discordOf(steamId), currentSandbox, allow: req => allowPublic(publicLimitKey('pug-join', req), 30, 10 * 60 * 1000),
+  discordOf: steamId => botApi.discordOf(steamId), steamOf: discordId => botApi.steamOf(discordId), discordHere: req => discordLogin.whoIs(req),
+  link: (steamId, discordId) => botApi.link(steamId, discordId, 'join'), loginReady: () => discordLogin.ready(), currentSandbox, allow: req => allowPublic(publicLimitKey('pug-join', req), 30, 10 * 60 * 1000),
 });
 const botApi = require('./bot-api')({
-  savePugs: pugs => pugJoin.save(pugs),
+  savePugs: pugs => pugJoin.save(pugs), recording: () => replayRoutes.recording(),
   folder: path.join(DATA_DIR, 'bot'), apiKey: String(process.env.MHL_BOT_API_KEY || '').trim(), loginReady: () => discordLogin.ready(), signedIn: () => signedInSteamIds(),
 });
 const discordLogin = require('./discord-login')({
@@ -5628,11 +5630,14 @@ const discordLogin = require('./discord-login')({
   send: (...args) => send(...args), readBody: (...args) => readBody(...args), requestOrigin: req => requestOrigin(req), getCookie, playerSession: req => playerSession(req),
   currentSandbox, allow: req => allowPublic(publicLimitKey('discord-login', req), 30, 10 * 60 * 1000),
 });
+// A game has just ended: its stats are fetched now, not up to a minute later, so that its match page is there with its replay.
+let statsSoon = () => {};
+const autoPost = require('./auto-post')({ dataDir: DATA_DIR, send: (...args) => send(...args), readBody: (...args) => readBody(...args), isAdmin: req => isAdmin(req), sandboxed: () => !!currentSandbox() });
 const replayRoutes = require('./replay-routes')({
   dataDir: DATA_DIR, env: process.env, readData: () => readData(), send: (...args) => send(...args),
   readBody: (...args) => readBody(...args), allowPublic, limitKey: publicLimitKey, safeEq,
   countEgress: (...args) => { if (typeof countEgress === 'function') countEgress(...args); }, steamIdOf: signup => signupSteamId(signup), playerSession: req => playerSession(req),
-  scorersOf: (data, id) => topScorersOf(data, id), sandboxed: () => !!currentSandbox(), isAdmin: req => isAdmin(req),
+  scorersOf: (data, id) => topScorersOf(data, id), shotsOf: id => matchHistory.shots(id), onReplay: () => statsSoon(), sandboxed: () => !!currentSandbox(), isAdmin: req => isAdmin(req),
 });
 const clips = require('./clips')({
   dataDir: DATA_DIR, env: process.env, send: (...args) => send(...args), readBody: (...args) => readBody(...args), playerSession: req => playerSession(req), isAdmin: req => isAdmin(req),
@@ -5677,6 +5682,7 @@ const handleRequest = async (req, res) => {
     if (require('./viewer-files')(req, res, url.pathname)) return;
     if (await replayRoutes.handle(req, res, p, url)) return;
     if (await clips.handle(req, res, p, url)) return;
+    if (await autoPost(req, res, p)) return;
     if (matchHistory.handle(req, res, p, url)) return;
     if (await botApi.handleBot({ req, res, pathname: p, url, send, readBody, directory: () => botDirectory(readData()), readData, steamIdOf: signupSteamId, factsOf: matchHistory.facts })) return;
     if (await botApi.handlePlayer({ req, res, pathname: p, send, readBody, playerSession, currentSandbox, requestOrigin,
@@ -8871,6 +8877,8 @@ if (statsSftpConfig) {
   });
   setTimeout(runPoll, 5000).unref();
   setInterval(runPoll, statsSftpConfig.pollSeconds * 1000).unref();
+  let again = [];
+  statsSoon = () => { again.forEach(clearTimeout); again = [500, 5000, 15000].map(ms => setTimeout(runPoll, ms)); again.forEach(timer => timer.unref()); };
 } else {
   console.log('[MHL stats SFTP] Disabled; MHL_STATS_SFTP_CONFIG is not set.');
 }

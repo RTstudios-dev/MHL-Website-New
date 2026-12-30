@@ -1,6 +1,6 @@
 // "Link my account": Discord's own login instead of a code. Discord says who somebody is and which Steam accounts they
 // have connected; one that Discord has verified is linked at once, otherwise a Steam sign-in follows.
-//   /auth/discord            off to Discord (?from=profile: "Connect Discord" on the player page)
+//   /auth/discord            off to Discord (?from=profile: "Connect Discord" on the player page; ?return=/pug/<number>: back to that page)
 //   /auth/discord/callback   back again; the address registered in Discord's developer portal
 //   /api/player/discord/login   what the player page shows next; POST picks one of several Steam accounts
 // Asks for "identify" and "connections" only. The access token is used for two questions, given back and never stored;
@@ -14,6 +14,7 @@ const WAIT_MS = 10 * 60 * 1000;
 const PAGE = '/player-login?discord=1';
 const COOKIE = 'mhl_discord';
 const STEAM_ID = /^7656119\d{10}$/;
+const BACK = /^\/pug\/[A-Za-z0-9-]{1,32}$/; // the only pages it goes back to
 
 // A file only the website can read, with MHL_DISCORD_CLIENT_ID= and MHL_DISCORD_CLIENT_SECRET=. Read each time: no restart needed.
 const readSettings = file => {
@@ -55,7 +56,7 @@ module.exports = function createDiscordLogin({ settingsFile, link, nameOf, send,
   // Links and says how it went. A link that exists already is never replaced.
   const finish = (entry, steamId, steamName) => {
     const { conflict } = link(steamId, entry.discordId);
-    return { step: conflict ? conflict + '-taken' : 'done', discordName: entry.discordName, steamName: steamName || nameOf(steamId) || steamId };
+    return { step: conflict ? conflict + '-taken' : 'done', discordId: entry.discordId, discordName: entry.discordName, steamName: steamName || nameOf(steamId) || steamId };
   };
 
   const callback = async (req, res, url, origin) => {
@@ -63,7 +64,9 @@ module.exports = function createDiscordLogin({ settingsFile, link, nameOf, send,
     // The answer must belong to a login this browser started: a link prepared by somebody else ends here.
     if (!found || found.entry.step !== 'login' || state !== found.token) return go(res, PAGE, cookie(origin, start({ step: 'expired' })));
     waiting.delete(found.token);
-    const next = entry => go(res, PAGE, cookie(origin, start(entry)));
+    // From a PUG's page: back there as soon as it is known who they are. That page asks for Steam if it still has to.
+    const { back } = found.entry;
+    const next = entry => go(res, back && ['done', 'steam', 'discord-taken'].includes(entry.step) ? back : PAGE, cookie(origin, start({ ...entry, ...(back ? { back } : {}) })));
     const code = url.searchParams.get('code');
     if (!code) return next({ step: url.searchParams.get('error') === 'access_denied' ? 'cancelled' : 'failed' });
     const settings = readSettings(settingsFile);
@@ -120,7 +123,7 @@ module.exports = function createDiscordLogin({ settingsFile, link, nameOf, send,
     if (pathname === '/auth/discord/callback') return callback(req, res, url, origin);
     const settings = readSettings(settingsFile);
     if (!settings) return go(res, PAGE, cookie(origin, start({ step: 'off' })));
-    const token = start({ step: 'login', profile: url.searchParams.get('from') === 'profile' });
+    const token = start({ step: 'login', profile: url.searchParams.get('from') === 'profile', ...(BACK.test(url.searchParams.get('return') || '') ? { back: url.searchParams.get('return') } : {}) });
     return go(res, 'https://discord.com/oauth2/authorize?' + new URLSearchParams({
       client_id: settings.id, response_type: 'code', redirect_uri: origin + '/auth/discord/callback', scope: 'identify connections', state: token,
     }), cookie(origin, token));
@@ -134,5 +137,8 @@ module.exports = function createDiscordLogin({ settingsFile, link, nameOf, send,
     return PAGE;
   };
 
-  return { handle, steamDone, ready: () => !!readSettings(settingsFile) };
+  // The Discord account somebody has just logged in with here, for the page of a PUG.
+  const whoIs = req => { const found = find(req); return found && found.entry.step !== 'login' && found.entry.discordId || ''; };
+
+  return { handle, steamDone, whoIs, ready: () => !!readSettings(settingsFile) };
 };

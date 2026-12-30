@@ -50,11 +50,11 @@ module.exports = function createClips({ dataDir, env, send, readBody, playerSess
       if (listen && Number(req.headers['content-length']) <= MAX_FILE + MAX_POSTER) await new Promise(done => { const timer = setTimeout(done, 20000); req.on('end', done).on('close', done).on('error', done).once('close', () => clearTimeout(timer)).resume(); });
       return send(res, status, { error: message }, 'application/json', { Connection: 'close' });
     };
+    const player = playerSession(req);
+    listen = !!player;
     if (off || sandboxed()) return refuse(503, 'Sharing clips is switched off.');
     if (!allowPublic(limitKey('clips', req), 30, 10 * 60 * 1000)) return refuse(429, 'Too many requests. Try again shortly.');
-    const player = playerSession(req);
     if (!player) return refuse(401, 'Sign in with Steam to share clips.');
-    listen = true;
     // A page of another website cannot send this type without asking first, and is told no.
     if (req.headers['content-type'] !== 'application/x-mhl-clip') return refuse(415, 'That is not a clip.');
     const size = Number(req.headers['content-length']), poster = Number(url.searchParams.get('poster')), game = String(url.searchParams.get('game') || ''), from = Number(url.searchParams.get('from'));

@@ -22,7 +22,7 @@ const replayChat = require('./replay-chat');
 const MB = 1024 * 1024, MAX_FILE = 30 * MB, MAX_PART = 4 * MB;
 const positive = (value, fallback) => Number(value) > 0 ? Number(value) : fallback;
 
-module.exports = function createReplayRoutes({ dataDir, env, readData, send, readBody, allowPublic, limitKey, safeEq, countEgress, steamIdOf, playerSession = () => null, scorersOf = null, sandboxed = () => false, isAdmin = () => false }) {
+module.exports = function createReplayRoutes({ dataDir, env, readData, send, readBody, allowPublic, limitKey, safeEq, countEgress, steamIdOf, playerSession = () => null, scorersOf = null, shotsOf = () => null, onReplay = () => {}, sandboxed = () => false, isAdmin = () => false }) {
   const apiKey = String(env.MHL_REPLAY_API_KEY || '').trim();
   const off = env.MHL_REPLAYS === 'off';
   const folder = path.join(dataDir, 'replays');
@@ -88,8 +88,8 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
       })),
     };
   };
-  if (!off) createReplayFolders({
-    setting: env.MHL_REPLAY_FOLDERS, store, live, maxFileBytes: MAX_FILE,
+  const folders = off ? null : createReplayFolders({
+    setting: env.MHL_REPLAY_FOLDERS, store, live, maxFileBytes: MAX_FILE, onReplay,
     describe: sent => describe(readData(), sent),
     beat: body => { const { meta, players } = describe(readData(), body); return live.heartbeat(body, meta.league, players); },
   });
@@ -117,6 +117,7 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
       const { meta } = describe(readData(), fromHeader(req.headers['x-mhl-replay-meta']));
       const saved = await store.save(req, id, meta);
       live.done(id);
+      onReplay();
       return send(res, 200, { saved: true, duplicate: !saved });
     }
     if (p === '/api/mod/replay-live') {
@@ -150,7 +151,7 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
       if (!scorers.has(id)) scorers.set(id, scorersOf ? scorersOf(data, id) : null);
       return scorers.get(id);
     };
-    const all = replayLists(data, entries, Date.now(), scorer);
+    const all = replayLists(data, entries, Date.now(), scorer, shotsOf);
     const fresh = { of: all.of, visitors: { top: all.top(), top30: all.top30(), last: all.last(), season2: all.season2() } };
     if (!testing) made = { key, at: Date.now(), lists: fresh };
     return fresh;
@@ -163,6 +164,21 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
     const hidden = hiddenChat.of(id);
     if (staff) return { recorded: true, hidden: hidden.all, messages: said.map(m => hidden.messages.has(m.n) ? { ...m, hidden: true } : m) };
     return { recorded: true, messages: hidden.all ? [] : said.filter(m => !hidden.messages.has(m.n)) };
+  };
+  // Staff delete a replay, and can bring it back. Only the replay: the game and its statistics stay.
+  const forCleaning = async (req, res) => {
+    if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
+    const answer = () => send(res, 200, { replays: replayLists.forStaff(store.list()), removed: replayLists.forStaff(store.listRemoved()) }, 'application/json', { 'Cache-Control': 'private, no-store' });
+    if (req.method !== 'POST') return answer();
+    if (sandboxed()) return send(res, 403, { error: 'Replays are not part of the sandbox.' });
+    let body;
+    try { body = JSON.parse(await readBody(req, 1000) || '{}') || {}; } catch { return send(res, 400, { error: 'Invalid request.' }); }
+    const id = String(body.id || '');
+    if (!/^[0-9a-f]{32}$/.test(id) || typeof body.removed !== 'boolean') return send(res, 400, { error: 'Choose a replay.' });
+    if (!store.setRemoved(id, body.removed)) return send(res, 404, { error: 'That replay does not exist any more.' });
+    made = { key: '' };
+    console.log(`[replay] Staff ${body.removed ? 'deleted' : 'restored'} the replay ${id}.`);
+    return answer();
   };
   const forStaff = async (req, res, url) => {
     if (!isAdmin(req)) return send(res, 401, { error: 'Not logged in' });
@@ -222,11 +238,12 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
   // cannot reach the rest of the website.
   const handle = async (req, res, p, url) => {
     const mod = MOD.has(p) && req.method === 'POST';
-    const staff = p === '/api/admin/replay-chat';
+    const cleaning = p === '/api/admin/replays', staff = cleaning || p === '/api/admin/replay-chat';
     if (!mod && !staff && !(isViewer(p) && (req.method === 'GET' || req.method === 'HEAD'))) return false;
     try {
       if (off && mod) send(res, 503, { error: 'Replays are switched off.' }, 'application/json', { Connection: 'close' });
       else if (mod) await fromGameServer(req, res, p, url);
+      else if (cleaning) await forCleaning(req, res);
       else if (staff) await forStaff(req, res, url);
       else forViewers(req, res, p, url);
     } catch (error) {
@@ -237,5 +254,5 @@ module.exports = function createReplayRoutes({ dataDir, env, readData, send, rea
     }
     return true;
   };
-  return { handle, store, live };
+  return { handle, store, live, recording: () => folders ? folders.room() : [] };
 };

@@ -125,6 +125,7 @@ select:where(.rv *) {
 }
 .rv-live {
   padding: 0 14px;
+  white-space: nowrap;
 }
 .rv-live i {
   width: 9px;
@@ -169,7 +170,7 @@ select:where(.rv *) {
 .rv-chat {
   position: absolute;
   z-index: 1;
-  bottom: calc(var(--rv-bar,150px) - 10px);
+  bottom: calc(var(--rv-bar,110px) + 8px);
   left: var(--edge);
   display: grid;
   max-width: min(360px, 68cqw);
@@ -199,16 +200,17 @@ select:where(.rv *) {
 .rv-bar {
   position: absolute;
   inset: auto 0 0;
-  padding: 44px var(--edge-right) max(10px, env(safe-area-inset-bottom)) var(--edge);
-  background:
-    linear-gradient(
-      transparent,
-      color-mix(in srgb, var(--surface) 82%, transparent) 44px,
-      var(--surface));
+  padding: 8px var(--edge-right) max(8px, env(safe-area-inset-bottom)) var(--edge);
   pointer-events: none;
+  --edged:0 0 0 1.5px var(--surface);
 }
-.rv-bar > * {
+.rv-line,
+.rv-row > *,
+.rv-settings {
   pointer-events: auto;
+}
+.rv-row {
+  pointer-events: none;
 }
 .rv-line {
   position: relative;
@@ -239,7 +241,8 @@ select:where(.rv *) {
     linear-gradient(
       90deg,
       var(--accent) var(--at),
-      color-mix(in srgb, var(--ink) 26%, transparent) var(--at));
+      color-mix(in srgb, var(--ink) 45%, var(--surface)) var(--at));
+  box-shadow: var(--edged);
 }
 .rv-seek::-moz-range-track {
   height: 5px;
@@ -248,7 +251,8 @@ select:where(.rv *) {
     linear-gradient(
       90deg,
       var(--accent) var(--at),
-      color-mix(in srgb, var(--ink) 26%, transparent) var(--at));
+      color-mix(in srgb, var(--ink) 45%, var(--surface)) var(--at));
+  box-shadow: var(--edged);
 }
 .rv-seek::-webkit-slider-thumb {
   width: 16px;
@@ -258,6 +262,7 @@ select:where(.rv *) {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: var(--edged);
 }
 .rv-seek::-moz-range-thumb {
   width: 16px;
@@ -265,35 +270,41 @@ select:where(.rv *) {
   border: 0;
   border-radius: 50%;
   background: var(--accent);
+  box-shadow: var(--edged);
 }
 .rv-line.parts {
-  margin-bottom: 9px;
+  margin-bottom: 14px;
 }
 .rv-line.parts .rv-seek::-webkit-slider-runnable-track {
   background: none;
+  box-shadow: none;
 }
 .rv-line.parts .rv-seek::-moz-range-track {
   background: none;
+  box-shadow: none;
 }
 .rv-periods {
   position: absolute;
   inset: 0 8px;
+  clip-path: inset(-4px -2px -16px);
   pointer-events: none;
 }
 .rv-periods div {
   position: absolute;
-  inset: 0;
+  inset: 0 auto 0 0;
+  width: var(--long,100%);
 }
 .rv-periods div:not(.gone) i:before {
-  opacity: .38;
+  background: color-mix(in srgb, var(--part) 48%, var(--surface));
+  box-shadow: var(--edged);
 }
 .rv-periods .gone {
-  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+  clip-path: inset(0 calc(100% - var(--gone,0%)) 0 0);
 }
 .rv-periods i {
   position: absolute;
   top: 0;
-  bottom: -9px;
+  bottom: -13px;
   container-type: inline-size;
   font-style: normal;
 }
@@ -306,7 +317,10 @@ select:where(.rv *) {
   height: 5px;
   min-width: 1px;
   border-radius: 2px;
-  background: var(--ink);
+  background: var(--part);
+}
+.rv-periods i {
+  --part:var(--ink);
 }
 .rv-periods i:first-child:before {
   left: 0;
@@ -314,25 +328,27 @@ select:where(.rv *) {
 .rv-periods i:last-child:before {
   right: 0;
 }
-.rv-periods .none:before {
-  opacity: .5;
+.rv-periods .none {
+  --part:color-mix(in srgb,var(--ink) 65%,var(--surface));
 }
-.rv-periods .period:before {
-  background: var(--rv-period,var(--accent));
+.rv-periods .period {
+  --part:var(--rv-period,var(--accent));
 }
-.rv-periods .overtime:before {
-  background: var(--rv-overtime,#a0daf1);
+.rv-periods .overtime {
+  --part:var(--rv-overtime,#a0daf1);
 }
 .rv-periods b {
   position: absolute;
-  right: 0;
   bottom: 0;
-  left: 0;
+  left: 50%;
+  padding: 0 5px;
+  border-radius: var(--corner);
+  background: var(--shade);
+  transform: translateX(-50%);
   color: var(--rv-period,var(--accent));
   font-size: 11px;
   font-weight: 800;
-  line-height: 12px;
-  text-align: center;
+  line-height: 15px;
 }
 .rv-periods .overtime b,
 .rv-tip b.overtime {
@@ -344,15 +360,49 @@ select:where(.rv *) {
 .rv-periods .gone b {
   display: none;
 }
-@container (max-width:27px) {
+@container (max-width:32px) {
   .rv-periods b {
     display: none;
   }
 }
 .rv-marks {
   position: absolute;
-  inset: 0 8px;
+  inset: 0 auto 0 8px;
+  width: calc(var(--long,100%) - 16px*var(--long-part,1));
   pointer-events: none;
+}
+.rv .rv-now {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: -8px;
+  width: 32px;
+  height: 38px;
+}
+.rv-now::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e5484d;
+  box-shadow: var(--edged);
+}
+.rv-now b {
+  position: absolute;
+  right: 4px;
+  bottom: 32px;
+  padding: 1px 6px;
+  border-radius: var(--corner);
+  background: var(--surface);
+  color: #ff8a8d;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
 }
 .rv-marks i {
   position: absolute;
@@ -372,6 +422,12 @@ select:where(.rv *) {
   stroke: #fff;
   stroke-width: 1.6;
 }
+.rv-marks .goal .edge {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
 .rv-marks .save {
   top: 25px;
   width: 6px;
@@ -379,7 +435,7 @@ select:where(.rv *) {
   margin-left: -3px;
   border-radius: 50%;
   background: var(--team);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent);
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2.5px var(--surface);
 }
 .rv-marks .on {
   z-index: 2;
@@ -400,7 +456,6 @@ select:where(.rv *) {
   line-height: 1.35;
   transform: translateX(-50%);
   pointer-events: none;
-  box-shadow: 0 2px 10px #0008;
 }
 .rv-tip.full {
   padding: 8px 12px;
@@ -428,6 +483,9 @@ select:where(.rv *) {
   align-items: center;
   gap: 4px;
 }
+.rv-row > *:not(.rv-gap) {
+  background: var(--shade);
+}
 .rv-button {
   display: grid;
   width: 44px;
@@ -436,24 +494,28 @@ select:where(.rv *) {
   place-items: center;
   border-radius: var(--corner);
 }
-.rv-button:hover:not(:disabled),
-.rv-word:hover,
-.rv select:hover {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+.rv-row > .rv-button:hover:not(:disabled),
+.rv-row > .rv-word:hover,
+.rv-row > select:hover {
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface));
 }
 .rv-button:disabled {
-  opacity: .35;
+  color: color-mix(in srgb, var(--ink) 35%, transparent);
   cursor: default;
 }
-.rv-button[data-do=play] {
+.rv-row > .rv-button[data-do=play] {
   background: var(--accent);
   color: var(--on-accent);
 }
-.rv-button[data-do=play]:hover:not(:disabled) {
+.rv-row > .rv-button[data-do=play]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent) 82%, #fff);
 }
 .rv-time {
+  display: inline-flex;
+  height: 44px;
+  align-items: center;
   padding: 0 10px;
+  border-radius: var(--corner);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -493,17 +555,19 @@ select:where(.rv *) {
   color: var(--ink);
 }
 .rv-credit {
-  margin: 0 0 2px;
-  color: var(--muted);
+  width: fit-content;
+  margin: 0 0 2px auto;
+  padding: 1px 7px;
+  border-radius: var(--corner);
+  background: var(--shade);
+  color: color-mix(in srgb, var(--ink) 80%, var(--surface));
   font-size: 11px;
-  text-align: right;
-  text-shadow: 0 1px 2px #000;
 }
 .rv-settings {
   position: absolute;
   z-index: 4;
   right: var(--edge-right);
-  bottom: calc(100% - 36px);
+  bottom: calc(100% + 8px);
   width: min(330px, calc(100% - 24px));
   max-height: calc(100cqh - 130px);
   overflow: auto;
@@ -511,7 +575,6 @@ select:where(.rv *) {
   border-top: 3px solid var(--accent);
   border-radius: var(--corner);
   background: var(--surface);
-  box-shadow: 0 4px 24px #0009;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
@@ -717,7 +780,7 @@ select:where(.rv *) {
 .rv .rv-again {
   position: absolute;
   z-index: 2;
-  bottom: calc(var(--rv-bar,150px) - 6px);
+  bottom: calc(var(--rv-bar,110px) + 8px);
   left: 50%;
   min-height: 44px;
   padding: 0 16px;
@@ -731,7 +794,7 @@ select:where(.rv *) {
 }
 @media (hover:none), (max-width:620px), (max-height:460px) {
   .rv .rv-again {
-    bottom: calc(var(--rv-bar,150px) - 38px);
+    bottom: calc(var(--rv-bar,110px) + 8px);
   }
   .rv-rest .rv-again {
     bottom: max(12px, env(safe-area-inset-bottom));
@@ -765,7 +828,6 @@ select:where(.rv *) {
   border-top: 3px solid var(--accent);
   border-radius: var(--corner);
   background: var(--surface);
-  box-shadow: 0 4px 30px #000a;
 }
 .rv-help:focus {
   outline: 0;
@@ -813,7 +875,7 @@ select:where(.rv *) {
   position: absolute;
   z-index: 2;
   right: var(--edge-right);
-  bottom: calc(var(--rv-bar,150px) - 6px);
+  bottom: calc(var(--rv-bar,110px) + 8px);
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -894,6 +956,7 @@ select:where(.rv *) {
 .rv-film-form {
   min-height: 0;
   overflow: auto;
+  scroll-padding-bottom: 96px;
   padding: 0 2px 4px 20px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1036,21 +1099,30 @@ select:where(.rv *) {
 .rv-picks li + li {
   border-top: 1px solid var(--line);
 }
-.rv-picks label {
+.rv-picks li {
   --team:var(--rv-red);
+  display: flex;
+  align-items: stretch;
+  border-left: 5px solid var(--team);
+}
+.rv-picks li[data-team=blue] {
+  --team:var(--rv-blue);
+}
+.rv-picks label {
   display: grid;
+  min-width: 0;
   min-height: 46px;
+  flex: 1;
   grid-template-columns: 20px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0 10px;
-  padding: 6px 10px 6px 8px;
-  border-left: 5px solid var(--team);
+  padding: 6px 8px;
   cursor: pointer;
 }
-.rv-picks label[data-team=blue] {
-  --team:var(--rv-blue);
+.rv-picks .rv-saves label {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
 }
-.rv-picks label:hover,
+.rv-picks li:hover,
 .rv-picks .rv-seen {
   background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
@@ -1062,7 +1134,7 @@ select:where(.rv *) {
   outline: 0;
 }
 .rv-picks label > b {
-  min-width: 44px;
+  min-width: 40px;
   color: var(--muted);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1093,6 +1165,32 @@ select:where(.rv *) {
 .rv-picks label > small {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.rv-is-live .rv-credit {
+  margin-left: 0;
+}
+.rv .rv-picks .rv-slow {
+  flex: none;
+  align-self: center;
+  width: 62px;
+  height: 34px;
+  margin-right: 6px;
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+  border-radius: var(--corner);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.rv .rv-picks .rv-slow:hover {
+  color: var(--ink);
+}
+.rv .rv-picks .rv-slow[aria-pressed=true] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.rv-picks .rv-slow:focus-visible {
+  outline-offset: -3px;
 }
 .rv-film-pair {
   display: grid;
@@ -1177,6 +1275,51 @@ select:where(.rv *) {
 }
 .rv-film-form .rv-second {
   margin-top: 12px;
+}
+.rv-post {
+  display: flex;
+  gap: 8px;
+}
+.rv-reel {
+  margin-bottom: 12px;
+}
+.rv-reel input {
+  flex: none;
+}
+.rv-reel[hidden],
+.rv-reel [hidden] {
+  display: none;
+}
+.rv-reel .rv-choice > span,
+.rv-reel .rv-choice small {
+  white-space: normal;
+}
+.rv-as-reel .rv-slow,
+.rv-as-reel [data-switch=site],
+.rv-as-reel [data-switch=goal],
+.rv-as-reel [data-cards=shape],
+.rv-as-reel .rv-camera-choice {
+  display: none !important;
+}
+.rv-post .rv-second {
+  flex: 1;
+  color: var(--ink);
+}
+.rv .rv-caption {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.rv .rv-caption[hidden] {
+  display: none;
 }
 .rv-film-foot {
   position: sticky;
@@ -1585,7 +1728,7 @@ select:where(.rv *) {
 }
 @container picture (max-width:780px) {
   .rv-row {
-    gap: 0;
+    gap: 2px;
   }
 }
 @container picture (max-width:620px) {
@@ -1610,7 +1753,7 @@ select:where(.rv *) {
 @container picture (max-width:620px), picture (max-width:700px) and (min-height:471px) {
   .rv-row {
     flex-wrap: wrap;
-    gap: 0;
+    gap: 3px;
   }
   .rv-row select,
   .rv-row .rv-word {
@@ -1633,7 +1776,7 @@ select:where(.rv *) {
   }
   .rv-time {
     margin-right: auto;
-    padding: 0 0 0 6px;
+    padding: 0 7px;
   }
 }
 @container picture (max-width:700px) {
@@ -1680,7 +1823,7 @@ select:where(.rv *) {
     grid-column: 3;
   }
   .rv-bar {
-    padding-top: 24px;
+    padding-top: 4px;
   }
   .rv-credit {
     font-size: 9.5px;
