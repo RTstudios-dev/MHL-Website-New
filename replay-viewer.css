@@ -559,7 +559,6 @@ select:where(.rv *) {
   margin: 0 0 2px auto;
   padding: 1px 7px;
   border-radius: var(--corner);
-  background: var(--shade);
   color: color-mix(in srgb, var(--ink) 80%, var(--surface));
   font-size: 11px;
 }
